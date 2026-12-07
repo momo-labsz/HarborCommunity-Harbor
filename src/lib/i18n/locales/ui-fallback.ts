@@ -2589,6 +2589,8 @@ const uiFallback: Record<string, string> = {
   "Search destinations": "Search destinations",
   "No destinations found": "No destinations found",
   "Copy selected text": "Copy selected text",
+  Links: "Links",
+  Wikipedia: "Wikipedia",
   "Open link": "Open link",
   "View image": "View image",
   "Save image…": "Save image…",

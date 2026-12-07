@@ -5,8 +5,11 @@ import { useFilmSoundtrack } from "@/lib/providers/musicbrainz-soundtrack";
 import { tmdbCompanyIdByName, type TmdbDetail } from "@/lib/providers/tmdb";
 import { useCriticism } from "@/lib/providers/podcast-criticism";
 import { useAdaptationFamily } from "@/lib/providers/wikidata-graph";
+import { useWikipediaLink } from "@/lib/providers/wikipedia-link";
+import { safeExternalUrl } from "@/lib/social/link-out-activation";
 import { useSettings } from "@/lib/settings";
 import { useView } from "@/lib/view";
+import { openUrl } from "@/lib/window";
 import { useT } from "@/lib/i18n";
 import { AdaptationRow } from "./adaptation-row";
 import { CriticismRow } from "./criticism-row";
@@ -61,6 +64,12 @@ export function InfoBlock({ detail, isAnime = false }: { detail: TmdbDetail; isA
           directors: detail.directors.map((person) => person.name),
         },
   );
+  const website = safeExternalUrl(detail.homepage ?? "");
+  const wikipedia = useWikipediaLink(detail.imdbId ?? undefined);
+  const linkChips = [
+    website ? { label: t("Official website"), onClick: () => openUrl(website) } : null,
+    wikipedia ? { label: t("Wikipedia"), onClick: () => openUrl(wikipedia) } : null,
+  ].filter((c): c is { label: string; onClick: () => void } => c !== null);
   const mediaType: "movie" | "tv" = detail.kind === "tv" ? "tv" : "movie";
 
   const { settings } = useSettings();
@@ -179,6 +188,7 @@ export function InfoBlock({ detail, isAnime = false }: { detail: TmdbDetail; isA
           value: `${detail.rating} · ${t("{n} votes", { n: detail.voteCount.toLocaleString() })}`,
         }
       : null,
+    linkChips.length > 0 ? { label: t("Links"), kind: "chips", chips: linkChips } : null,
   ];
   const filtered = rows.filter((r): r is Row => r !== null);
 
