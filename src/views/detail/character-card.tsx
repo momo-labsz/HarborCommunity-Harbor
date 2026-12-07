@@ -1,7 +1,10 @@
-import { Heart } from "lucide-react";
+import { Copy, Heart } from "lucide-react";
+import { copyContextText } from "@/components/context-menu/content-actions";
 import { Poster } from "@/components/poster";
 import type { AnimeCharacter } from "@/lib/providers/anime-characters";
 import { useCharacterFavorites, useIsCharacterFavorite } from "@/lib/character-favorites";
+import { useContextMenu } from "@/lib/context-menu";
+import { useT } from "@/lib/i18n";
 
 function formatCount(n: number): string {
   if (n < 1000) return String(n);
@@ -20,6 +23,8 @@ export function CharacterCard({
   const favKey = String(character.id);
   const isFav = useIsCharacterFavorite(favKey);
   const { toggle } = useCharacterFavorites();
+  const { open } = useContextMenu();
+  const t = useT();
 
   const Wrap: "button" | "div" = onOpen ? "button" : "div";
   const wrapProps = onOpen ? { onClick: () => onOpen(character), type: "button" as const } : {};
@@ -27,6 +32,35 @@ export function CharacterCard({
   return (
     <Wrap
       {...wrapProps}
+      onContextMenu={(event) =>
+        open(event, {
+          kind: "actions",
+          id: `character:${favKey}`,
+          label: character.name,
+          image: character.image
+            ? { src: character.image, publicUrl: character.image, label: character.name }
+            : undefined,
+          actions: () => [
+            {
+              id: "character:copy-name",
+              icon: <Copy size={16} />,
+              label: t("Copy name"),
+              run: () => copyContextText(character.name),
+            },
+            ...(character.nativeName
+              ? [
+                  {
+                    id: "character:copy-native-name",
+                    icon: <Copy size={16} />,
+                    label: t("Copy native name"),
+                    run: () => copyContextText(character.nativeName!),
+                  },
+                ]
+              : []),
+          ],
+        })
+      }
+      data-character-card
       className={`group flex w-full min-w-0 flex-col gap-2.5 text-start ${onOpen ? "" : "cursor-default"}`}
     >
       <div

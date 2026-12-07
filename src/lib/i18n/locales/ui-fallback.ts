@@ -2768,6 +2768,9 @@ const uiFallback: Record<string, string> = {
   "The relationship update could not be confirmed. Refresh its current state.":
     "The relationship update could not be confirmed. Refresh its current state.",
   "Copy username": "Copy username",
+  "Copy name": "Copy name",
+  "Copy character name": "Copy character name",
+  "Copy native name": "Copy native name",
   "Copy profile link": "Copy profile link",
   "Open game page": "Open game page",
   "Open page": "Open page",

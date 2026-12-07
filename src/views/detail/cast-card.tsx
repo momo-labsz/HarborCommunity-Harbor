@@ -1,4 +1,5 @@
-import { UserRound } from "lucide-react";
+import { Copy, UserRound } from "lucide-react";
+import { copyContextText } from "@/components/context-menu/content-actions";
 import { Poster } from "@/components/poster";
 import { RankBadge } from "@/components/rank-badge";
 import type { CastEntry } from "@/lib/providers/tmdb";
@@ -32,8 +33,8 @@ export function CastCard({ cast }: { cast: CastEntry }) {
           id: `person:${cast.id}:${cast.name}`,
           label: cast.name,
           image: photo ? { src: photo, publicUrl: photo, label: cast.name } : undefined,
-          actions: () =>
-            isResolved
+          actions: () => [
+            ...(isResolved
               ? [
                   {
                     id: "person:open",
@@ -42,7 +43,24 @@ export function CastCard({ cast }: { cast: CastEntry }) {
                     run: () => openPerson(cast.id),
                   },
                 ]
-              : [],
+              : []),
+            {
+              id: "person:copy-name",
+              icon: <Copy size={16} />,
+              label: t("Copy name"),
+              run: () => copyContextText(cast.name),
+            },
+            ...(cast.character
+              ? [
+                  {
+                    id: "person:copy-character",
+                    icon: <Copy size={16} />,
+                    label: t("Copy character name"),
+                    run: () => copyContextText(cast.character!),
+                  },
+                ]
+              : []),
+          ],
         })
       }
       data-person-card

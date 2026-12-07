@@ -1,7 +1,8 @@
+import { Fragment } from "react";
 import type { AnilistMediaDetails } from "@/lib/anilist/media-details";
 import { useT } from "@/lib/i18n";
 
-type TitleRow = { label: string; value: string; muted?: boolean };
+type TitleRow = { label: string; values: string[]; muted?: boolean };
 
 function isNew(value: string | undefined, primary: string, seen: Set<string>): value is string {
   if (!value) return false;
@@ -24,16 +25,16 @@ export function AnimeTitlesBlock({
   const seen = new Set<string>();
   const rows: TitleRow[] = [];
   if (isNew(details.nativeTitle, primary, seen)) {
-    rows.push({ label: t("Native Title"), value: details.nativeTitle, muted: true });
+    rows.push({ label: t("Native Title"), values: [details.nativeTitle], muted: true });
   }
   if (isNew(details.romajiTitle, primary, seen)) {
-    rows.push({ label: t("Romaji"), value: details.romajiTitle });
+    rows.push({ label: t("Romaji"), values: [details.romajiTitle] });
   }
   if (isNew(details.englishTitle, primary, seen)) {
-    rows.push({ label: t("English"), value: details.englishTitle });
+    rows.push({ label: t("English"), values: [details.englishTitle] });
   }
   if (details.synonyms.length) {
-    rows.push({ label: t("Also Known As"), value: details.synonyms.slice(0, 4).join("  •  ") });
+    rows.push({ label: t("Also Known As"), values: details.synonyms.slice(0, 4) });
   }
 
   if (rows.length === 0) return null;
@@ -46,7 +47,13 @@ export function AnimeTitlesBlock({
             {row.label}
           </span>
           <span className={row.muted ? "text-[13.5px] text-ink-muted" : "text-[13.5px] text-ink"}>
-            {row.value}
+            {row.values.map((value, index) => (
+              <Fragment key={`${index}:${value}`}>
+                {index > 0 && <span aria-hidden>{" • "}</span>}
+                {/* Harbor's text cannot be selected by default; these names are what people copy. */}
+                <span className="cursor-text select-text">{value}</span>
+              </Fragment>
+            ))}
           </span>
         </div>
       ))}

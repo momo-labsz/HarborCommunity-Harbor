@@ -194,24 +194,24 @@ export function InfoBlock({ detail, isAnime = false }: { detail: TmdbDetail; isA
               {row.label}
             </dt>
             <dd className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[14.5px] text-ink">
-              {row.kind === "text"
-                ? row.value
-                : row.kind === "node"
-                  ? row.node
-                  : row.chips.map((c, i) => (
-                      <span key={c.label} className="flex items-center">
-                        <button
-                          type="button"
-                          onClick={c.onClick}
-                          className="rounded-md text-ink underline-offset-4 transition-colors hover:text-accent hover:underline"
-                        >
-                          {c.label}
-                        </button>
-                        {i < row.chips.length - 1 && (
-                          <span className="ms-1.5 text-ink-subtle">·</span>
-                        )}
-                      </span>
-                    ))}
+              {row.kind === "text" ? (
+                <span className="cursor-text select-text">{row.value}</span>
+              ) : row.kind === "node" ? (
+                row.node
+              ) : (
+                row.chips.map((c, i) => (
+                  <span key={c.label} className="flex items-center">
+                    <button
+                      type="button"
+                      onClick={c.onClick}
+                      className="rounded-md text-ink underline-offset-4 transition-colors hover:text-accent hover:underline"
+                    >
+                      {c.label}
+                    </button>
+                    {i < row.chips.length - 1 && <span className="ms-1.5 text-ink-subtle">·</span>}
+                  </span>
+                ))
+              )}
             </dd>
           </div>
         ))}
