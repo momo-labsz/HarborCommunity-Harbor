@@ -1,4 +1,4 @@
-import { Fragment, memo, useEffect, useRef, type ReactNode } from "react";
+import { Fragment, memo, useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, Download, ExternalLink, Zap } from "lucide-react";
 import { AddonLogo } from "@/components/addon-logo";
 import { DubSubPill, type DubSub } from "@/components/dub-sub-pill";
@@ -403,6 +403,7 @@ function soundWords(stream: ScoredStream, withAtmos: boolean): string {
 
 function Sound({ stream, onPlay }: { stream: ScoredStream; onPlay: () => void }) {
   const t = useT();
+  const [allShown, setAllShown] = useState(false);
   const words = soundWords(stream, false);
   const languages = stream.audioLanguages.filter((l) => l && l.toLowerCase() !== "unknown");
   const more = languages.length - MOST_FLAGS;
@@ -418,11 +419,25 @@ function Sound({ stream, onPlay }: { stream: ScoredStream; onPlay: () => void })
             <FlagStack languages={languages.slice(0, MOST_FLAGS)} max={MOST_FLAGS} size="sm" />
           </WithTooltip>
           {more > 0 && (
-            <span className="text-[11px] font-semibold text-ink-muted/85">
-              {t("+{n} more", { n: more })}
+            // Over the stretched play button, with a place of its own for the controller.
+            <span data-tv-nav-cell="" className="relative z-10 flex">
+              <button
+                type="button"
+                data-more-languages=""
+                aria-expanded={allShown}
+                onClick={() => setAllShown((shown) => !shown)}
+                className={`rounded-sm text-[11px] font-semibold text-ink-muted/85 underline-offset-2 transition-colors duration-150 hover:text-ink hover:underline focus-visible:text-ink focus-visible:underline ${BELOW_HEADINGS}`}
+              >
+                {allShown ? t("Show less") : t("+{n} more", { n: more })}
+              </button>
             </span>
           )}
         </div>
+      )}
+      {allShown && more > 0 && (
+        <p data-languages="" className="mt-1 text-[12px] leading-snug text-ink-muted/85">
+          {languages.join(", ")}
+        </p>
       )}
     </>
   );

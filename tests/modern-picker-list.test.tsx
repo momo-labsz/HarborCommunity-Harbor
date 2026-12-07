@@ -894,6 +894,43 @@ test("one torrent from two installations or behind two links gives rows that are
   }
 });
 
+test("the languages a row has no room for open on a click, without playing the source", async () => {
+  const languages = ["English", "French", "German", "Spanish", "Italian"];
+  const played: unknown[] = [];
+  const view = await render({
+    streams: [film("A.Film.2020.1080p.WEB-DL.H264.mkv", { audioLanguages: languages })],
+    onPlay: (s) => played.push(s),
+  });
+  try {
+    const audio = () => rows()[0].querySelector<HTMLElement>('[data-cell="audio"]')!;
+    const more = () => audio().querySelector<HTMLButtonElement>("button[data-more-languages]")!;
+    assert.equal(more().textContent, "+2 more");
+    assert.equal(more().getAttribute("aria-expanded"), "false");
+    assert.ok(!audio().textContent!.includes("Spanish"));
+
+    await act(() => more().click());
+
+    assert.equal(more().getAttribute("aria-expanded"), "true");
+    assert.equal(more().textContent, "Show less");
+    assert.equal(
+      audio().querySelector("[data-languages]")!.textContent,
+      "English, French, German, Spanish, Italian",
+    );
+    assert.deepEqual(played, [], "opening the languages is not a play");
+
+    await act(() => more().click());
+
+    assert.equal(more().textContent, "+2 more");
+    assert.equal(audio().querySelector("[data-languages]"), null);
+    assert.ok(
+      more().closest("[data-tv-nav-cell]") !== rows()[0],
+      "a controller finds the control by its own place, not by the row's",
+    );
+  } finally {
+    await view.unmount();
+  }
+});
+
 test("a row says everything the source said", async () => {
   const streams = [
     film("A.Film.2020.2160p.BluRay.REMUX.DV.HDR10.HEVC.TrueHD.7.1-ALPHA.mkv", {
