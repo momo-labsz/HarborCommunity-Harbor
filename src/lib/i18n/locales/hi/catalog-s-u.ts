@@ -554,6 +554,8 @@ const catalogSU: Record<string, string> = {
   "Share collection": "कलेक्शन साझा करें",
   "Share diagnostics": "डायग्नोस्टिक्स शेयर करें",
   "Share list": "सूची साझा करें",
+  "Needs Share watch activity on and a public profile.":
+    "इसके लिए देखने की गतिविधि साझा करना चालू और सार्वजनिक प्रोफ़ाइल चाहिए।",
   "Share live watching status": "देखने का लाइव स्टेटस शेयर करें",
   "Share profile": "प्रोफ़ाइल साझा करें",
   "Share something with {group}": "{group} के साथ कुछ साझा करें",

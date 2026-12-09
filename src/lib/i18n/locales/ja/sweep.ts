@@ -659,6 +659,7 @@ const sweep: Record<string, string> = {
   "Genre shelves are built from TMDB. Add a key in Setup to fill this one.":
     "ジャンル別の棚はTMDBから作成されます。この棚を表示するには、セットアップでキーを追加してください。",
   Genres: "ジャンル",
+  "Get a free key at sub.wyzie.io/redeem": "sub.wyzie.io/redeem で無料キーを取得",
   "Get a free key at opensubtitles.com": "opensubtitles.comで無料キーを取得",
   "Get a relay": "リレーを取得",
   "Give each addon": "各アドオンに付与",

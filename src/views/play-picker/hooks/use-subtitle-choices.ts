@@ -100,6 +100,7 @@ export function useSubtitleChoices(src: PlayerSrc) {
               addons: enabled.addons !== false,
               opensubtitles: enabled.opensubtitles !== false,
             },
+            wyzieApiKey: settings.wyzieApiKey || null,
             addons,
             preferredLangs,
             streamHints: {

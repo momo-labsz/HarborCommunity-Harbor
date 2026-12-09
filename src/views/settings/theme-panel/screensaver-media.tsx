@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { FileVideo, Play, Plus, Trash2 } from "../icons";
 import { useT } from "@/lib/i18n";
+import { ambientVideoProps } from "@/lib/ambient-video";
 import { useSettings } from "@/lib/settings";
 import {
   activeScreensaverMedia,
@@ -113,7 +114,13 @@ function MediaRow({
     >
       <span className="h-10 w-[68px] shrink-0 overflow-hidden rounded-[6px] bg-canvas">
         {media.kind === "video" ? (
-          <video src={src} muted preload="metadata" className="h-full w-full object-cover" />
+          <video
+            src={src}
+            muted
+            preload="metadata"
+            {...ambientVideoProps}
+            className="h-full w-full object-cover"
+          />
         ) : (
           <img src={src} alt="" draggable={false} className="h-full w-full object-cover" />
         )}

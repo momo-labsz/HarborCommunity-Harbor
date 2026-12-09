@@ -47,6 +47,7 @@ test("Cinemeta episode grids restore the saved season after recreation", () => {
       useState: (initial) => [typeof initial === "function" ? initial() : initial, () => {}],
       useEffect: () => {},
       useMemo: (fn) => fn(),
+      useCallback: (fn) => fn,
       useRef: (value) => ({ current: value }),
       useSyncExternalStore: () => 0,
     },

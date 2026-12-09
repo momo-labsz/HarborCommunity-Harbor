@@ -518,6 +518,10 @@ const settingsRefinements: Record<string, string> = {
   "Saving {name}…": "Enregistrement de {name}…",
   "Search SUBDL for subtitles in multiple languages. Requires an API key.":
     "Recherchez des sous-titres multilingues sur SUBDL. Nécessite une clé API.",
+  "Wyzie API key": "Clé API Wyzie",
+  "Paste your Wyzie API key": "Collez votre clé API Wyzie",
+  "Wyzie returns nothing until a key is saved here.":
+    "Wyzie ne renvoie aucun résultat tant qu’une clé n’est pas enregistrée ici.",
   "Search the Subsource community database. Requires an API key.":
     "Recherchez dans la base communautaire Subsource. Nécessite une clé API.",
   "Secondary copy sits here": "Le texte secondaire se place ici",
@@ -836,6 +840,8 @@ const settingsRefinements: Record<string, string> = {
   "Speed pop-up position": "Position de l'indicateur de vitesse",
   "Show the playback speed when you change it with a shortcut or the speed menu.":
     "Affiche la vitesse de lecture quand vous la changez avec un raccourci ou le menu de vitesse.",
+  "Refresh the Harbor remote page to update the reader controls.":
+    "Actualisez la page de télécommande Harbor pour mettre à jour les commandes du lecteur.",
   "This remote isn't paired. Scan the QR code in Harbor's settings on your computer again.":
     "Cette télécommande n'est pas associée. Scannez à nouveau le code QR dans les paramètres de Harbor sur votre ordinateur.",
   "Pair {name} with this Harbor?": "Associer {name} à ce Harbor ?",
@@ -972,6 +978,7 @@ const settingsRefinements: Record<string, string> = {
   "Show {label}, or drag it onto the player": "Afficher {label} ou le faire glisser sur le lecteur",
   "Open the layout editor over the video, without leaving playback.":
     "Ouvre l’éditeur de disposition par-dessus la vidéo, sans quitter la lecture.",
+  Example: "Exemple",
 };
 
 export default settingsRefinements;

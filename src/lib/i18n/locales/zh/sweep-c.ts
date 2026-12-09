@@ -373,6 +373,7 @@ const sweepC: Record<string, string> = {
   Get: "获取",
   "Get {name} hosted, plus {n} more addons.": "获取托管版 {name}，另含 {n} 个插件。",
   "Get a discount for paying early": "因提前付款而获得折扣",
+  "Get a free key at sub.wyzie.io/redeem": "前往 sub.wyzie.io/redeem 获取免费密钥",
   "Get a free key at opensubtitles.com": "前往 opensubtitles.com 获取免费密钥",
   "Get a free key at subdl.com": "前往 subdl.com 免费获取密钥",
   "Get a free key at themoviedb.org": "前往 themoviedb.org 获取免费密钥",

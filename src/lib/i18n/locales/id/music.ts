@@ -15,6 +15,13 @@ import musicPlaylists from "./music-playlists";
 import musicPossible from "./music-possible";
 import musicLegal from "./music-legal";
 const music: Record<string, string> = {
+  "music.connections.diagnosticsHelp":
+    "Salin informasi pemutaran saat ini dan peristiwa diagnostik terbaru untuk pemecahan masalah.",
+  "music.recovery.copyDiagnostics": "Salin diagnostik pemutaran",
+  "music.recovery.diagnosticsCopied": "Diagnostik pemutaran disalin.",
+  "music.recovery.diagnosticsFailed":
+    "Tidak dapat menyalin diagnostik. Jika laporan muncul di bawah, salin secara manual.",
+  "music.recovery.diagnosticsCollecting": "Mengumpulkan diagnostik pemutaran...",
   "music.xxl.newer": "Angkatan lebih baru",
   "music.xxl.older": "Angkatan lebih lama",
   ...musicMiku,

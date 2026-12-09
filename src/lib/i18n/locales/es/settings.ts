@@ -1019,6 +1019,7 @@ const settings: Record<string, string> = {
   "Lighter (w300)": "Más fina (w300)",
   "Liked Films": "Películas que me gustan",
   "Likely cam": "Probablemente grabada en cine",
+  "Legacy compatibility option": "Opción de compatibilidad heredada",
   "Line-free video mode": "Modo de video sin líneas",
   "Live controller preview": "Vista previa del control en vivo",
   "Live TV": "TV en vivo",

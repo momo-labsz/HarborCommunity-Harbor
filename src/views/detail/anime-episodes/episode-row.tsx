@@ -73,6 +73,8 @@ export function AnimeEpisodeRow({
   return (
     <div
       data-ep={ep.number}
+      data-heatmap-season={ep.imdbSeason ?? ep.seasonNumber}
+      data-heatmap-episode={ep.imdbEpisode ?? ep.number}
       data-epid={ep.id}
       data-no-card-ring
       style={{ contentVisibility: "auto", containIntrinsicBlockSize: "auto 113px" }}

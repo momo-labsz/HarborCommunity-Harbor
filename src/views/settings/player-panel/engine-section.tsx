@@ -223,7 +223,7 @@ export function PlayerEnginePanel() {
         </SettingGroup>
 
         {isWindowsDesktop() && (
-          <SettingGroup label={t("Picture")}>
+          <SettingGroup label={t("Legacy compatibility option")}>
             <ToggleRow
               label={t("Line-free video mode")}
               sub={t(

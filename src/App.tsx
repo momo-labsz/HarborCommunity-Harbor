@@ -115,6 +115,7 @@ import { AuthProvider, useAuth } from "@/lib/auth";
 import { listMangaProgress } from "@/lib/manga-progress";
 import { ProfilesProvider, useProfiles } from "@/lib/profiles";
 import { syncProfileStats } from "@/lib/social/stats-sync";
+import { useSharesWatchActivity } from "@/lib/social/watch-sharing";
 import { useFeaturedListsSync } from "@/lib/social/use-featured-sync";
 import { useRatingsSync } from "@/lib/social/use-ratings-sync";
 import { useActivitySync } from "@/lib/social/use-activity-sync";
@@ -210,7 +211,6 @@ import { BigPictureEntryButton } from "@/views/big-picture/bp-entry-button";
 import { releaseBigPictureFullscreen } from "@/views/big-picture/use-bp-fullscreen";
 import { getNavFocusTarget } from "@/lib/keyboard-navigation/geometry";
 import { SFX } from "@/lib/sfx";
-import { startMediaSessionWindowTracking } from "@/lib/media-session";
 import { QueueBasket } from "@/components/queue-basket/queue-basket";
 
 // Keep the Music UI outside the core startup graph. These chunks are not loaded
@@ -538,6 +538,12 @@ function HarborMouseCursor() {
 }
 
 export function App({ onReady }: { onReady?: () => void }) {
+  useEffect(() => {
+    if (isMobileWeb() || isRemoteRoute() || !("__TAURI_INTERNALS__" in window)) return;
+    void import("@/lib/manga/upscale/queue")
+      .then(({ startChapterUpscaleQueue }) => startChapterUpscaleQueue())
+      .catch((error) => console.warn("[manga-upscale] queue startup failed", error));
+  }, []);
   return (
     <SettingsProvider syncTorrentEnginePolicy>
       {!isMobileWeb() && !isRemoteRoute() && <HarborMouseCursor />}
@@ -856,6 +862,7 @@ const STATS_SYNC_MIN_GAP_MS = 120000;
 function StatsSyncRunner() {
   const { authKey } = useAuth();
   const { activeId } = useProfiles();
+  const sharing = useSharesWatchActivity();
   useEffect(() => {
     if (!authToken()) return;
     const pid = activeId ?? "default";
@@ -879,6 +886,10 @@ function StatsSyncRunner() {
       window.removeEventListener("focus", onFocus);
     };
   }, [authKey, activeId]);
+  useEffect(() => {
+    if (sharing && authToken())
+      syncProfileStats(authKey, listMangaProgress(activeId ?? "default").length).catch(() => {});
+  }, [sharing, authKey, activeId]);
   return null;
 }
 
@@ -1717,7 +1728,6 @@ function Shell({ onReady }: { onReady?: () => void }) {
     "data-layer-inactive": !top ? "" : undefined,
   });
 
-  useEffect(() => startMediaSessionWindowTracking(), []);
   useEffect(() => {
     if (!musicEnabled) return;
     let disposed = false;

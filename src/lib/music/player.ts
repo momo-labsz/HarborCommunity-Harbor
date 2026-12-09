@@ -2,6 +2,7 @@ import { compatibleVocalVersion, shouldResolvePreferredSource } from "./source-v
 import {
   cancelMusicQueueAutomation,
   getMusicQueueAutomationRevision,
+  hasMusicQueueAutomation,
   ownMusicQueueAutomation,
   releaseMusicQueueAutomation,
   markMusicQueueAutomationStarted,
@@ -23,10 +24,29 @@ import {
 } from "./deck-sync";
 import { createDeckAdoption, nativePlaybackAdoption } from "./deck-primary";
 import { engineSnapshot } from "./decks";
-import { markManuallyQueued, queueInsertAfterManualBlock, withTrackNext } from "./queue-insert";
+import {
+  markManuallyQueued,
+  queueInsertAfterManualBlock,
+  withTrackNext,
+  snapshotManualQueue,
+  restoreManualQueue,
+} from "./queue-insert";
 import { queueTrackKey } from "./queue-order";
 import { NextTrackWarmup } from "./next-track-warmup";
 import { fillSingleSongQueue, singleSongRecommendations } from "./single-song-queue";
+import {
+  playlistAutoplayEnabled,
+  subscribePlaylistAutoplay,
+  isPlaylistOrigin,
+  playlistSeeds,
+  playlistAutoplayEligible,
+  playlistAutoplayPreviewEligible,
+  PLAYLIST_AUTOPLAY_BATCH_SIZE,
+  publishPlaylistAutoplayPreview,
+  getPlaylistAutoplayPreview,
+  reorderPlaylistRecommendations,
+} from "./playlist-autoplay";
+import type { QueueSnapshot } from "./queue-snapshots";
 import { RecommendationContinuation } from "./recommendation-continuation";
 import { withTimeout } from "@/lib/progressive-rows";
 import { youtubeRestrictionDelay } from "./youtube-restriction";
@@ -46,6 +66,8 @@ import {
 import { selectSourceCandidate } from "./source-selection";
 import {
   getMusicTransport,
+  captureMusicTransport,
+  restoreMusicTransport,
   musicAdvance,
   musicPrevious,
   musicUpcoming,
@@ -78,6 +100,7 @@ import {
   beginMusicQueue,
   getMusicPlaybackOrigin,
   restoreMusicPlaybackOrigin,
+  registerMusicQueueOrigin,
 } from "./playback-origin";
 import { hydrateMusicContextTracks, hydrateMusicRecentContexts } from "./recent-context";
 import { hydrateMusicDestinations } from "./recent-destinations";
@@ -118,6 +141,9 @@ const VOLUME_KEY = "harbor.music.volume.v1";
 const listeners = new Set<() => void>();
 let playRequest = 0;
 let recommendationContinuation: RecommendationContinuation | null = null;
+let playlistAutoplaySeeds: MusicTrack[] | null = null;
+let playlistRecommendations: MusicTrack[] = [];
+let reorderPreparedPlaylist: ((fromKey: string, toKey: string) => void) | null = null;
 let pendingRecommendationEnd: number | null = null;
 let nativeEventsReady: Promise<void> | null = null;
 let endHandledAt = 0;
@@ -385,6 +411,17 @@ function currentCheckpoint(): MusicCheckpoint | null {
     sourceKey: `${current.connectorId ?? ""}:${current.id}`,
     position: state.currentTime,
     origin: getMusicPlaybackOrigin(),
+    playlistSeeds: playlistAutoplaySeeds?.length
+      ? playlistAutoplaySeeds.length <= 30
+        ? playlistAutoplaySeeds
+        : Array.from(
+            { length: 30 },
+            (_, i) => playlistAutoplaySeeds![Math.floor((i * playlistAutoplaySeeds!.length) / 30)],
+          )
+      : undefined,
+    playlistRecommendations: playlistRecommendations.length
+      ? { profile: activeProfile, tracks: playlistRecommendations }
+      : undefined,
     track: current,
     savedAt: Date.now(),
   };
@@ -431,6 +468,7 @@ function publish(patch: Partial<MusicPlayerState>): void {
     nearEndKey = null;
   }
   if (patch.currentTime !== undefined) warmBeforeEnd();
+
   if (
     patch.currentTime !== undefined ||
     patch.phase !== undefined ||
@@ -475,6 +513,8 @@ export function resetMusicForProfile(): void {
   // resetting then would clear that restore for nothing. Only a real profile change resets.
   if (activeProfile === activeProfileId() && initialization) return;
   cancelMusicQueueAutomation();
+  playlistAutoplaySeeds = null;
+  playlistRecommendations = [];
   activeProfile = activeProfileId();
   resetWarmups();
   initialization = null;
@@ -531,7 +571,16 @@ export function initializeMusic(): Promise<void> {
         /* A corrupt checkpoint does not block the library. */
       }
       const saved = closedByUser ? null : newerCheckpoint(stored, mirrored);
-      if (saved?.origin) restoreMusicPlaybackOrigin(saved.origin);
+      restoreMusicPlaybackOrigin(saved?.origin ?? null);
+      playlistAutoplaySeeds = Array.isArray(saved?.playlistSeeds)
+        ? playlistSeeds(saved.playlistSeeds)
+        : null;
+      playlistRecommendations =
+        saved?.playlistRecommendations?.profile === activeProfile &&
+        isPlaylistOrigin(saved.origin ?? null) &&
+        Array.isArray(saved.playlistRecommendations.tracks)
+          ? saved.playlistRecommendations.tracks.slice(0, PLAYLIST_AUTOPLAY_BATCH_SIZE)
+          : [];
       const restoredIndex = saved?.key
         ? bootstrap.queue.findIndex(
             (track) =>
@@ -574,6 +623,7 @@ export function initializeMusic(): Promise<void> {
         likedTracks: bootstrap.likedTracks,
         recents: dedupeMusicTracks(bootstrap.recents),
       });
+      ensurePlaylistAutoplayPreview();
       void adoptNativePlayback();
     })
     .catch((error) => {
@@ -650,6 +700,13 @@ async function adoptNativePlayback(): Promise<void> {
     error: null,
   });
   updateMediaSession(adopted.track);
+  if (
+    !recommendationContinuation &&
+    !hasMusicQueueAutomation() &&
+    playlistAutoplayEnabled() &&
+    isPlaylistOrigin(getMusicPlaybackOrigin())
+  )
+    startRecommendationQueue(adopted.track, playlistAutoplaySeeds ?? playlistSeeds(state.queue));
 }
 
 function clearSpotifyStartupWatchdog(): void {
@@ -729,6 +786,15 @@ function handlePlaybackEvent(payload: MpvEvent): void {
     });
     return;
   }
+  // An expired, paused Spotify session has no live engine. Ignore queued
+  // notifications from it until an explicit Play opens a fresh session.
+  if (
+    state.phase === "paused" &&
+    state.current?.connectorId === "spotify" &&
+    !enginePrimed &&
+    recoverPlayback === null
+  )
+    return;
   if (payload.event === "property-change") {
     if (payload.name === "time-pos" && typeof payload.data === "number") {
       if (payload.data >= 2 && state.phase === "playing") autoSkipped.clear();
@@ -753,6 +819,20 @@ function handlePlaybackEvent(payload: MpvEvent): void {
       resumeAt = null;
       seekMusic(position);
     }
+    return;
+  }
+  // A Spotify session can expire or its subprocess can exit during a long pause.
+  // A paused listener has not requested playback: do not start a fallback,
+  // skip a song, or discard the position. Play will re-prime the same entry.
+  if (
+    state.phase === "paused" &&
+    state.current?.connectorId === "spotify" &&
+    (payload.event === "player-failure" ||
+      (payload.event === "end-file" && payload.reason === "error"))
+  ) {
+    clearSpotifyStartupWatchdog();
+    enginePrimed = false;
+    recoverPlayback = null;
     return;
   }
   if (payload.event === "player-failure") {
@@ -1009,21 +1089,53 @@ export function warmMusicSourceCache(track: MusicTrack): void {
 
 /** The initial recommendation fetch owns its session before asynchronous work starts.
  * Unlike Surprise Me, individual queue edits preserve this session and its existing tracks. */
-function startRecommendationQueue(track: MusicTrack): void {
+function startRecommendationQueue(track: MusicTrack, playlist?: MusicTrack[]): void {
   let controller: RecommendationContinuation | null = null;
   let unsubscribe = () => {};
   let unsubscribeTransport = () => {};
+  let unsubscribeAutoplay = () => {};
   const owner = ownMusicQueueAutomation(() => {
     controller?.stop();
     unsubscribe();
     unsubscribeTransport();
+    unsubscribeAutoplay();
+    if (playlist) {
+      playlistRecommendations = [];
+      reorderPreparedPlaylist = null;
+      publishPlaylistAutoplayPreview();
+    }
     if (recommendationContinuation === controller) recommendationContinuation = null;
     pendingRecommendationEnd = null;
   });
   const filter = (tracks: MusicTrack[]) =>
     filterBlockedTracks(filterBlockedTracks(tracks, "show"), "play");
-  const recommendations = (seed: MusicTrack) =>
-    withTimeout(singleSongRecommendations(seed), 25_000);
+  let round = 0;
+  type PreparedBatch = {
+    promise: Promise<MusicTrack[]>;
+    tracks?: MusicTrack[];
+    failedAt?: number;
+  };
+  let prepared: PreparedBatch | null = null;
+  const fetchRecommendations = (seed: MusicTrack) =>
+    withTimeout(
+      playlist?.length
+        ? import("./radio").then(({ loadPlaylistLikeThis }) => {
+            // Rotate the representative source tracks between batches, while never drifting to a new playlist.
+            const seeds = playlistAutoplaySeeds ?? playlist;
+            const at = round++ % seeds.length;
+            return loadPlaylistLikeThis(
+              [...seeds.slice(at), ...seeds.slice(0, at)],
+              65,
+              state.queue,
+            );
+          })
+        : singleSongRecommendations(seed),
+      25_000,
+    );
+  const recommendations = (seed: MusicTrack) => {
+    if (playlist && prepared && !prepared.failedAt) return prepared.promise;
+    return fetchRecommendations(seed);
+  };
   let generated = false;
   controller = new RecommendationContinuation(
     {
@@ -1033,17 +1145,130 @@ function startRecommendationQueue(track: MusicTrack): void {
           ownsMusicQueueAutomation(owner) &&
           !followingListenHost &&
           !ownsMusicVideo() &&
-          getMusicTransport().repeat === "off",
+          getMusicTransport().repeat === "off" &&
+          (!playlist ||
+            playlistAutoplayEligible(
+              getMusicPlaybackOrigin(),
+              getMusicTransport().repeat,
+              playlistAutoplayEnabled(),
+            )),
       }),
       remaining: () => musicUpcoming(state.queue, state.queueIndex, 5, false).length,
       recommendations,
       filter,
+      batchSize: playlist ? PLAYLIST_AUTOPLAY_BATCH_SIZE : undefined,
+      canApply: playlist
+        ? () =>
+            pendingRecommendationEnd === playRequest &&
+            !musicPriorityNext() &&
+            musicUpcoming(state.queue, state.queueIndex, 1, false).length === 0
+        : undefined,
       apply: (next) => setMusicQueue(next, owner),
       onInvalidated: () => releaseMusicQueueAutomation(owner),
     },
-    false,
+    !!playlist,
   );
   recommendationContinuation = controller;
+  if (playlist) {
+    const eligible = () =>
+      ownsMusicQueueAutomation(owner) &&
+      !!state.current &&
+      state.current.mediaKind !== "video" &&
+      !followingListenHost &&
+      !ownsMusicVideo() &&
+      playlistAutoplayPreviewEligible(
+        getMusicPlaybackOrigin(),
+        getMusicTransport().repeat,
+        playlistAutoplayEnabled(),
+      );
+    if (playlistRecommendations.length) {
+      const tracks = controller.preview(playlistRecommendations);
+      if (tracks.length) prepared = { tracks, promise: Promise.resolve(tracks) };
+    }
+    let checkedQueue: MusicTrack[] | null = null;
+    let displayed: PreparedBatch | null = null;
+    let displayedStatus = "";
+    const show = () => {
+      if (!eligible() || !state.current || state.phase === "error" || state.phase === "idle") {
+        displayed = null;
+        displayedStatus = "";
+        publishPlaylistAutoplayPreview();
+        return;
+      }
+      if (!prepared) return;
+      const status = prepared.failedAt
+        ? "unavailable"
+        : prepared.tracks
+          ? prepared.tracks.length
+            ? "ready"
+            : "unavailable"
+          : "loading";
+      if (displayed === prepared && displayedStatus === status) return;
+      displayed = prepared;
+      displayedStatus = status;
+      publishPlaylistAutoplayPreview({ status, tracks: prepared.tracks ?? [] });
+    };
+    const check = () => {
+      if (!eligible() || !state.current || state.phase === "error" || state.phase === "idle") {
+        show();
+        return;
+      }
+      if (prepared?.tracks && checkedQueue !== state.queue) {
+        checkedQueue = state.queue;
+        const tracks = controller?.preview(prepared.tracks) ?? [];
+        if (tracks.length !== prepared.tracks.length) {
+          prepared = tracks.length ? { tracks, promise: Promise.resolve(tracks) } : null;
+          playlistRecommendations = tracks;
+          saveMusicCheckpoint();
+        }
+      }
+      if (prepared && (!prepared.failedAt || Date.now() - prepared.failedAt < 30000)) {
+        show();
+        return;
+      }
+      if (state.phase !== "playing" && state.phase !== "paused") {
+        displayed = null;
+        displayedStatus = "";
+        publishPlaylistAutoplayPreview();
+        return;
+      }
+      const promise = fetchRecommendations(state.current);
+      const entry: PreparedBatch = { promise };
+      prepared = entry;
+      show();
+      void promise.then(
+        (tracks) => {
+          if (prepared !== entry || !ownsMusicQueueAutomation(owner)) return;
+          entry.tracks = controller?.preview(tracks) ?? [];
+          if (!entry.tracks.length) entry.failedAt = Date.now();
+          else {
+            playlistRecommendations = entry.tracks;
+            saveMusicCheckpoint();
+          }
+          show();
+        },
+        () => {
+          if (prepared !== entry || !ownsMusicQueueAutomation(owner)) return;
+          entry.failedAt = Date.now();
+          show();
+        },
+      );
+    };
+    reorderPreparedPlaylist = (fromKey, toKey) => {
+      if (!eligible() || !prepared?.tracks || prepared.failedAt) return;
+      const tracks = reorderPlaylistRecommendations(prepared.tracks, fromKey, toKey);
+      if (tracks === prepared.tracks) return;
+      prepared = { tracks, promise: Promise.resolve(tracks) };
+      playlistRecommendations = tracks;
+      saveMusicCheckpoint();
+      show();
+    };
+    unsubscribe = subscribeMusic(check);
+    unsubscribeTransport = subscribeTransport(check);
+    unsubscribeAutoplay = subscribePlaylistAutoplay(check);
+    check();
+    return;
+  }
   void fillSingleSongQueue(track, {
     snapshot: () => ({
       ...state,
@@ -1096,11 +1321,16 @@ export async function playMusic(
   explicit = false,
   automationOwner?: symbol,
   singleSong = false,
+  savedQueue?: QueueSnapshot,
 ): Promise<void> {
   if (automationOwner && !ownsMusicQueueAutomation(automationOwner)) return;
   if (!continuing && !failedAttempts.size && !automationOwner) cancelMusicQueueAutomation();
   const recommendationRevision = singleSong ? getMusicQueueAutomationRevision() : null;
+  // A continuation can yield even when initialization is already complete.
+  // Do not publish an old snapshot over edits made while it was waiting.
+  const followsLiveQueue = continuing && queue === state.queue;
   await initializeMusic();
+  if (followsLiveQueue) queue = state.queue;
   if (automationOwner && !ownsMusicQueueAutomation(automationOwner)) return;
   // Playing something reopens the player the listener closed last time.
   if (musicPlayerWasClosed()) setMusicPlayerClosed(false);
@@ -1118,9 +1348,18 @@ export async function playMusic(
   const ownsRequest = () => request === playRequest;
   observedPause = null;
   if (!continuing && !failedAttempts.size) {
+    playlistRecommendations = [];
     beginMusicQueue(queue, state.queue);
+    playlistAutoplaySeeds = isPlaylistOrigin(getMusicPlaybackOrigin())
+      ? playlistSeeds(savedQueue?.playlistSeeds ?? queue)
+      : null;
     resetMusicOrder();
     resumeAt = null;
+    if (savedQueue) {
+      restoreManualQueue(savedQueue.manual, queue);
+      const position = usableCheckpointPosition(savedQueue.position, track.durationSeconds);
+      if (position > 0) resumeAt = { key: queueTrackKey(track), position };
+    }
     autoSkipped.clear();
   }
   recoverPlayback = null;
@@ -1134,7 +1373,7 @@ export async function playMusic(
   const resolvePreferred = shouldResolvePreferredSource(
     track,
     preferredSource,
-    explicitSource !== null,
+    explicitSource !== null || (!!savedQueue && !sourceBlocked && track.connectorId !== "catalog"),
     failedAttempts.size > 0,
   );
   const workingSource = state.current?.connectorId;
@@ -1150,9 +1389,14 @@ export async function playMusic(
       finishAudio = resolve;
     }),
   };
+  if (continuing && failedAttempts.size)
+    queue = queue.map((item) => (queueTrackKey(item) === queueTrackKey(track) ? track : item));
   if (!queue.some((item) => queueTrackKey(item) === queueTrackKey(track)))
     queue = [track, ...queue];
-  const queueIndex = queue.findIndex((item) => queueTrackKey(item) === queueTrackKey(track));
+  const queueIndex =
+    savedQueue && queueTrackKey(queue[savedQueue.index] ?? track) === queueTrackKey(track)
+      ? savedQueue.index
+      : queue.findIndex((item) => queueTrackKey(item) === queueTrackKey(track));
   publish({
     phase: "resolving",
     current: track,
@@ -1163,6 +1407,7 @@ export async function playMusic(
     duration: track.durationSeconds,
     error: null,
   });
+  if (savedQueue) restoreMusicTransport(savedQueue.transport, queue);
   try {
     if (catalog || resolvePreferred) {
       let candidates: MusicSourceCandidate[] = [];
@@ -1240,7 +1485,7 @@ export async function playMusic(
       // A manual queue edit or stopping a station can happen during source lookup.
       // Resolve the current recording inside the live queue, preserving that edit.
       queue = state.queue.map((item) =>
-        item.id === original.id && item.connectorId === original.connectorId ? track : item,
+        queueTrackKey(item) === queueTrackKey(original) ? track : item,
       );
       if (audioReady?.request === request) {
         audioReady.id = track.id;
@@ -1320,24 +1565,14 @@ export async function playMusic(
           if (!replacement) {
             enginePrimed = false;
             recoverPlayback = null;
-            if (skipUnavailable && skipUnavailableTrack(attemptTrack, queue)) return;
+            if (skipUnavailable && skipUnavailableTrack(attemptTrack, state.queue)) return;
             publish({ phase: "error", error: message ?? "music.source.none" });
             if (!skipUnavailable && typeof window !== "undefined")
               window.dispatchEvent(new Event("harbor:music-playback-source-required"));
             return;
           }
           const next = adoptRequestedIdentity(replacement, attemptTrack);
-          await playMusic(
-            next,
-            state.queue.map((item) =>
-              item.id === attemptTrack.id && item.connectorId === attemptTrack.connectorId
-                ? next
-                : item,
-            ),
-            failedAttempts,
-            true,
-            skipUnavailable,
-          ).catch(() => {});
+          await playMusic(next, state.queue, failedAttempts, true, skipUnavailable).catch(() => {});
         })();
       };
       try {
@@ -1407,7 +1642,7 @@ export async function playMusic(
         const previous = track;
         track = alternative;
         queue = state.queue.map((item) =>
-          item.id === previous.id && item.connectorId === previous.connectorId ? track : item,
+          queueTrackKey(item) === queueTrackKey(previous) ? track : item,
         );
         if (audioReady?.request === request) {
           audioReady.id = track.id;
@@ -1446,6 +1681,16 @@ export async function playMusic(
       recommendationRevision === getMusicQueueAutomationRevision()
     ) {
       startRecommendationQueue(track);
+    } else if (
+      playlistAutoplayEnabled() &&
+      isPlaylistOrigin(getMusicPlaybackOrigin()) &&
+      !automationOwner &&
+      !hasMusicQueueAutomation() &&
+      !isDeckWindow() &&
+      !followingListenHost &&
+      !recommendationContinuation
+    ) {
+      startRecommendationQueue(track, playlistAutoplaySeeds ?? playlistSeeds(state.queue));
     }
     armSpotifyStartupWatchdog(request, track);
     if (deckAdoption.deck() !== 0 && !getMusicSpeakerState().active)
@@ -1478,7 +1723,7 @@ export async function playMusic(
     if (
       skipUnavailable &&
       !/STOP_UNCONFIRMED|stopUnconfirmed/i.test(message) &&
-      skipUnavailableTrack(track, queue)
+      skipUnavailableTrack(track, state.queue)
     )
       return;
     const attemptKey = `${track.connectorId}:${track.id}`;
@@ -1488,7 +1733,7 @@ export async function playMusic(
       try {
         await playMusic(
           track,
-          queue,
+          state.queue,
           failedAttempts,
           true,
           skipUnavailable,
@@ -1508,7 +1753,7 @@ export async function playMusic(
         try {
           await playMusic(
             adoptRequestedIdentity(next, track),
-            queue,
+            state.queue,
             failedAttempts,
             true,
             skipUnavailable,
@@ -1534,6 +1779,112 @@ export async function playMusic(
       returningToComputer = false;
     }
   }
+}
+
+export function appendMusicPlaylistPage(tracks: MusicTrack[]): void {
+  if (!tracks.length) return;
+  if (isPlaylistOrigin(getMusicPlaybackOrigin()))
+    playlistAutoplaySeeds = playlistSeeds([...(playlistAutoplaySeeds ?? state.queue), ...tracks]);
+  setMusicQueue([...state.queue, ...tracks], undefined, true);
+}
+
+export function captureQueueSnapshot(name: string): QueueSnapshot {
+  const title = name.trim();
+  if (!title || !state.current || !state.queue[state.queueIndex])
+    throw Error("No active music queue");
+  return {
+    id: crypto.randomUUID(),
+    name: title.slice(0, 100),
+    profile: activeProfile,
+    savedAt: Date.now(),
+    queue: structuredClone(
+      state.queue.map((item, i) => (i === state.queueIndex ? state.current! : item)),
+    ),
+    index: state.queueIndex,
+    position: state.currentTime,
+    origin: structuredClone(getMusicPlaybackOrigin()),
+    transport: captureMusicTransport(state.queue, state.queueIndex),
+    manual: snapshotManualQueue(),
+    playlistSeeds: playlistAutoplaySeeds ? structuredClone(playlistAutoplaySeeds) : undefined,
+  };
+}
+export async function restoreQueueSnapshot(snapshot: QueueSnapshot): Promise<void> {
+  await initializeMusic();
+  if (snapshot.profile !== activeProfile || !snapshot.queue[snapshot.index])
+    throw Error("Queue snapshot is unavailable");
+  if (followingListenHost || getMusicSpeakerState().active || ownsMusicVideo())
+    throw Error("Disconnect the shared playback session before restoring a queue");
+  const queue = structuredClone(snapshot.queue);
+  registerMusicQueueOrigin(queue, snapshot.origin);
+  await playMusic(
+    queue[snapshot.index],
+    queue,
+    new Set(),
+    false,
+    false,
+    false,
+    undefined,
+    false,
+    snapshot,
+  );
+}
+subscribePlaylistAutoplay(() => {
+  if (
+    playlistAutoplayEnabled() &&
+    state.current &&
+    state.queueIndex >= 0 &&
+    isPlaylistOrigin(getMusicPlaybackOrigin()) &&
+    !recommendationContinuation &&
+    !hasMusicQueueAutomation() &&
+    !followingListenHost &&
+    !isDeckWindow()
+  )
+    startRecommendationQueue(state.current, playlistAutoplaySeeds ?? playlistSeeds(state.queue));
+});
+
+/** Explicitly playing a preview commits the prepared batch to the listening
+ * queue, not the saved playlist. Keep the original radio owner and seeds. */
+export async function playPlaylistRecommendation(track: MusicTrack): Promise<void> {
+  const preview = getPlaylistAutoplayPreview();
+  const chosen = preview.tracks.find((item) => queueTrackKey(item) === queueTrackKey(track));
+  if (
+    preview.status !== "ready" ||
+    !chosen ||
+    !state.current ||
+    !recommendationContinuation ||
+    !playlistAutoplayPreviewEligible(
+      getMusicPlaybackOrigin(),
+      getMusicTransport().repeat,
+      playlistAutoplayEnabled(),
+    ) ||
+    followingListenHost ||
+    ownsMusicVideo() ||
+    filterBlockedTracks([chosen], "play").length === 0
+  )
+    return;
+  const batch = recommendationContinuation.preview(preview.tracks);
+  if (!batch.some((item) => queueTrackKey(item) === queueTrackKey(chosen))) return;
+  editMusicQueue([...state.queue, ...batch]);
+  await playQueuedMusic(chosen, state.queue);
+}
+
+export function movePlaylistRecommendation(fromKey: string, toKey: string): void {
+  reorderPreparedPlaylist?.(fromKey, toKey);
+}
+
+export function ensurePlaylistAutoplayPreview(): void {
+  if (
+    state.current &&
+    state.queueIndex >= 0 &&
+    isPlaylistOrigin(getMusicPlaybackOrigin()) &&
+    playlistAutoplayEnabled() &&
+    !hasMusicQueueAutomation() &&
+    !recommendationContinuation &&
+    !followingListenHost &&
+    !isDeckWindow() &&
+    !ownsMusicVideo()
+  )
+    startRecommendationQueue(state.current, playlistAutoplaySeeds ?? playlistSeeds(state.queue));
 }
 
 export function toggleMusicPlayback(): void {
@@ -1722,6 +2073,20 @@ export function nextMusic(auto = false): void {
   else {
     // If the final track finishes while its refill is in flight, wait for that same
     // bounded request, not a second provider lookup. Never resume a superseded queue.
+    if (
+      auto &&
+      state.queueIndex >= 0 &&
+      !recommendationContinuation &&
+      !hasMusicQueueAutomation() &&
+      !followingListenHost &&
+      !ownsMusicVideo() &&
+      playlistAutoplayEligible(
+        getMusicPlaybackOrigin(),
+        getMusicTransport().repeat,
+        playlistAutoplayEnabled(),
+      )
+    )
+      startRecommendationQueue(state.current, playlistAutoplaySeeds ?? playlistSeeds(state.queue));
     const controller = recommendationContinuation;
     if (auto && controller && pendingRecommendationEnd === playRequest) return;
     const refill = auto ? controller?.request(true) : null;

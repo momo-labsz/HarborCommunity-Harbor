@@ -902,7 +902,6 @@ const NAV_GROUPS: Array<{ heading: string | null; items: NavItem[] }> = [
           "subtitle providers",
           "opensubtitles",
           "open subtitles",
-          "wyzie",
           "subtitle addon",
           "add subtitle source",
           "dedupe subtitles",
@@ -1900,7 +1899,7 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     ],
   },
   {
-    label: "Subtitle sources (OpenSubtitles, Wyzie, addons)",
+    label: "Subtitle sources (OpenSubtitles, addons)",
     section: "subtitles",
     tab: "sources",
     anchorTitle: "Subtitle sources",
@@ -1910,7 +1909,6 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
       "subtitle providers",
       "opensubtitles",
       "open subtitles",
-      "wyzie",
       "subtitle addon",
       "subtitle addons",
       "enable opensubtitles",
@@ -2583,12 +2581,13 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     ],
   },
   {
-    label: "Advanced mpv options (mpv.conf)",
+    label: "Engine Directives (mpv.conf)",
     section: "mpv",
     tab: "advanced",
-    anchorTitle: "Advanced (mpv.conf)",
+    anchorTitle: "Engine Directives (mpv.conf)",
     keywords: [
       "advanced mpv",
+      "engine directives",
       "mpv.conf",
       "mpv options",
       "extra options",
@@ -2598,7 +2597,32 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
       "key=value",
       "power user",
       "raw config",
+      "input.conf",
+      "custom key bindings",
+      "glsl shaders",
+      "lua scripts",
     ],
+  },
+  {
+    label: "Input Configuration (input.conf)",
+    section: "mpv",
+    tab: "advanced",
+    anchorTitle: "Input Configuration (input.conf)",
+    keywords: ["input.conf", "hotkeys", "key bindings", "mpv keys", "shortcuts"],
+  },
+  {
+    label: "Custom GLSL Shaders",
+    section: "mpv",
+    tab: "advanced",
+    anchorTitle: "GLSL Shaders",
+    keywords: ["glsl", "shaders", "custom shaders", "hook", "gpu passes"],
+  },
+  {
+    label: "Custom Lua Scripts",
+    section: "mpv",
+    tab: "advanced",
+    anchorTitle: "Lua Scripts",
+    keywords: ["lua", "scripts", "mpv scripts", "javascript", "plugins"],
   },
 
   {
@@ -2615,6 +2639,27 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
       "screentone",
       "manga shaders",
       "download model",
+    ],
+  },
+  {
+    label: "Smart picture",
+    section: "shaders",
+    tab: "smart",
+    anchorTitle: "Smart picture",
+    keywords: [
+      "smart picture",
+      "automatic shaders",
+      "auto shaders",
+      "auto upscale",
+      "upscale",
+      "upscaling",
+      "mpv-anime-build",
+      "anime build",
+      "fsrcnnx",
+      "nnedi3",
+      "sharpen",
+      "line thinner",
+      "weak gpu",
     ],
   },
   {
@@ -5785,11 +5830,40 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     ],
   },
   {
+    label: "Default HDR (Stock mpv)",
+    section: "player",
+    tab: "engine",
+    anchorTitle: "HDR",
+    keywords: [
+      "default",
+      "stock mpv",
+      "hdr default",
+      "custom shaders",
+      "native colorspace",
+      "no tonemapping",
+      "passthrough",
+    ],
+  },
+  {
     label: "Tonemap to SDR",
     section: "player",
     tab: "engine",
     anchorTitle: "Player engine",
     keywords: ["hdr to sdr", "tonemap", "washed out hdr", "grey hdr", "bt2446a", "sdr display"],
+  },
+  {
+    label: "Automatic, match the display",
+    section: "player",
+    tab: "engine",
+    anchorTitle: "HDR",
+    keywords: [
+      "auto hdr",
+      "hdr auto",
+      "automatic hdr",
+      "windows hdr on",
+      "hdr looks dim",
+      "follow the display",
+    ],
   },
   {
     label: "True HDR, separate window",
@@ -5847,7 +5921,7 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     label: "Line-free video mode",
     section: "player",
     tab: "engine",
-    anchorTitle: "Picture",
+    anchorTitle: "Legacy compatibility option",
     keywords: [
       "bright line",
       "edge line",
@@ -6322,12 +6396,13 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     ],
   },
   {
-    label: "Advanced (mpv.conf)",
+    label: "Engine Directives (mpv.conf)",
     section: "mpv",
     tab: "advanced",
-    anchorTitle: "Advanced (mpv.conf)",
+    anchorTitle: "Engine Directives (mpv.conf)",
     keywords: [
       "mpv conf",
+      "engine directives",
       "mpv options",
       "custom mpv flags",
       "key=value",
@@ -6340,7 +6415,7 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     label: "View generated mpv options",
     section: "mpv",
     tab: "advanced",
-    anchorTitle: "Advanced (mpv.conf)",
+    anchorTitle: "Engine Directives (mpv.conf)",
     keywords: [
       "generated config",
       "compiled mpv conf",
@@ -9740,6 +9815,22 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     ],
   },
   {
+    label: "Wyzie subtitle source",
+    section: "subtitles",
+    tab: "sources",
+    anchorTitle: "Subtitle sources",
+    keywords: [
+      "wyzie",
+      "wyzie api key",
+      "subtitle source",
+      "subtitle provider",
+      "community subtitles",
+      "captions",
+      "srt",
+      "add subtitle source",
+    ],
+  },
+  {
     label: "SUBDL subtitle source",
     section: "subtitles",
     tab: "sources",
@@ -9972,6 +10063,19 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
       "muted trailer",
       "home banner video",
       "autoplay hero",
+    ],
+  },
+  {
+    label: "Trailer start time",
+    section: "library",
+    tab: "home",
+    anchorTitle: "Home hero",
+    keywords: [
+      "trailer start time",
+      "trailer delay",
+      "hero delay",
+      "hero trailer delay",
+      "trailer wait time",
     ],
   },
   {
@@ -11757,7 +11861,9 @@ export function SettingsNav({
           : "max",
     anime: settings.playerMotionInterp || settings.playerSvp ? "on" : null,
     shaders:
-      settings.playerAnime4k || Object.values(settings.playerShaders ?? {}).some((s) => s?.enabled)
+      settings.playerSmartPicture ||
+      settings.playerAnime4k ||
+      Object.values(settings.playerShaders ?? {}).some((s) => s?.enabled)
         ? "on"
         : null,
     playerLayout: null,

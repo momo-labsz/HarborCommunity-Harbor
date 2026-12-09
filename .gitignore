@@ -49,6 +49,7 @@ local_docs/
 # Agent and dev scratch: lab harnesses, generated signal fixtures, working notes.
 # 174MB and none of it is product code.
 scratchpad/
+.omo/
 # Working notes, triage ledgers and local dev logs. Only *.md and *.log were
 # keeping this out of the tree by accident; make it explicit.
 _private/
@@ -97,6 +98,7 @@ audit-routing.txt
 docs/TV-OPEN-BACKLOG.md
 audit-rest.txt
 *.md
+!**/AGENTS.md
 
 installer/src-tauri/payload/
 installer/payload-stage/

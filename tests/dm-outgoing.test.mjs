@@ -16,6 +16,7 @@ function fixture() {
   const requests = [];
   const dependencies = {
     react: {},
+    "./dm-drafts": { clearDmDrafts: () => {} },
     "@/lib/theme-auth": {
       currentAuthor: () => ({ id: `user-${generation}`, handle: "me" }),
       captureSessionScope: () => {

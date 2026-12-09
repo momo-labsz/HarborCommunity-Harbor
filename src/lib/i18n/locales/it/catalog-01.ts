@@ -186,8 +186,8 @@ const catalog01: Record<string, string> = {
     "Un indirizzo .m3u o .m3u8 diretto fornito dal tuo provider",
   'A document needs to be "notarised". You take it to someone who will:':
     "Un documento deve essere autenticato. Lo porti da un notaio o da un altro pubblico ufficiale autorizzato, che:",
-  "A fast community subtitle index. Off by default; turn it on for extra coverage on newer or niche releases.":
-    "Un rapido indice di sottotitoli della community. Disattivato per impostazione predefinita; attivalo per una copertura maggiore delle uscite recenti o di nicchia.",
+  "Search the Wyzie community subtitle index. Requires an API key.":
+    "Cerca nell’indice di sottotitoli della community Wyzie. Richiede una chiave API.",
   "A filter applies everywhere Harbor picks a stream: the source picker, the instant pick, and Big Picture on TV.":
     "Un filtro si applica ovunque Harbor scelga un flusso: nel selettore della fonte, nella selezione istantanea e in Big Picture sulla TV.",
   "A fixed amount every month": "Un importo fisso ogni mese",

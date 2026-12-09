@@ -1,7 +1,10 @@
+import readerTools from "./pl/reader-tools";
 import seekSteps from "./pl/seek-steps";
+import episodeHeatmap from "./pl/episode-heatmap";
 import reviews from "./pl/reviews";
 import playOrders from "./pl/play-orders";
 import pickerModern from "./pl/picker-modern";
+import hdrAuto from "./pl/hdr-auto";
 import gameRomLibrary from "./pl/game-rom-library";
 import gameNotes from "./pl/game-notes";
 import gameLibraryRefinements from "./pl/game-library-refinements";
@@ -105,6 +108,7 @@ import plugins from "./pl/plugins";
 import brands from "./pl/brands";
 import bpSports from "./pl/bp-sports";
 import queueBasket from "./pl/queue-basket";
+import smartPicture from "./pl/smart-picture";
 import liveWeb from "./pl/live-web";
 
 import nytTv from "./pl/nyt-tv";
@@ -118,6 +122,7 @@ const pl: Record<string, string> = {
   "Age ratings and content notes when playback starts.":
     "Ograniczenia wiekowe i informacje o treści na początku odtwarzania.",
   ...gameCommunity,
+  ...episodeHeatmap,
   ...torrentDialog,
   "nav.games": "Gry",
   "games.explore": "Odkrywaj",
@@ -281,6 +286,7 @@ const pl: Record<string, string> = {
   ...spooktober,
   ...videoCast,
   ...castStudio,
+  ...externalAudio,
   ...music,
   ...contextActionsFallback,
 
@@ -384,8 +390,10 @@ const pl: Record<string, string> = {
   ...gameNotes,
   ...playOrders,
   ...pickerModern,
+  ...hdrAuto,
   ...reviews,
   ...queueBasket,
+  ...smartPicture,
   ...liveWeb,
   ...seekSteps,
   "Refract sync": "Synchronizacja z Refract",
@@ -444,8 +452,10 @@ const pl: Record<string, string> = {
   "Refract could not confirm the watchlist change. Try again.":
     "Refract nie mógł potwierdzić zmiany na liście. Spróbuj ponownie.",
   "Refract HTTP {status}": "Refract HTTP {status}",
+  ...readerTools,
 };
 
 export default pl;
 import videoCast from "./pl/video-cast";
 import castStudio from "./pl/cast-studio";
+import externalAudio from "./pl/external-audio";

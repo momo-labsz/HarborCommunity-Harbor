@@ -192,8 +192,8 @@ const catalog01: Record<string, string> = {
     "Połączono usługę debrid. Otrzymasz natychmiastowy dostęp do strumieni wysokiej jakości.",
   "A direct .m3u or .m3u8 address from your provider":
     "Bezpośredni adres pliku .m3u lub .m3u8 od dostawcy",
-  "A fast community subtitle index. Off by default; turn it on for extra coverage on newer or niche releases.":
-    "Szybki społecznościowy indeks napisów. Domyślnie wyłączony. Włącz go, aby uzyskać więcej napisów do nowszych lub niszowych wydań.",
+  "Search the Wyzie community subtitle index. Requires an API key.":
+    "Przeszukaj społecznościowy indeks napisów Wyzie. Wymaga klucza API.",
   "A favorite title or one of your themes will appear here":
     "Tutaj pojawi się ulubiony tytuł lub jeden z Twoich motywów",
   "A filter applies everywhere Harbor picks a stream: the source picker, the instant pick, and Big Picture on TV.":

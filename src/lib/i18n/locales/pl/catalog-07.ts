@@ -263,6 +263,7 @@ const catalog07: Record<string, string> = {
   "Line spacing": "Interlinia",
   "Line tracker": "Wskaźnik wiersza",
   "Line {line}": "Wiersz {line}",
+  "Legacy compatibility option": "Opcja zgodności ze starszymi systemami",
   "Line-free video mode": "Tryb obrazu bez linii",
   "Lineups not available yet.": "Składy nie są jeszcze dostępne.",
   Link: "Link",

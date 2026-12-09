@@ -1,3 +1,5 @@
+import { markAmbientVideo } from "@/lib/ambient-video";
+
 const IDLE_RELEASE_MS = 60000;
 
 let element: HTMLVideoElement | null = null;
@@ -23,6 +25,7 @@ function node(): HTMLVideoElement {
   video.loop = true;
   video.playsInline = true;
   video.preload = "none";
+  markAmbientVideo(video);
   element = video;
   parkNode().appendChild(video);
   return video;

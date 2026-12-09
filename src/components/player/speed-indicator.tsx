@@ -2,7 +2,7 @@ import { Gauge } from "lucide-react";
 import { ThreeLiquidGlassSurface } from "@/components/ThreeLiquidGlassSurface";
 import { useT } from "@/lib/i18n";
 import { PLAYBACK_RATE_MAX, PLAYBACK_RATE_MIN } from "@/lib/seek-step";
-import { HUD_POSITION_CLASS, JAKARTA, type VolumeHudPosition } from "./volume-indicator";
+import { hudPositionClass, JAKARTA, type VolumeHudPosition } from "./volume-indicator";
 
 export type SpeedIndicatorState = {
   visible: boolean;
@@ -16,14 +16,18 @@ const fraction = (rate: number) =>
 export function SpeedIndicator({
   state,
   position,
+  avoidTopLock = false,
 }: {
   state: SpeedIndicatorState;
   position: VolumeHudPosition;
+  avoidTopLock?: boolean;
 }) {
   const t = useT();
   const normal = Math.abs(state.rate - 1) < 0.01;
   return (
-    <div className={`pointer-events-none absolute z-30 w-64 ${HUD_POSITION_CLASS[position]}`}>
+    <div
+      className={`pointer-events-none absolute z-30 w-64 ${hudPositionClass(position, avoidTopLock)}`}
+    >
       <ThreeLiquidGlassSurface
         radius="20px"
         shaderRadius={0.28}

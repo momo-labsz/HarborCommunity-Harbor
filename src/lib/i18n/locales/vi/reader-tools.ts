@@ -1,0 +1,69 @@
+const readerTools: Record<string, string> = {
+  "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
+    "Cải thiện các trang phù hợp ngay trên thiết bị và lưu kết quả vào bộ nhớ đệm. Màu trang được tự động nhận diện.",
+  "Adaptive enhancement": "Cải thiện thích ứng",
+  "Adapts to screen pixel density and page softness. Manual models remain available for book mode and phone remote.":
+    "Điều chỉnh theo mật độ điểm ảnh màn hình và độ mềm của ảnh. Vẫn có thể chọn mô hình thủ công trong chế độ sách và điều khiển từ xa bằng điện thoại.",
+  "Black & white": "Đen trắng",
+  "Color pages and smoothly shaded monochrome pages use Fast to preserve their artwork.":
+    "Trang màu và trang đơn sắc có vùng đổ bóng mượt dùng Fast để giữ nguyên nét vẽ.",
+  "Download missing models in Manga Shaders settings.":
+    "Tải các mô hình còn thiếu trong cài đặt shader manga.",
+  "Original test illustration, compared with the actual 2× model output at the same framing. Previewing a model does not change your reading settings.":
+    "Hình minh họa thử nghiệm gốc được so sánh với kết quả thực tế của mô hình 2× ở cùng khung hình. Xem trước không thay đổi cài đặt đọc.",
+  "Sample artwork": "Hình minh họa mẫu",
+  "Preview model": "Xem trước mô hình",
+  "Download Fast in Model downloads to enable manga upscaling.":
+    "Tải Fast trong mục Tải mô hình để bật nâng độ phân giải manga.",
+  "Choose the model for black-and-white pages. Color pages use the Fast 2x model.":
+    "Chọn mô hình cho trang đen trắng. Trang màu sử dụng mô hình Fast 2x.",
+  "Download MangaJaNai in Model downloads to use it.":
+    "Tải MangaJaNai trong mục Tải mô hình để sử dụng.",
+  "Lightweight upscaling": "Nâng độ phân giải nhẹ",
+  "Preserves linework and screentones": "Giữ đường nét và họa tiết tram",
+  "Model downloads": "Tải mô hình",
+  "Fast is shared by both page types and used when another model is unavailable.":
+    "Fast dùng cho cả hai loại trang và khi mô hình khác không khả dụng.",
+  "Download behavior": "Hành vi tải xuống",
+  "Cache and storage": "Bộ nhớ đệm và lưu trữ",
+  "Read privately": "Đọc riêng tư",
+  "Private reading": "Đọc riêng tư",
+  "Reading history, trackers and manga Discord presence are paused. Existing history and cached images are not removed.":
+    "Lịch sử đọc, trình theo dõi và trạng thái manga trên Discord được tạm dừng. Lịch sử và ảnh đã lưu đệm không bị xóa.",
+  "Crop blank borders": "Cắt lề trống",
+  "Desktop display": "Màn hình máy tính",
+  "Auto-scroll": "Cuộn tự động",
+  "Auto-scroll controls": "Điều khiển cuộn tự động",
+  "Collapse auto-scroll": "Thu gọn cuộn tự động",
+  "Collapse music mini-player": "Thu gọn trình phát nhạc mini",
+  "Double tap to reset": "Chạm hai lần để đặt lại",
+  "Drag to pan · Pinch to zoom": "Kéo để di chuyển · Chụm hai ngón để thu phóng",
+  "Intelligent double-page detection": "Nhận diện trang đôi thông minh",
+  "Keep screen awake": "Giữ màn hình sáng",
+  "Music controls": "Điều khiển nhạc",
+  "Music mini-player": "Trình phát nhạc mini",
+  "Music position": "Vị trí phát",
+  "Music queue": "Hàng đợi nhạc",
+  "Oldest unused enhanced pages are removed when the storage limit is reached.":
+    "Khi đạt giới hạn lưu trữ, các trang đã nâng cấp lâu nhất không còn sử dụng sẽ bị xóa.",
+  "Page thumbnails": "Ảnh thu nhỏ trang",
+  "Pause auto-scroll": "Tạm dừng cuộn tự động",
+  "Pause music": "Tạm dừng nhạc",
+  "Play music": "Phát nhạc",
+  "Precision touchpad": "Bàn di chuột chính xác",
+  "Precision zoom": "Thu phóng chính xác",
+  "Reader tools": "Công cụ đọc",
+  "Screen wake lock unavailable": "Không thể giữ màn hình sáng",
+  "Scrolling speed": "Tốc độ cuộn",
+  "Show first page alone": "Hiển thị riêng trang đầu tiên",
+  "Start auto-scroll": "Bắt đầu cuộn tự động",
+  "Time per page": "Thời gian mỗi trang",
+  "Upscaling cache limit": "Giới hạn bộ nhớ đệm nâng độ phân giải",
+  "{n} MB": "{n} MB",
+  "{size} MB stored": "Đã lưu {size} MB",
+  "Previous track": "Bài trước",
+  "Next track": "Bài tiếp theo",
+  "Music volume": "Âm lượng nhạc",
+};
+
+export default readerTools;

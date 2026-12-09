@@ -1590,6 +1590,7 @@ const settings: Record<string, string> = {
   "HDR display mode": "Режим отображения HDR",
   "Keeps Harbor embedded but lifts the HDR video onto its own opaque plane with the controls floating above, so Windows shows true HDR without the brightness slider dimming it. Needs HDR-to-SDR tonemapping off.":
     "Оставляет Harbor встроенным, но выносит HDR-видео на отдельный непрозрачный слой, а элементы управления остаются поверх, поэтому Windows показывает настоящий HDR без приглушения ползунком яркости. Требуется отключить тонмаппинг HDR в SDR.",
+  "Legacy compatibility option": "Устаревшая опция совместимости",
   "Line-free video mode": "Режим видео без полосы",
   "Forces a compatibility present mode that removes a thin bright line some monitors show at the screen edge. Side effects: 4K playback can drop to a slideshow and HDR content looks dimmer (this mode bypasses the HDR display path). Leave OFF unless you see that line. Restart playback to apply.":
     "Включает совместимый режим вывода кадров, убирающий тонкую светлую полосу, которую некоторые мониторы показывают у края экрана. Побочные эффекты: воспроизведение 4K может превратиться в слайд-шоу, а HDR выглядит тусклее (режим обходит путь вывода HDR). Оставьте ВЫКЛ, если полосы нет. Перезапустите воспроизведение для применения.",

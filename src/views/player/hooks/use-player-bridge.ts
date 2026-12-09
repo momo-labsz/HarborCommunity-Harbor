@@ -181,9 +181,26 @@ export function usePlayerBridge(params: {
       const getEmbedRect = () => readEmbedRect(videoMountRef.current);
       // Size manual buffer modes from the real machine, not the fallback.
       await ensureNativeMemory();
+      let inputConfLine = "";
+      if (
+        settings.mpvInputConf?.trim() &&
+        typeof window !== "undefined" &&
+        "__TAURI_INTERNALS__" in window
+      ) {
+        try {
+          const { invoke } = await import("@tauri-apps/api/core");
+          const confPath = await invoke<string>("mpv_write_input_conf", {
+            content: settings.mpvInputConf,
+          });
+          inputConfLine = `input-conf=${confPath}`;
+        } catch (e) {
+          console.warn("[mpv] write input.conf failed", e);
+        }
+      }
       const mergedExtraOptions = [
         mergeMpvOptions(settings, svpOn, { anime4k: anime4kOn }),
         shaderCompanionOptions(settings),
+        inputConfLine,
       ]
         .filter(Boolean)
         .join("\n");
@@ -212,6 +229,7 @@ export function usePlayerBridge(params: {
             : null,
         separateCoverTaskbar: settings.playerSeparateCoverTaskbar,
         extraOptions: playerExtraOptions,
+        advancedOptions: settings.mpvExtraOptions,
         diskCache: mpvDiskCache(settings),
         getEmbedRect,
         external: externalMpv

@@ -56,6 +56,12 @@ export type PlayerOverlayLayersProps = {
   subShowInPip: boolean;
   subAssNative: boolean;
   showStats: boolean;
+  mpvDetailedStats?: boolean;
+  statsPage?: 0 | 1 | 2 | 3 | 4 | 5;
+  onStatsPageChange?: (page: 0 | 1 | 2 | 3 | 4 | 5) => void;
+  onCloseStats?: () => void;
+  showConsole?: boolean;
+  onCloseConsole?: () => void;
   showShortcuts: boolean;
   closeShortcuts: () => void;
   holdSpeedActive: boolean;
@@ -220,6 +226,8 @@ export type PlayerOverlayLayersProps = {
   syncToast: ToastInfo | null;
   onSyncPlayPause: () => void;
   homeServerQualityControl?: Shell["homeServerQualityControl"];
+  // Push top-centered HUD cards below the lock control only when that control is showing.
+  avoidTopLock?: boolean;
 };
 
 export const PlayerOverlayLayers = memo(function PlayerOverlayLayers(p: PlayerOverlayLayersProps) {
@@ -246,6 +254,12 @@ export const PlayerOverlayLayers = memo(function PlayerOverlayLayers(p: PlayerOv
         subShowInPip={p.subShowInPip}
         subAssNative={p.subAssNative}
         showStats={p.showStats}
+        mpvDetailedStats={p.mpvDetailedStats}
+        statsPage={p.statsPage}
+        onStatsPageChange={p.onStatsPageChange}
+        onCloseStats={p.onCloseStats}
+        showConsole={p.showConsole}
+        onCloseConsole={p.onCloseConsole}
         showShortcuts={p.showShortcuts}
         onCloseShortcuts={p.closeShortcuts}
         holdSpeedActive={p.holdSpeedActive}
@@ -264,6 +278,7 @@ export const PlayerOverlayLayers = memo(function PlayerOverlayLayers(p: PlayerOv
         }}
         onEnterSync={p.onEnterSync}
         chromeVisible={p.showChrome}
+        avoidTopLock={p.avoidTopLock}
       />
       <CastLayer
         chromeVisible={p.showChrome}

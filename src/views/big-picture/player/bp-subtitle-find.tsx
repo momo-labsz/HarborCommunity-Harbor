@@ -108,6 +108,7 @@ export function BpSubtitleFind(props: BpSubtitleFindProps) {
           addons: enabled.addons ?? true,
           opensubtitles: enabled.opensubtitles ?? true,
         },
+        wyzieApiKey: settings.wyzieApiKey || null,
         addons: addons ?? [],
         preferredLangs: settings.preferredSubLangs ?? [],
         extra: {

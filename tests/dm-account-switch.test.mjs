@@ -4,10 +4,12 @@ import test from "node:test";
 import ts from "typescript";
 import { JSDOM } from "jsdom";
 
-const output = ts.transpileModule(
-  readFileSync(new URL("../src/lib/social/dm-store.ts", import.meta.url), "utf8"),
-  { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
-).outputText;
+const transpile = (file) =>
+  ts.transpileModule(readFileSync(new URL(file, import.meta.url), "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+const output = transpile("../src/lib/social/dm-store.ts");
+const draftsOutput = transpile("../src/lib/social/dm-drafts.ts");
 
 function fixture() {
   const dom = new JSDOM("");
@@ -16,8 +18,11 @@ function fixture() {
   let author = { id: "account-a" };
   const subscribers = new Set();
   const requests = [];
+  const drafts = {};
+  new Function("exports", draftsOutput)(drafts);
   const dependencies = {
     react: {},
+    "./dm-drafts": drafts,
     "@/lib/theme-auth": {
       currentAuthor: () => author,
       captureSessionScope: () => {
@@ -46,6 +51,7 @@ function fixture() {
   const stop = store.startDmPolling();
   return {
     store,
+    drafts,
     requests,
     switchAccount(id) {
       generation++;
@@ -189,6 +195,21 @@ test("account changes clear the shared store even while polling is stopped", asy
     await fresh;
   } finally {
     f.store.startDmPolling()();
+    f.close();
+  }
+});
+
+test("another account drops the unsent drafts, and a renewed token or an edited profile keeps them", () => {
+  const f = fixture();
+  try {
+    f.drafts.rememberDmDraft("thread", { text: "half a message", replyTo: null, image: null });
+
+    f.updateAuthor();
+    assert.equal(f.drafts.dmDraft("thread").text, "half a message");
+
+    f.switchAccount("account-b");
+    assert.equal(f.drafts.dmDraft("thread").text, "");
+  } finally {
     f.close();
   }
 });

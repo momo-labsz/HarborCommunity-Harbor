@@ -585,6 +585,7 @@ const catalog05: Record<string, string> = {
   "Get Harbor for desktop": "Pobierz Harbor na komputer",
   "Get SVP (free)": "Pobierz SVP (bezpłatnie)",
   "Get Started": "Rozpocznij",
+  "Get a free key at sub.wyzie.io/redeem": "Uzyskaj bezpłatny klucz na sub.wyzie.io/redeem",
   "Get a free key at opensubtitles.com": "Uzyskaj bezpłatny klucz na opensubtitles.com",
   "Get a free key at subdl.com": "Uzyskaj bezpłatny klucz na subdl.com",
   "Get a free key at themoviedb.org": "Uzyskaj bezpłatny klucz na themoviedb.org",

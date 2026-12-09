@@ -47,6 +47,7 @@ function harness(layout: "list" | "grid" | "strip", videos: NonNullable<Meta["vi
     "react/jsx-runtime": jsx,
     react: {
       useMemo: (fn: any) => fn(),
+      useCallback: (fn: any) => fn,
       useEffect() {},
       useRef: (current: any) => ({ current }),
       useState: (initial: any) => [typeof initial === "function" ? initial() : initial, () => {}],
@@ -80,6 +81,7 @@ function harness(layout: "list" | "grid" | "strip", videos: NonNullable<Meta["vi
     "@/components/drag-strip": { DragStrip: "DragStrip" },
     "./episode-grid": { EpisodeGrid: "EpisodeGrid" },
     "./episode-grid-card": { EpisodeGridCard: "EpisodeGridCard" },
+    "./episode-heatmap-jump": { HEATMAP_JUMP_EXPIRY_MS: 2500, scrollToHeatmapEpisode: () => false },
     "./episode-layout-toggle": { EpisodeLayoutToggle: "EpisodeLayoutToggle" },
     "./season-explorer": { SeasonExplorer: "SeasonExplorer" },
     "./use-season-explorer": {

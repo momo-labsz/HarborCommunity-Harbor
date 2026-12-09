@@ -21,6 +21,7 @@ import { loadConnections } from "@/lib/music/catalog";
 import { hydrateMusicSourceConsent } from "@/lib/music/source-consent";
 import type { MusicConnection, MusicConnectionKind } from "@/lib/music/types";
 import { MusicSourceConsent } from "./music-source-consent";
+import { MusicPlaybackDiagnostics } from "./music-playback-diagnostics";
 
 const GROUPS: Array<{ kind: MusicConnectionKind; label: string }> = [
   { kind: "local", label: "music.connections.local" },
@@ -59,9 +60,11 @@ export function requestMusicConnection(focusId: string) {
 export function MusicConnectionsProvider({
   children,
   active = true,
+  onOpenConnections,
 }: {
   children: ReactNode;
   active?: boolean;
+  onOpenConnections?: (focusId?: string) => void;
 }) {
   const [request, setRequest] = useState<ConnectionsRequest | null>(null);
   const [connections, setConnections] = useState<MusicConnection[] | null>(null);
@@ -69,7 +72,7 @@ export function MusicConnectionsProvider({
   const closeConnections = useCallback(() => setRequest(null), []);
   const generation = useRef(0);
   useEffect(() => {
-    if (!active) {
+    if (!active || onOpenConnections) {
       setRequest(null);
       return;
     }
@@ -82,7 +85,7 @@ export function MusicConnectionsProvider({
     consume();
     window.addEventListener("harbor:music-connect", consume);
     return () => window.removeEventListener("harbor:music-connect", consume);
-  }, [active]);
+  }, [active, onOpenConnections]);
 
   const reload = useCallback(() => {
     const run = ++generation.current;
@@ -115,6 +118,10 @@ export function MusicConnectionsProvider({
   const openConnections = useCallback(
     (focusId?: string) => {
       if (!active) return;
+      if (onOpenConnections) {
+        onOpenConnections(focusId);
+        return;
+      }
       const trigger = document.activeElement;
       setRequest({
         focusId,
@@ -123,7 +130,7 @@ export function MusicConnectionsProvider({
       });
       reload();
     },
-    [active, reload],
+    [active, reload, onOpenConnections],
   );
 
   const value = useMemo<MusicConnectionsContextValue>(() => {
@@ -147,6 +154,10 @@ export function MusicConnectionsProvider({
       {active && <MusicSourceConsent />}
     </MusicConnectionsContext.Provider>
   );
+}
+
+export function useOptionalMusicConnections() {
+  return useContext(MusicConnectionsContext);
 }
 
 export function useMusicConnections(): MusicConnectionsContextValue {
@@ -303,6 +314,15 @@ export function MusicConnections({ focusId, onClose }: { focusId?: string; onClo
               </ul>
             </section>
           ))}
+        <section>
+          <h3 className="text-lg font-semibold text-ink">{t("Diagnostics")}</h3>
+          <div className="mt-3 flex flex-col gap-3 rounded-lg bg-surface px-5 py-4">
+            <p className="text-[13px] leading-5 text-ink-muted">
+              {t("music.connections.diagnosticsHelp")}
+            </p>
+            <MusicPlaybackDiagnostics />
+          </div>
+        </section>
       </div>
     </section>
   );

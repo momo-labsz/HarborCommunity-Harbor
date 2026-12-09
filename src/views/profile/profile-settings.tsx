@@ -327,6 +327,7 @@ export function ProfileSettings({
     private: summary.private ?? false,
     showJoinDate: summary.showJoinDate !== false,
   });
+  const liveWatchingAvailable = form.shareActivity && !form.private;
   const initialForm = useRef(form);
   const isDirty = JSON.stringify(form) !== JSON.stringify(initialForm.current);
   const [section, setSection] = useState<SectionId>("general");
@@ -1034,20 +1035,27 @@ export function ProfileSettings({
                             "Off by default. Show what you are watching right now, or your watch party, on your profile. Applies instantly",
                           )}
                         </div>
+                        {!liveWatchingAvailable && (
+                          <div className="mt-1 text-[12.5px] leading-relaxed text-ink-subtle">
+                            {t("Needs Share watch activity on and a public profile.")}
+                          </div>
+                        )}
                       </div>
                       <button
                         type="button"
                         role="switch"
-                        aria-checked={settings.shareWatchPresence}
+                        aria-checked={settings.shareWatchPresence && liveWatchingAvailable}
+                        aria-disabled={!liveWatchingAvailable}
+                        disabled={!liveWatchingAvailable}
                         aria-label={t("Share live watching status")}
                         onClick={() =>
                           updateSettings({ shareWatchPresence: !settings.shareWatchPresence })
                         }
                         style={{ minHeight: 0 }}
-                        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors ${settings.shareWatchPresence ? "bg-accent" : "bg-edge"}`}
+                        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors disabled:opacity-50 ${settings.shareWatchPresence && liveWatchingAvailable ? "bg-accent" : "bg-edge"}`}
                       >
                         <span
-                          className={`block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ${settings.shareWatchPresence ? "translate-x-5" : "translate-x-0"}`}
+                          className={`block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ${settings.shareWatchPresence && liveWatchingAvailable ? "translate-x-5" : "translate-x-0"}`}
                         />
                       </button>
                     </div>

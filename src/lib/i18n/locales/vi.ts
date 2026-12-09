@@ -1,7 +1,10 @@
+import readerTools from "./vi/reader-tools";
 import seekSteps from "./vi/seek-steps";
+import episodeHeatmap from "./vi/episode-heatmap";
 import reviews from "./vi/reviews";
 import playOrders from "./vi/play-orders";
 import pickerModern from "./vi/picker-modern";
+import hdrAuto from "./vi/hdr-auto";
 import gameRomLibrary from "./vi/game-rom-library";
 import gameNotes from "./vi/game-notes";
 import gameLibraryRefinements from "./vi/game-library-refinements";
@@ -122,6 +125,7 @@ import plugins from "./vi/plugins";
 import brands from "./vi/brands";
 import bpSports from "./vi/bp-sports";
 import queueBasket from "./vi/queue-basket";
+import smartPicture from "./vi/smart-picture";
 import liveWeb from "./vi/live-web";
 
 import nytTv from "./vi/nyt-tv";
@@ -135,6 +139,7 @@ const vi: Record<string, string> = {
   "Age ratings and content notes when playback starts.":
     "Phân loại độ tuổi và lưu ý về nội dung khi bắt đầu phát.",
   ...gameCommunity,
+  ...episodeHeatmap,
   ...torrentDialog,
   "nav.games": "Trò chơi",
   "games.explore": "Khám phá",
@@ -297,6 +302,7 @@ const vi: Record<string, string> = {
   ...spooktober,
   ...videoCast,
   ...castStudio,
+  ...externalAudio,
   ...music,
   ...contextActionsFallback,
 
@@ -417,8 +423,10 @@ const vi: Record<string, string> = {
   ...gameNotes,
   ...playOrders,
   ...pickerModern,
+  ...hdrAuto,
   ...reviews,
   ...queueBasket,
+  ...smartPicture,
   ...liveWeb,
   ...seekSteps,
   "Refract sync": "Đồng bộ Refract",
@@ -477,8 +485,10 @@ const vi: Record<string, string> = {
   "Refract could not confirm the watchlist change. Try again.":
     "Refract không thể xác nhận thay đổi danh sách muốn xem. Hãy thử lại.",
   "Refract HTTP {status}": "Refract HTTP {status}",
+  ...readerTools,
 };
 
 export default vi;
 import videoCast from "./vi/video-cast";
 import castStudio from "./vi/cast-studio";
+import externalAudio from "./vi/external-audio";

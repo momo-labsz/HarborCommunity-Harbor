@@ -1178,6 +1178,7 @@ const catalog04: Record<string, string> = {
   "Line spacing": "Interlinea",
   "Line tracker": "Guida riga",
   "Line {line}": "Riga {line}",
+  "Legacy compatibility option": "Opzione di compatibilità legacy",
   "Line-free video mode": "Modalità video senza linee",
   "Lineups not available yet.": "Palinsesti non ancora disponibili.",
   Link: "Collegamento",

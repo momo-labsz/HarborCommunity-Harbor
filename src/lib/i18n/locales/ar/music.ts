@@ -15,6 +15,12 @@ import musicPlaylists from "./music-playlists";
 import musicPossible from "./music-possible";
 import musicLegal from "./music-legal";
 const music: Record<string, string> = {
+  "music.connections.diagnosticsHelp":
+    "انسخ معلومات التشغيل الحالية وأحداث التشخيص الأخيرة لاستكشاف الأخطاء وإصلاحها.",
+  "music.recovery.copyDiagnostics": "نسخ بيانات تشخيص التشغيل",
+  "music.recovery.diagnosticsCopied": "تم نسخ بيانات تشخيص التشغيل.",
+  "music.recovery.diagnosticsFailed": "تعذر نسخ بيانات التشخيص. إذا ظهر تقرير أدناه، فانسخه يدويًا.",
+  "music.recovery.diagnosticsCollecting": "جارٍ جمع بيانات تشخيص التشغيل...",
   "music.xxl.newer": "دفعة أحدث",
   "music.xxl.older": "دفعة أقدم",
   ...musicMiku,

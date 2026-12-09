@@ -31,7 +31,9 @@ export function useSubDrop(
           const title = name.replace(SUB_EXT, "");
           // A drop grants the fs scope only; the HTML5 engine loads the file through the asset protocol.
           void allowFsPaths([path])
-            .then(() => bridgeRef.current?.addSubtitle(path, undefined, title, true))
+            .then(() =>
+              bridgeRef.current?.addSubtitle(path, undefined, title, true, { imported: true }),
+            )
             .then((ok) => {
               if (ok) {
                 writePlayerPrefs(metaId, { subsOff: false });

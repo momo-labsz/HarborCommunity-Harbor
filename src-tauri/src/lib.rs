@@ -98,6 +98,10 @@ mod dlna;
 #[cfg(desktop)]
 mod dvr;
 #[cfg(desktop)]
+mod audio_align;
+#[cfg(desktop)]
+mod external_audio;
+#[cfg(desktop)]
 mod external_player;
 #[cfg(desktop)]
 mod fs_scope;
@@ -1914,6 +1918,13 @@ pub fn run() {
             subsync::analysis_control::subsync_cancel_session,
             subsync::cache_audio::subsync_prepare_cache_audio,
             subsync::embedded_reference::subsync_embedded_reference,
+            external_audio::external_audio_probe,
+            external_audio::external_audio_sync,
+            external_audio::external_audio_cancel,
+            external_audio::external_audio_discard,
+            external_audio::external_audio_attach,
+            external_audio::external_audio_remove,
+            external_audio::audio_track_export,
             subsync::scorer::subsync_score_transform,
             subsync::scorer::subsync_preflight_candidates,
             subsync::torrent_sync::torrent_sync_availability,
@@ -1938,7 +1949,11 @@ pub fn run() {
             web_server::web_serve_status,
             web_server::remote_ws_broadcast,
             web_server::remote_ws_send,
+            web_server::remote_manga_publish_page,
+            web_server::remote_manga_release_pages,
             web_server::remote_ws_client_count,
+            web_server::remote_manga_server_state,
+            web_server::remote_ws_require_update,
             web_server::web_remote_token,
             anime4k::anime4k_download,
             anime4k::anime4k_dir,
@@ -2224,13 +2239,22 @@ pub fn run() {
             cf_relay::cf_relay_status,
             mpv::mpv_probe,
             mpv::mpv_start,
+            mpv::mpv_keypress,
+            mpv::mpv_write_input_conf,
+            mpv::mpv_custom_file_exists,
+            mpv::mpv_read_custom_file,
+            mpv::mpv_write_custom_file,
             mpv::mpv_select_preloaded_tracks,
             external_player::external_player_start,
             external_player::external_player_command,
             external_player::external_player_stop,
             mpv::mpv_command,
+            mpv::mpv_console_command,
             mpv::mpv_set_property,
             mpv::mpv_get_property,
+            mpv::mpv_get_property_node,
+            mpv::mpv_get_properties_batch,
+            mpv::mpv_get_property_osd,
             mpv::mpv_get_seekable_ranges,
             mpv::mpv_get_property_list,
             mpv::mpv_vo_passes,
@@ -2376,8 +2400,6 @@ pub fn run() {
             torrent_engine::torrent_engine_set_options,
             transcode::cast_ffmpeg_present,
             streams::streams_run_pipeline,
-            streams::streams_parse,
-            streams::streams_core_version,
             local_lib::harbor_scan_folder,
             tray::tray_set_prefs,
             tray::tray_set_custom_themes,

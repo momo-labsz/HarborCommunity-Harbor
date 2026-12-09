@@ -3,9 +3,16 @@ import { useEffect, useRef, useState } from "react";
 import anilistLogo from "@/assets/anilist.png";
 import { AnchoredMenu } from "@/components/anchored-menu";
 import { HoverTooltip } from "@/components/hover-tooltip";
-import { deleteListEntry, fetchListEntry, saveListEntry } from "@/lib/anilist/mutations";
+import { isAnilistNotFound } from "@/lib/anilist/errors";
+import { anilistLoadRetry } from "@/lib/anilist/load-retry";
+import {
+  deleteListEntry,
+  fetchListEntry,
+  saveListEntry,
+  type ListEntryInfo,
+} from "@/lib/anilist/mutations";
 import { useAnilist } from "@/lib/anilist/provider";
-import { resolveAnilistMediaId } from "@/lib/anilist/sync";
+import { resolveAnilistMediaIdStrict } from "@/lib/anilist/sync";
 import type { MediaListStatus } from "@/lib/anilist/types";
 import { useT } from "@/lib/i18n";
 import { notifyTrackerStatusChanged, useTrackerStatusVersion } from "@/lib/tracker-status-events";
@@ -43,40 +50,62 @@ export function AddToAnilistButton({ harborId, title }: { harborId: string; titl
   const [menuOpen, setMenuOpen] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [unmapped, setUnmapped] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
+  const autoRetries = useRef(0);
 
   useEffect(() => {
+    autoRetries.current = 0;
     setAttempt(0);
     setMediaId(null);
     setReady(false);
     setLoadFailed(false);
+    setUnmapped(false);
   }, [harborId]);
 
   useEffect(() => {
-    if (!isConnected) return;
+    if (!isConnected) {
+      autoRetries.current = 0;
+      return;
+    }
     setReady(false);
     setLoadFailed(false);
     let cancelled = false;
     let timer: number | undefined;
     (async () => {
-      const id = await resolveAnilistMediaId(harborId).catch(() => null);
-      if (cancelled) return;
-      if (id == null) {
-        setLoadFailed(true);
-        if (attempt < 2) timer = window.setTimeout(() => setAttempt((a) => a + 1), 15000);
+      let info: ListEntryInfo;
+      try {
+        const id = await resolveAnilistMediaIdStrict(harborId);
+        if (cancelled) return;
+        // No AniList id is known for this title, so there is nothing to retry.
+        setUnmapped(id == null);
+        if (id == null) return;
+        setMediaId(id);
+        // A failed request is not proof that the anime is absent from the list.
+        // Keep the button hidden until the service confirms a real entry or null.
+        info = await fetchListEntry(id);
+      } catch (error) {
+        if (cancelled) return;
+        // The mapped id is gone from AniList, which no retry can change.
+        if (isAnilistNotFound(error)) {
+          setUnmapped(true);
+          return;
+        }
+        const retry = anilistLoadRetry(error, autoRetries.current);
+        // Waiting out a rate limit is still loading: a click could only be refused.
+        const waitingOutLimit = retry?.rateLimited === true;
+        setLoadFailed(!waitingOutLimit);
+        if (retry) {
+          timer = window.setTimeout(() => {
+            autoRetries.current += 1;
+            setAttempt((a) => a + 1);
+          }, retry.delayMs);
+        }
         return;
       }
-      setMediaId(id);
-      // A failed request is not proof that the anime is absent from the list.
-      // Keep the button hidden until the service confirms a real entry or null.
-      const info = await fetchListEntry(id).catch(() => null);
       if (cancelled) return;
-      if (!info) {
-        setLoadFailed(true);
-        if (attempt < 2) timer = window.setTimeout(() => setAttempt((a) => a + 1), 15000);
-        return;
-      }
+      autoRetries.current = 0;
       setEntryId(info.entry?.id ?? null);
       setStatus(info.entry?.status ?? null);
       setPrivacy(info.entry?.private ?? false);
@@ -90,13 +119,16 @@ export function AddToAnilistButton({ harborId, title }: { harborId: string; titl
     };
   }, [harborId, isConnected, attempt, trackerStatusVersion]);
 
-  if (!isConnected) return null;
+  if (!isConnected || unmapped) return null;
   if (mediaId == null || !ready) {
     return (
       <button
         type="button"
         disabled={!loadFailed}
-        onClick={() => setAttempt((value) => value + 1)}
+        onClick={() => {
+          autoRetries.current = 0;
+          setAttempt((value) => value + 1);
+        }}
         className="flex h-12 shrink-0 items-center gap-2.5 rounded-full bg-canvas/80 px-5 text-[15px] text-ink-muted disabled:opacity-70"
       >
         <img src={anilistLogo} alt="" className="h-[18px] w-[18px] rounded-[3px]" />

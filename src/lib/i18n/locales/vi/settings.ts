@@ -1504,6 +1504,7 @@ const settings: Record<string, string> = {
   "HDR display mode": "Chế độ hiển thị HDR",
   "Keeps Harbor embedded but lifts the HDR video onto its own opaque plane with the controls floating above, so Windows shows true HDR without the brightness slider dimming it. Needs HDR-to-SDR tonemapping off.":
     "Vẫn nhúng Harbor nhưng đưa video HDR lên một lớp hiển thị riêng, không trong suốt, với các nút điều khiển nổi phía trên, để Windows hiển thị HDR thực mà không bị thanh trượt độ sáng làm tối. Cần tắt Ánh xạ tông màu HDR sang SDR.",
+  "Legacy compatibility option": "Tùy chọn tương thích cũ",
   "Line-free video mode": "Chế độ video không viền sáng",
   "Forces a compatibility present mode that removes a thin bright line some monitors show at the screen edge. Side effects: 4K playback can drop to a slideshow and HDR content looks dimmer (this mode bypasses the HDR display path). Leave OFF unless you see that line. Restart playback to apply.":
     "Buộc dùng chế độ hiển thị tương thích để loại bỏ đường sáng mảnh mà một số màn hình hiển thị ở mép. Tác dụng phụ: phát 4K có thể giật như trình chiếu và nội dung HDR trông tối hơn (chế độ này bỏ qua đường dẫn hiển thị HDR). Chỉ BẬT nếu bạn thấy đường sáng đó. Khởi động lại quá trình phát để áp dụng.",

@@ -12,6 +12,7 @@ import {
   type DmShare,
   type DmCapabilities,
 } from "./dm";
+import { clearDmDrafts } from "./dm-drafts";
 
 export type DmState = {
   authed: boolean;
@@ -435,6 +436,7 @@ function resetDmSession(): void {
   openedConversations.clear();
   initialLoaded = false;
   lastSeenMessage.clear();
+  clearDmDrafts();
   isStoreSessionCurrent = captureSessionScope();
   setState({
     authed: !!currentAuthor(),

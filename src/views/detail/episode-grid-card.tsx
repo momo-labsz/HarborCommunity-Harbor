@@ -93,6 +93,8 @@ export function EpisodeGridCard({
     >
       <button
         data-ep={g.number}
+        data-heatmap-season={g.heatmapSeason}
+        data-heatmap-episode={g.heatmapEpisode}
         data-no-card-ring
         onClick={() => g.play({ resume: partial })}
         onContextMenu={ctx}

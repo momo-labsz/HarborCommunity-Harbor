@@ -495,6 +495,9 @@ const settingsRefinements: Record<string, string> = {
   "Saving {name}…": "جارٍ حفظ {name}…",
   "Search SUBDL for subtitles in multiple languages. Requires an API key.":
     "ابحث في SUBDL عن ترجمات بلغات متعددة. يتطلب مفتاح API.",
+  "Wyzie API key": "مفتاح API لـWyzie",
+  "Paste your Wyzie API key": "أدخل مفتاح API الخاص بـWyzie",
+  "Wyzie returns nothing until a key is saved here.": "لن يعرض Wyzie نتائج حتى تحفظ مفتاحًا هنا.",
   "Search the Subsource community database. Requires an API key.":
     "ابحث في قاعدة بيانات مجتمع Subsource. يتطلب مفتاح API.",
   "Secondary copy sits here": "يظهر النص الثانوي هنا",
@@ -837,6 +840,8 @@ const settingsRefinements: Record<string, string> = {
   "Speed pop-up position": "موضع نافذة السرعة",
   "Show the playback speed when you change it with a shortcut or the speed menu.":
     "اعرض سرعة التشغيل عند تغييرها باختصار أو من قائمة السرعة.",
+  "Refresh the Harbor remote page to update the reader controls.":
+    "حدّث صفحة التحكم عن بُعد في Harbor لتحديث عناصر التحكم في القارئ.",
   "This remote isn't paired. Scan the QR code in Harbor's settings on your computer again.":
     "جهاز التحكم هذا غير مقترن. امسح رمز QR في إعدادات Harbor على حاسوبك مرة أخرى.",
   "Pair {name} with this Harbor?": "هل تريد إقران {name} مع Harbor هذا؟",
@@ -967,6 +972,7 @@ const settingsRefinements: Record<string, string> = {
   "Show {label}, or drag it onto the player": "إظهار {label} أو سحبه إلى المشغّل",
   "Open the layout editor over the video, without leaving playback.":
     "يفتح محرر التخطيط فوق الفيديو دون مغادرة التشغيل.",
+  Example: "مثال",
 };
 
 export default settingsRefinements;

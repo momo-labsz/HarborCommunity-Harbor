@@ -14,6 +14,8 @@ import musicPlaylists from "./music-playlists";
 import musicPossible from "./music-possible";
 import musicLegal from "./music-legal";
 const music: Record<string, string> = {
+  "music.connections.diagnosticsHelp":
+    "Copy current playback information and recent diagnostic events for troubleshooting.",
   "music.lyrics.providers": "Lyrics providers",
   "music.lyrics.primary": "Primary lyrics provider",
   "music.lyrics.primaryHelp": "Used first for synchronized and plain lyrics.",

@@ -195,10 +195,7 @@ test("torrent file selection has a bounded recoverable wait", () => {
   assert.match(engine, /const FILE_SELECTION_TIMEOUT_SECS: u64 = 12/);
   assert.match(engine, /async fn update_only_files_bounded/);
   assert.match(engine, /"torrent file selection timed out"/);
-  assert.match(
-    resolve,
-    /if \(!\(await torrentEngineSelect\(added\.info_hash, chosenIdx\)\)\) return null/,
-  );
+  assert.match(resolve, /if \(!\(await torrentEngineSelect\(added\.info_hash, chosenIdx\)\)\) \{/);
 });
 
 test("local P2P streaming supports media-player byte ranges and completed-file recovery", () => {
@@ -208,6 +205,36 @@ test("local P2P streaming supports media-player byte ranges and completed-file r
   assert.match(streamRoute, /bytes \*\/\{len\}/);
   assert.match(autoRetry, /completed P2P file produced no frame — reloading local stream/);
   assert.match(autoRetry, /completed P2P file produced no video frame/);
+});
+
+test("a picked torrent reopens only while its file grows, within a budget", () => {
+  assert.match(streamRoute, /const FIRST_BYTE_WAIT: Duration = Duration::from_secs\(12\)/);
+  assert.match(autoRetry, /const ENGINE_REOPEN_BUDGET_MS = 120_000/);
+  const start = autoRetry.indexOf("const reopenSlowSwarm = () => {");
+  const end = autoRetry.indexOf("return true;\n    };", start);
+  assert.ok(start > 0 && end > start, "reopenSlowSwarm is missing");
+  const guard = autoRetry.slice(start, end);
+  assert.match(
+    guard,
+    /!isP2pEngine \|\| engineFailure \|\| instantPlay \|\| inRoom\) return false/,
+  );
+  assert.match(guard, /now - urlAtRef\.current >= ENGINE_REOPEN_BUDGET_MS\) return false/);
+  assert.match(guard, /fileProgress <= p2pReopenedProgressRef\.current\) return false/);
+  assert.match(guard, /engineStatsRef\.current\?\.streamProgress/);
+  assert.doesNotMatch(guard, /downloadSpeed/);
+  // A failed debrid failover gets the same chance before giving up, unless an
+  // exact file was requested: that surfaces the failure instead of changing scope.
+  assert.match(
+    autoRetry,
+    /\} else if \(!reopenSlowSwarm\(\)\) \{\n\s*if \(exactFileRetry\) surfaceExactFileFailure\(\);\n\s*else retry\(\);/,
+  );
+  assert.match(
+    autoRetry,
+    /\.catch\(\(\) => \{\n\s*if \(!reopenSlowSwarm\(\)\) \{\n\s*if \(exactFileRetry\) surfaceExactFileFailure\(\);\n\s*else retry\(\);/,
+  );
+  const reopen = autoRetry.indexOf("if (reopenSlowSwarm()) return;");
+  const giveUp = autoRetry.lastIndexOf('triggerAutoRetry(`playback error "${snap.errorCode}"`)');
+  assert.ok(reopen > 0 && giveUp > reopen, "the reopen must come before the give-up path");
 });
 
 test("unused torrent cleanup retries after the player releases its local stream", () => {

@@ -159,6 +159,7 @@ const catalog: Record<string, string> = {
   "Get SVP (free)": "Dapatkan SVP (gratis)",
   "Get Started": "Mulai",
   "Get a discount for paying early": "Dapatkan diskon dengan membayar lebih awal",
+  "Get a free key at sub.wyzie.io/redeem": "Dapatkan kunci gratis di sub.wyzie.io/redeem",
   "Get a free key at opensubtitles.com": "Dapatkan kunci gratis di opensubtitles.com",
   "Get a free key at subdl.com": "Dapatkan kunci gratis di subdl.com",
   "Get a free key at themoviedb.org": "Dapatkan kunci gratis di themoviedb.org",

@@ -774,6 +774,8 @@ const wired: Record<string, string> = {
   "Share a pack": "パックを共有",
   "Share a theme": "テーマを共有",
   "Share an icon pack": "アイコンパックを共有",
+  "Needs Share watch activity on and a public profile.":
+    "視聴アクティビティの共有をオンにし、プロフィールを公開する必要があります。",
   "Share live watching status": "ライブ視聴状況を共有",
   "Share watch activity": "視聴アクティビティを共有",
   "Share what you think. [b]bold[/b], [img]https://...[/img], and links welcome.":

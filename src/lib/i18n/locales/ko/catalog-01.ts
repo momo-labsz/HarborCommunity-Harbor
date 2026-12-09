@@ -19,8 +19,8 @@ const catalog01: Record<string, string> = {
   "A debrid service is connected. You'll get instant, high-quality streams.":
     "디브리드 서비스가 연결되었습니다. 고화질 스트림을 즉시 재생할 수 있습니다.",
   "A direct .m3u or .m3u8 address from your provider": "제공업체의 직접 .m3u 또는 .m3u8 주소",
-  "A fast community subtitle index. Off by default; turn it on for extra coverage on newer or niche releases.":
-    "빠른 커뮤니티 자막 색인입니다. 기본적으로 꺼져 있으며, 최신작이나 비주류 작품의 검색 범위를 넓히려면 켜세요.",
+  "Search the Wyzie community subtitle index. Requires an API key.":
+    "Wyzie 커뮤니티 자막 인덱스를 검색합니다. API 키가 필요합니다.",
   "A favorite title or one of your themes will appear here":
     "즐겨찾는 작품이나 테마 중 하나가 여기에 표시됩니다",
   "A filter applies everywhere Harbor picks a stream: the source picker, the instant pick, and Big Picture on TV.":

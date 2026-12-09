@@ -604,6 +604,7 @@ const sweep: Record<string, string> = {
   "General Sans": "General Sans",
   "Genre shelves are built from TMDB. Add a key in Setup to fill this one.":
     "Genre-Reihen basieren auf TMDB. Füge in den Einstellungen einen Schlüssel hinzu, um diese Reihe mit Inhalten zu füllen.",
+  "Get a free key at sub.wyzie.io/redeem": "Kostenlosen Schlüssel auf sub.wyzie.io/redeem holen",
   "Get a free key at opensubtitles.com": "Kostenlosen Schlüssel auf opensubtitles.com erhalten",
   "Get a relay": "Relay beziehen",
   "Give each addon": "Jedem Add-on geben",

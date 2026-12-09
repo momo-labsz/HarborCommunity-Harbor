@@ -1,13 +1,27 @@
 import { useEffect, useState } from "react";
+import { MangaUpscaleQueuePanel } from "./manga-upscale-queue";
+import { MangaIndividualPages } from "./manga-individual-pages";
+import { DownloadUpscaleChoice, savedChapterTargets } from "./download-upscale-actions";
 import { allowFsPaths } from "@/lib/fs-scope";
 import { CoverImg } from "@/components/cover-img";
-import { BookOpen, ChevronLeft, FolderOpen, HardDrive, Pause, Play, Trash2, X } from "lucide-react";
+import {
+  BookOpen,
+  ChevronLeft,
+  FolderOpen,
+  HardDrive,
+  Pause,
+  Play,
+  RotateCcw,
+  Trash2,
+  X,
+} from "lucide-react";
 import { useT } from "@/lib/i18n";
 import type { MangaChapter } from "@/lib/manga/model";
 import {
   cancelMangaDownload,
   defaultMangaDownloadDir,
   deleteMangaDownload,
+  downloadChapter,
   hydrateDownloadProgress,
   importMangaDownloadsFromDisk,
   pauseChapterDownload,
@@ -24,12 +38,14 @@ import {
 type MangaMeta = { id: string; title: string; cover?: string };
 
 function readerChapters(group: MangaDownloadGroup): MangaChapter[] {
-  return group.chapters.map((c) => ({
-    id: c.chapterId,
-    chapter: c.chapterRaw === undefined ? null : c.chapterRaw,
-    pages: c.pages,
-    language: "en",
-  }));
+  return group.chapters
+    .filter((c) => !c.rec || c.rec.status === "done")
+    .map((c) => ({
+      id: c.chapterId,
+      chapter: c.chapterRaw === undefined ? null : c.chapterRaw,
+      pages: c.pages,
+      language: "en",
+    }));
 }
 
 function DownloadGroupSection({
@@ -76,6 +92,10 @@ function DownloadGroupSection({
           </span>
         </button>
         <div className="flex shrink-0 items-center gap-1.5">
+          <DownloadUpscaleChoice
+            label={t("Pre-upscale all chapters")}
+            targets={savedChapterTargets(group)}
+          />
           {(batchDownloading || batchPaused) && (
             <button
               type="button"
@@ -107,7 +127,7 @@ function DownloadGroupSection({
           </button>
         </div>
       </div>
-      {group.chapters.map((c, i) => {
+      {group.chapters.map((c) => {
         const active = c.rec && c.rec.status !== "idle" && c.rec.status !== "done";
         const downloading = c.rec?.status === "downloading";
         const paused = c.rec?.status === "paused";
@@ -143,6 +163,23 @@ function DownloadGroupSection({
                         ? `${Math.min(c.rec!.done, c.rec!.total)} / ${c.rec!.total}`
                         : t("Resolving pages")}
                     </span>
+                    {failed && (
+                      <button
+                        type="button"
+                        aria-label={t("Retry")}
+                        title={t("Retry")}
+                        onClick={() =>
+                          void downloadChapter(group.key, c.chapterId, {
+                            title: group.title,
+                            cover: group.cover,
+                            chapter: c.chapterRaw,
+                          })
+                        }
+                        className="grid h-9 w-9 place-items-center rounded-lg text-ink-muted hover:bg-elevated/60 hover:text-ink"
+                      >
+                        <RotateCcw size={15} />
+                      </button>
+                    )}
                     {(downloading || paused) && (
                       <button
                         type="button"
@@ -168,14 +205,23 @@ function DownloadGroupSection({
                   </>
                 ) : (
                   <>
+                    <DownloadUpscaleChoice
+                      label={t("Pre-upscale")}
+                      targets={savedChapterTargets(group, c.chapterId)}
+                      compact
+                    />
                     <button
                       type="button"
                       onClick={() =>
-                        onRead(readerChapters(group), i, {
-                          id: group.key,
-                          title: group.title,
-                          cover: group.cover,
-                        })
+                        onRead(
+                          readerChapters(group),
+                          readerChapters(group).findIndex((ch) => ch.id === c.chapterId),
+                          {
+                            id: group.key,
+                            title: group.title,
+                            cover: group.cover,
+                          },
+                        )
                       }
                       className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium text-ink-muted transition-colors hover:bg-elevated/60 hover:text-ink"
                     >
@@ -307,6 +353,7 @@ export function MangaDownloadsView({
 }) {
   const t = useT();
   const groups = useMangaDownloadGroups();
+  const [tab, setTab] = useState<"chapters" | "pages">("chapters");
   useEffect(() => {
     void importMangaDownloadsFromDisk();
     hydrateDownloadProgress();
@@ -329,7 +376,7 @@ export function MangaDownloadsView({
           <h1 className="font-display text-[32px] font-medium tracking-tight text-ink">
             {t("Downloads")}
           </h1>
-          {totalChapters > 0 && (
+          {tab === "chapters" && totalChapters > 0 && (
             <span className="text-[15px] text-ink-subtle">
               {totalChapters === 1
                 ? t("{n} chapter", { n: totalChapters })
@@ -341,8 +388,32 @@ export function MangaDownloadsView({
       </div>
 
       <LocationCard />
-
-      {groups.length === 0 ? (
+      <MangaUpscaleQueuePanel />
+      <div
+        role="group"
+        aria-label={t("Downloads")}
+        className="flex w-fit items-center gap-1 rounded-xl border border-edge-soft bg-surface/40 p-1"
+      >
+        {(
+          [
+            { id: "chapters", label: t("Chapters") },
+            { id: "pages", label: t("Individual pages") },
+          ] as const
+        ).map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            aria-pressed={tab === item.id}
+            onClick={() => setTab(item.id)}
+            className={`rounded-lg px-4 py-2 text-sm font-medium transition-colors ${tab === item.id ? "bg-elevated text-ink shadow-sm" : "text-ink-muted hover:text-ink"}`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+      {tab === "pages" ? (
+        <MangaIndividualPages />
+      ) : groups.length === 0 ? (
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-edge-soft bg-surface/40 px-6 py-16 text-center">
           <span className="grid h-14 w-14 place-items-center rounded-2xl bg-elevated/50 text-ink-subtle ring-1 ring-edge-soft">
             <BookOpen size={24} strokeWidth={1.8} />

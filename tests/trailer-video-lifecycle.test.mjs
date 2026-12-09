@@ -95,11 +95,15 @@ function environment() {
       timers.delete(id);
     },
   };
+  const refuse = (name) => {
+    throw new Error("Unexpected import: " + name);
+  };
   const pool = evaluate(
     "lib/trailer-video.ts",
-    () => {
-      throw new Error("Unexpected import");
-    },
+    (name) =>
+      name === "@/lib/ambient-video"
+        ? evaluate("lib/ambient-video.ts", refuse, document, window)
+        : refuse(name),
     document,
     window,
   );

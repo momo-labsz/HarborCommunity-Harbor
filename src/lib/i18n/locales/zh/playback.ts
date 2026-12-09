@@ -325,6 +325,7 @@ const playback: Record<string, string> = {
     "在 Harbor 中内嵌渲染 mpv，让播放直接在 Harbor 内进行。禁用后将在单独窗口中打开。",
   "Keeps Harbor embedded but lifts the HDR video onto its own opaque plane with the controls floating above, so Windows shows true HDR without the brightness slider dimming it. Needs HDR-to-SDR tonemapping off.":
     "保持 Harbor 内嵌显示，但将 HDR 视频置于独立的不透明平面上，并让控件浮于其上，使 Windows 显示真正的 HDR，且不会被亮度滑块调暗。需要关闭 HDR 转 SDR 色调映射。",
+  "Legacy compatibility option": "旧版兼容性选项",
   "Line-free video mode": "无亮线视频模式",
   "Forces a compatibility present mode that removes a thin bright line some monitors show at the screen edge. Side effects: 4K playback can drop to a slideshow and HDR content looks dimmer (this mode bypasses the HDR display path). Leave OFF unless you see that line. Restart playback to apply.":
     "强制使用兼容性呈现模式，以消除某些显示器屏幕边缘出现的细亮线。副作用：4K 播放可能卡成幻灯片，HDR 内容也会变暗（此模式会绕过 HDR 显示路径）。除非看到该亮线，否则请保持关闭。重新开始播放后生效。",
@@ -473,8 +474,8 @@ const playback: Record<string, string> = {
   "None installed yet. Add Stremio subtitle addons under Streaming sources.":
     "尚未安装。请在“流媒体源”中添加 Stremio 字幕插件。",
   "Subtitle sources": "字幕来源",
-  "A fast community subtitle index. Off by default; turn it on for extra coverage on newer or niche releases.":
-    "快速的社区字幕索引。默认关闭；开启后可更全面地覆盖较新或小众作品。",
+  "Search the Wyzie community subtitle index. Requires an API key.":
+    "搜索 Wyzie 社区字幕索引。需要 API 密钥。",
   "Subtitle addons": "字幕插件",
   "A large multi-language subtitle database. Off until you add your free SUBDL API key.":
     "大型多语言字幕数据库。添加免费的 SUBDL API 密钥后才会启用。",

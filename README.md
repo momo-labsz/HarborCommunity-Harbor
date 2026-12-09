@@ -393,11 +393,21 @@ Awards laurels surface across detail pages, covering Oscar, Emmy, BAFTA, Golden 
 
 Harbor is built to keep your data on your machine.
 
-- **No telemetry.** Harbor collects no analytics and sends nothing home.
-- **Your keys stay local.** TMDB, RPDB, OMDB, Trakt, and debrid credentials live on your device.
-- **No central server.** Watch party relays deploy to your own Cloudflare account, and casting runs on your own network. Nothing is routed through a Harbor operated backend.
+- **No telemetry.** Harbor collects no analytics, usage tracking or crash telemetry.
+- **Your keys stay local.** TMDB, RPDB, OMDB and debrid credentials live on your device and go only to those providers.
+- **Watch parties and casting stay yours.** Watch party relays deploy to your own Cloudflare account, and casting runs on your own network.
 - **A built in privacy blocker** at the WebView level, with a live counter.
 - **You choose your sources.** What metadata and streams Harbor sees is entirely determined by the addons and services you configure.
+
+Some features do use Harbor's community backend at `harborcommunity.site`:
+
+- **Harbor account (optional).** Signing in stores your profile, social features (friends, ratings, reviews, messages) and profile sync on the backend. The app uploads recent activity, watch counts and live watching status only while **Share watch activity** is on and your profile is not private. The Simkl and Letterboxd profile cards publish their own watch counts and lists under their own switches.
+- **Update checks and curated feeds** (rankings, award lists, hero art, logos) are fetched from it, and some metadata lookups (IGDB, TVDB, IMDb ratings, Simkl ratings) are proxied through it so no API keys ship in the app.
+- **Trakt, MyAnimeList and AniList sign in** exchange the OAuth code through a small proxy that holds the app secret; your tokens pass through it.
+- **Subtitle autosync** looks up and shares timing corrections keyed by the subtitle timing, the video duration and the OpenSubtitles file hash, which identifies the release; no account is involved. Turn it off with the autosync community opt out.
+- **Bug, crash and ad-segment reports** are sent only when you submit them. Crash reports carry the app and OS version plus scrubbed error text. The bug form also sends your user agent, screen size, language and a count of configured services, plus anything you type or attach.
+- **Support bundles** are uploaded only when Harbor staff request one and you accept: a scrubbed zip of runtime diagnostics and logs.
+- Once the matching backend update is deployed, turning off **Share watch activity** or making your profile private also clears stored activity and counts, reporter IP hashes change daily and old reports are deleted.
 
 <p align="right"><a href="#readme-top">&#9650; back to top</a></p>
 
@@ -424,7 +434,7 @@ Download the latest build for macOS or Windows from the [Releases page](https://
 
 ## Configuration
 
-All keys and preferences live in **Settings** and persist locally. Nothing is sent to a Harbor server.
+All keys and preferences live in **Settings** and persist locally. None of these keys is sent to a Harbor server; see [Privacy](#privacy) for what optional features do send.
 
 | Setting                | Default      | What it does                                                                                |
 | ---------------------- | ------------ | ------------------------------------------------------------------------------------------- |

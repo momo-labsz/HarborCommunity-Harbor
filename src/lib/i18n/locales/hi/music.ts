@@ -15,6 +15,13 @@ import musicPlaylists from "./music-playlists";
 import musicPossible from "./music-possible";
 import musicLegal from "./music-legal";
 const music: Record<string, string> = {
+  "music.connections.diagnosticsHelp":
+    "समस्याओं का समाधान करने के लिए वर्तमान प्लेबैक जानकारी और हाल की निदान घटनाएँ कॉपी करें।",
+  "music.recovery.copyDiagnostics": "प्लेबैक डायग्नोस्टिक्स कॉपी करें",
+  "music.recovery.diagnosticsCopied": "प्लेबैक डायग्नोस्टिक्स कॉपी हो गए।",
+  "music.recovery.diagnosticsFailed":
+    "डायग्नोस्टिक्स कॉपी नहीं हो सके। नीचे रिपोर्ट दिखे तो उसे मैन्युअल रूप से कॉपी करें।",
+  "music.recovery.diagnosticsCollecting": "प्लेबैक डायग्नोस्टिक्स एकत्र किए जा रहे हैं...",
   "music.xxl.newer": "नई क्लास",
   "music.xxl.older": "पुरानी क्लास",
   ...musicMiku,

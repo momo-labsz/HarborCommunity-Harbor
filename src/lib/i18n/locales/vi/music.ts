@@ -15,6 +15,13 @@ import musicPlaylists from "./music-playlists";
 import musicPossible from "./music-possible";
 import musicLegal from "./music-legal";
 const music: Record<string, string> = {
+  "music.connections.diagnosticsHelp":
+    "Sao chép thông tin phát hiện tại và các sự kiện chẩn đoán gần đây để khắc phục sự cố.",
+  "music.recovery.copyDiagnostics": "Sao chép chẩn đoán phát nhạc",
+  "music.recovery.diagnosticsCopied": "Đã sao chép chẩn đoán phát nhạc.",
+  "music.recovery.diagnosticsFailed":
+    "Không thể sao chép chẩn đoán. Nếu báo cáo xuất hiện bên dưới, hãy sao chép thủ công.",
+  "music.recovery.diagnosticsCollecting": "Đang thu thập chẩn đoán phát nhạc...",
   "music.xxl.newer": "Lớp mới hơn",
   "music.xxl.older": "Lớp trước",
   ...musicMiku,

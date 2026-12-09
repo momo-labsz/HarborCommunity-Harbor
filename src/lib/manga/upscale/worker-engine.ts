@@ -69,8 +69,14 @@ export async function ensureMangaSession(
 // page-sized inference stalls the desktop compositor for the whole run. The
 // heavy MangaJaNai model falls off a cliff above ~0.4 MP per dispatch, so it
 // uses smaller tiles and a wider overlap for its larger receptive field.
-const TILE: Record<MangaQuality, number> = { fast: 768, best: 512 };
-const OVERLAP: Record<MangaQuality, number> = { fast: 32, best: 64 };
+const TILE: Record<MangaQuality, number> = {
+  fast: 768,
+  best: 512,
+};
+const OVERLAP: Record<MangaQuality, number> = {
+  fast: 32,
+  best: 64,
+};
 const SCALE: Record<MangaQuality, number> = { fast: 2, best: 2 };
 
 async function runTile(
@@ -114,7 +120,11 @@ async function runTile(
   }
 }
 
-export async function upscaleBitmap(bitmap: ImageBitmap, quality: MangaQuality): Promise<Blob> {
+export async function upscaleBitmap(
+  bitmap: ImageBitmap,
+  quality: MangaQuality,
+  cancelled = () => false,
+): Promise<Blob> {
   const current = session;
   if (!current) throw new Error("Manga upscaler is not loaded");
   const tile = TILE[quality];
@@ -129,6 +139,7 @@ export async function upscaleBitmap(bitmap: ImageBitmap, quality: MangaQuality):
 
   for (let y = 0; y < height; y += tile) {
     for (let x = 0; x < width; x += tile) {
+      if (cancelled()) throw new Error("Manga preload cancelled");
       const left = Math.max(0, x - overlap);
       const top = Math.max(0, y - overlap);
       const right = Math.min(width, x + tile + overlap);
@@ -136,8 +147,9 @@ export async function upscaleBitmap(bitmap: ImageBitmap, quality: MangaQuality):
       const tileWidth = right - left;
       const tileHeight = bottom - top;
       // Both models finish with a pixel shuffle that needs an aligned size.
-      const padWidth = (scale - (tileWidth % scale)) % scale;
-      const padHeight = (scale - (tileHeight % scale)) % scale;
+      const alignment = scale;
+      const padWidth = (alignment - (tileWidth % alignment)) % alignment;
+      const padHeight = (alignment - (tileHeight % alignment)) % alignment;
       const paddedWidth = tileWidth + padWidth;
       const paddedHeight = tileHeight + padHeight;
 
@@ -205,5 +217,6 @@ export async function upscaleBitmap(bitmap: ImageBitmap, quality: MangaQuality):
     }
   }
 
+  if (cancelled()) throw new Error("Manga preload cancelled");
   return await target.convertToBlob({ type: "image/png" });
 }

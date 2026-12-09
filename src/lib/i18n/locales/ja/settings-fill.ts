@@ -179,8 +179,8 @@ const settingsFill: Record<string, string> = {
   "Harbor's built-in OpenSubtitles search, on by default. If you install an OpenSubtitles addon, this steps aside automatically so your results are never duplicated.":
     "Harbor内蔵のOpenSubtitles検索です。デフォルトでオンになっています。OpenSubtitlesアドオンをインストールすると、結果が重複しないよう内蔵検索は自動的に無効になります。",
   Wyzie: "Wyzie",
-  "A fast community subtitle index. Off by default; turn it on for extra coverage on newer or niche releases.":
-    "高速なコミュニティ字幕インデックスです。デフォルトではオフです。新作やニッチな作品の検索範囲を広げるにはオンにしてください。",
+  "Search the Wyzie community subtitle index. Requires an API key.":
+    "Wyzie のコミュニティ字幕インデックスを検索します。API キーが必要です。",
   "Subtitle addons": "字幕アドオン",
   SUBDL: "SUBDL",
   "A large multi-language subtitle database. Off until you add your free SUBDL API key.":

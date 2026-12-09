@@ -417,6 +417,7 @@ const catalog: Record<string, string> = {
   "Line spacing": "Jarak antarbaris",
   "Line tracker": "Pelacak baris",
   "Line {line}": "Baris {line}",
+  "Legacy compatibility option": "Opsi kompatibilitas lama",
   "Line-free video mode": "Mode video bebas garis",
   "Lineups not available yet.": "Susunan acara belum tersedia.",
   Link: "Tautkan",

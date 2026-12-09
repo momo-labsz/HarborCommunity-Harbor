@@ -1,3 +1,4 @@
+import readerTools from "./en/reader-tools";
 import ebookPdf from "./en/ebook-pdf";
 import playOrders from "./en/play-orders";
 import gameRomLibrary from "./en/game-rom-library";
@@ -74,6 +75,7 @@ import gameDiscovery from "./en/game-discovery";
 import gameDetails from "./en/game-details";
 import gameAchievements from "./en/game-achievements";
 import contextActionsFallback from "./context-actions-fallback";
+import uiFallback from "./ui-fallback";
 
 import settingsRefinements from "./en/settings-refinements";
 
@@ -88,6 +90,8 @@ import criticism from "./en/criticism";
 import soundtrack from "./en/soundtrack";
 
 const en: Record<string, string> = {
+  // First, so every English entry below wins; other languages reach these through the en fallback.
+  ...uiFallback,
   "collections.feed.more": "Load more collections",
   "collections.feed.error": "Couldn't load collections. Try again.",
   ...gamePokemon,
@@ -503,6 +507,7 @@ const en: Record<string, string> = {
   ...gameNotes,
   ...playOrders,
   ...ebookPdf,
+  ...readerTools,
 };
 
 export default en;

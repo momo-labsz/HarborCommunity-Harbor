@@ -637,6 +637,8 @@ const surfaces: Record<string, string> = {
   "Share a pack": "Paket teilen",
   "Share a theme": "Design teilen",
   "Share an icon pack": "Symbolpaket teilen",
+  "Needs Share watch activity on and a public profile.":
+    "Erfordert „Sehaktivität teilen“ und ein öffentliches Profil.",
   "Share live watching status": "Live-Wiedergabestatus teilen",
   "Share watch activity": "Wiedergabeaktivität teilen",
   "Share what you think. [b]bold[/b], [img]https://...[/img], and links welcome.":

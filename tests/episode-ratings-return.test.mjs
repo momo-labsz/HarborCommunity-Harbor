@@ -170,6 +170,7 @@ test("Cinemeta episode grids receive genuine episode IMDb badges", () => {
       useState: (initial) => [typeof initial === "function" ? initial() : initial, () => {}],
       useEffect: () => {},
       useMemo: (fn) => fn(),
+      useCallback: (fn) => fn,
       useRef: (value) => ({ current: value }),
       useSyncExternalStore: () => 0,
     },

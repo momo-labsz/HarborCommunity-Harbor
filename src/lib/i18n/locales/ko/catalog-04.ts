@@ -484,6 +484,7 @@ const catalog04: Record<string, string> = {
   "Get Harbor for desktop": "데스크톱용 Harbor 받기",
   "Get SVP (free)": "SVP 받기(무료)",
   "Get Started": "시작하기",
+  "Get a free key at sub.wyzie.io/redeem": "sub.wyzie.io/redeem에서 무료 키 받기",
   "Get a free key at opensubtitles.com": "opensubtitles.com에서 무료 키 받기",
   "Get a free key at subdl.com": "subdl.com에서 무료 키 받기",
   "Get a free key at themoviedb.org": "themoviedb.org에서 무료 키 받기",

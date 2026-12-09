@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ambientVideoProps } from "@/lib/ambient-video";
 import { screensaverMediaSrc } from "@/lib/screensaver/media";
 import type { ScreensaverMedia } from "@/lib/settings/types";
 
@@ -37,6 +38,7 @@ export function CustomMediaOverlay({
     >
       {media.kind === "video" ? (
         <video
+          {...ambientVideoProps}
           key={src}
           ref={(el) => {
             if (el) el.muted = true;

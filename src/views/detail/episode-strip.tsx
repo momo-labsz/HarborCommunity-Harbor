@@ -71,6 +71,8 @@ export function EpisodeStrip({
           number: ep.episodeNumber,
           displayNumber: episodeNumber,
           season: ep.seasonNumber,
+          heatmapSeason: ep.seasonNumber,
+          heatmapEpisode: ep.episodeNumber,
           displaySeason: seasonNumber,
           seasonLabel: showSeason ? `S${seasonNumber}` : undefined,
           title: ep.name || t("Episode {n}", { n: episodeNumber }),
@@ -281,6 +283,8 @@ function EpisodeStripCard({
       onMouseEnter={enterPreview}
       onMouseLeave={leavePreview}
       data-ep={ep.episodeNumber}
+      data-heatmap-season={ep.seasonNumber}
+      data-heatmap-episode={ep.episodeNumber}
       data-no-card-ring
       onContextMenu={(e) => onContextMenu?.(e, ep.seasonNumber, ep.episodeNumber, progress.watched)}
       className="group flex w-full flex-col gap-2.5 text-start"

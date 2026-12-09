@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore, type RefObject } from "react";
 import { captureSessionScope, currentAuthor, subscribeAuthor } from "@/lib/theme-auth";
 import { observeWithin } from "@/lib/visibility";
+import { reportOwnProfile } from "./own-profile-sink";
 import { fetchSummary } from "@/views/profile/profile-api";
 import type { ProfileSummary } from "@/views/profile/profile-types";
 
@@ -19,6 +20,7 @@ const subscribe = (listener: () => void) => {
 };
 
 export function publishProfileCardSummary(summary: ProfileSummary): void {
+  reportOwnProfile(summary);
   cache.set(keyFor(summary.handle), { summary, at: Date.now() });
   for (const listener of listeners) listener();
 }

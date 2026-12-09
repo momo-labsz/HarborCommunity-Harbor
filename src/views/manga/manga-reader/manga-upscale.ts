@@ -1,5 +1,6 @@
+import { classifyMangaBitmap } from "@/lib/manga/upscale/page-color";
 import { cachedMangaPage, isMangaUpscalerActive, upscaleMangaPage } from "@/lib/manga/upscale";
-import { MAX_GPU_PAGE_PIXELS, MIN_STRETCH } from "@/lib/manga/upscale/eligibility";
+import { MIN_STRETCH, canRestoreColorPage } from "@/lib/manga/upscale/eligibility";
 import {
   bestModelInstalled,
   cachedBestPage,
@@ -8,6 +9,7 @@ import {
   isBestUpscalerActive,
   upscaleBestPage,
 } from "@/lib/manga/upscale/best";
+import { cachedChapterImage } from "./chapter-image-cache";
 import { fetchImageObjectUrl, IMAGE_FALLBACK_HEADERS } from "./reader-utils";
 
 const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -58,6 +60,8 @@ export async function readBlob(
   url: string,
   headers?: Record<string, string>,
 ): Promise<Blob | null> {
+  const cached = cachedChapterImage(url, headers);
+  if (cached) return cached;
   const remembered = sourceBlobs.get(url);
   if (remembered) return remembered;
   const running = blobReads.get(url);
@@ -65,6 +69,7 @@ export async function readBlob(
 
   const task = (async (): Promise<Blob | null> => {
     const origin = originOf(url);
+    let corsFailed = false;
     if (!corsBlocked.has(origin)) {
       try {
         const response = await fetch(url, { mode: "cors", credentials: "omit" });
@@ -74,9 +79,9 @@ export async function readBlob(
           return blob;
         }
       } catch (error) {
+        corsFailed = true;
         if (dev) console.warn("[manga-upscale] CORS fetch failed", error);
       }
-      corsBlocked.add(origin);
     }
 
     if (!isTauri) return null;
@@ -89,6 +94,9 @@ export async function readBlob(
       const response = await fetch(objectUrl);
       const blob = await response.blob();
       if (blob.type.startsWith("image/")) {
+        // Only bypass the browser after the alternate transport proves usable.
+        // A transient HTTP failure or two failed transports must be retryable.
+        if (corsFailed) corsBlocked.add(origin);
         if (dev) console.info("[manga-upscale] pixels via Harbor fetch");
         return blob;
       }
@@ -97,6 +105,7 @@ export async function readBlob(
     } finally {
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     }
+    corsBlocked.delete(origin);
     return null;
   })();
 
@@ -138,36 +147,7 @@ export async function readableBlob(
   return readBlob(url, headers);
 }
 
-/** A page is color only when a meaningful share of its mid-tones carry
- *  chroma. Paper tint and JPEG chroma noise on B&W scans stay below this. */
-export function isColorBitmap(bitmap: ImageBitmap): boolean {
-  const size = 64;
-  const canvas = new OffscreenCanvas(size, size);
-  const context = canvas.getContext("2d", { willReadFrequently: true });
-  if (!context) return false;
-  context.drawImage(bitmap, 0, 0, size, size);
-  const data = context.getImageData(0, 0, size, size).data;
-  const total = size * size;
-  let colored = 0;
-  for (let i = 0; i < data.length; i += 4) {
-    const max = Math.max(data[i], data[i + 1], data[i + 2]);
-    const min = Math.min(data[i], data[i + 1], data[i + 2]);
-    if (max < 28 || min > 232) continue;
-    const chroma = max - min;
-    const saturation = max === 0 ? 0 : chroma / max;
-    if (chroma > 45 && saturation > 0.25) colored++;
-  }
-  return colored > total * 0.02;
-}
-
-export async function isColorPage(blob: Blob): Promise<boolean> {
-  const bitmap = await createImageBitmap(blob);
-  try {
-    return isColorBitmap(bitmap);
-  } finally {
-    bitmap.close();
-  }
-}
+export { isColorBitmap, isColorPage } from "@/lib/manga/upscale/page-color";
 
 /** Warms the next page with the high-quality model, when it is worth doing. */
 export async function prefetchBestMangaPage(
@@ -175,6 +155,9 @@ export async function prefetchBestMangaPage(
   headers: Record<string, string> | undefined,
   key = url,
   autoDownload = false,
+  remote = false,
+  background: import("@/lib/manga/upscale/gpu-scheduler").WorkPriority = true,
+  valid = () => isBestUpscalerActive(),
 ): Promise<void> {
   if (!url) return;
   if (!isBestUpscalerActive()) return;
@@ -185,14 +168,14 @@ export async function prefetchBestMangaPage(
     const bitmap = await createImageBitmap(blob);
     let height = 0;
     try {
-      if (lastRenderedWidth && bitmap.width * MIN_STRETCH > lastRenderedWidth) return;
-      if (bitmap.width * bitmap.height > MAX_GPU_PAGE_PIXELS) return;
-      if (isColorBitmap(bitmap)) {
-        // MangaJaNai is for black and white; color pages use the fast model.
-        await prefetchMangaPage(url, headers, key);
+      if (!canRestoreColorPage(bitmap.width, bitmap.height)) return;
+      if (classifyMangaBitmap(bitmap) !== "mono") {
+        // Color restoration keeps the same coverage as legacy Fast prefetch.
+        await prefetchMangaPage(url, headers, key, background, valid);
         return;
       }
-      height = chapterBestHeight(bitmap.height);
+      if (!remote && lastRenderedWidth && bitmap.width * MIN_STRETCH > lastRenderedWidth) return;
+      height = chapterBestHeight(bitmap.height, key);
     } finally {
       bitmap.close();
     }
@@ -201,7 +184,7 @@ export async function prefetchBestMangaPage(
       await downloadBestModel(height);
     }
     if (!isBestUpscalerActive()) return;
-    await upscaleBestPage(key, blob, height);
+    await upscaleBestPage(key, blob, height, background, valid);
   } catch {
     // Prefetch is best effort; the reader still runs the page pass on arrival.
   }
@@ -212,6 +195,8 @@ export async function prefetchMangaPage(
   url: string,
   headers?: Record<string, string>,
   key = url,
+  background: import("@/lib/manga/upscale/gpu-scheduler").WorkPriority = true,
+  valid = () => isMangaUpscalerActive(),
 ): Promise<void> {
   if (!url) return;
   if (!isMangaUpscalerActive()) return;
@@ -225,7 +210,7 @@ export async function prefetchMangaPage(
         bitmap.close();
         return;
       }
-      await upscaleMangaPage(key, bitmap);
+      await upscaleMangaPage(key, bitmap, background, valid);
     } catch {
       bitmap.close();
     }

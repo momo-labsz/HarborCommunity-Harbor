@@ -1527,6 +1527,7 @@ const miscA: Record<string, string> = {
   Germany: "Almanya",
   "Get Started": "Başlayın",
   "Get a discount for paying early": "Erken ödeme yaptığınız için indirim alırsınız",
+  "Get a free key at sub.wyzie.io/redeem": "sub.wyzie.io/redeem adresinden ücretsiz anahtar alın",
   "Get a free key at opensubtitles.com": "opensubtitles.com'dan ücretsiz bir anahtar alın",
   "Get a free key at themoviedb.org": "themoviedb.org adresinden ücretsiz anahtar alın",
   "Get a relay": "Aktarıcı edin",

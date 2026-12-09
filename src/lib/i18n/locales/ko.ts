@@ -1,7 +1,10 @@
+import readerTools from "./ko/reader-tools";
 import seekSteps from "./ko/seek-steps";
+import episodeHeatmap from "./ko/episode-heatmap";
 import reviews from "./ko/reviews";
 import playOrders from "./ko/play-orders";
 import pickerModern from "./ko/picker-modern";
+import hdrAuto from "./ko/hdr-auto";
 import gameRomLibrary from "./ko/game-rom-library";
 import gameNotes from "./ko/game-notes";
 import gameLibraryRefinements from "./ko/game-library-refinements";
@@ -102,6 +105,7 @@ import plugins from "./ko/plugins";
 import brands from "./ko/brands";
 import bpSports from "./ko/bp-sports";
 import queueBasket from "./ko/queue-basket";
+import smartPicture from "./ko/smart-picture";
 import liveWeb from "./ko/live-web";
 
 import nytTv from "./ko/nyt-tv";
@@ -115,6 +119,7 @@ const ko: Record<string, string> = {
   "Age ratings and content notes when playback starts.":
     "재생이 시작될 때 연령 등급과 콘텐츠 안내를 표시합니다.",
   ...gameCommunity,
+  ...episodeHeatmap,
   ...torrentDialog,
   "nav.games": "게임",
   "games.explore": "둘러보기",
@@ -276,6 +281,7 @@ const ko: Record<string, string> = {
   ...spooktober,
   ...videoCast,
   ...castStudio,
+  ...externalAudio,
   ...music,
   ...contextActionsFallback,
 
@@ -376,8 +382,10 @@ const ko: Record<string, string> = {
   ...gameNotes,
   ...playOrders,
   ...pickerModern,
+  ...hdrAuto,
   ...reviews,
   ...queueBasket,
+  ...smartPicture,
   ...liveWeb,
   ...seekSteps,
   "Refract sync": "Refract 동기화",
@@ -436,8 +444,10 @@ const ko: Record<string, string> = {
   "Refract could not confirm the watchlist change. Try again.":
     "Refract가 시청 목록 변경을 확인하지 못했습니다. 다시 시도하세요.",
   "Refract HTTP {status}": "Refract HTTP {status}",
+  ...readerTools,
 };
 
 export default ko;
 import videoCast from "./ko/video-cast";
 import castStudio from "./ko/cast-studio";
+import externalAudio from "./ko/external-audio";

@@ -60,7 +60,8 @@ test("idle screensaver hides the DM dialog, disables thread reads and retains th
     "@/components/dm/dm-unread-badge": { DmUnreadBadge: () => null },
     "@/assets/harbor-logo-test.svg": { default: "" },
     "@/lib/i18n": { useT: () => (text) => text },
-    "@/lib/theme-auth": { subscribeAuthor: noop },
+    "@/lib/theme-auth": { subscribeAuthor: noop, captureSessionScope: () => () => true },
+    "@/lib/ambient-video": { isAmbientVideo: () => false },
     "@/lib/social/dm-store": {
       useDmState: () => ({ authed: true, conversations: [] }),
       startDmPolling: noop,

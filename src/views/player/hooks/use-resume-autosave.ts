@@ -168,12 +168,11 @@ export function useResumeAutosave(params: ResumeAutosaveParams) {
   useEffect(
     () =>
       subscribePlaybackClock(() => {
-        const current = activeSessionRef.current;
-        if (!current.ready) return;
+        if (!session.ready) return;
         const pos = getPlaybackPosition();
-        if (pos >= MIN_POSITION_SEC) current.position = pos;
-      }),
-    [],
+        if (pos >= MIN_POSITION_SEC) session.position = pos;
+      }, true),
+    [session],
   );
 
   const canonSeason = (s: PlayerSrc, se?: number): number | undefined =>
@@ -273,7 +272,14 @@ export function useResumeAutosave(params: ResumeAutosaveParams) {
       typeof cs === "number" &&
       typeof ep === "number" &&
       finished;
-    if (seriesFinished && !isManuallyWatched(id, cs, ep)) {
+    // An anime entry's page reads its rows at the entry's own season, which is not the
+    // provider season when the entry is a later season or part of the show.
+    const watchedSeasons = !seriesFinished
+      ? []
+      : isAnimeId(id) && typeof se === "number" && se !== cs
+        ? [cs, se]
+        : [cs];
+    if (seriesFinished && watchedSeasons.some((season) => !isManuallyWatched(id, season, ep))) {
       recordManualWatchedMeta(id, {
         type: "series",
         name: s.meta.name,
@@ -281,7 +287,7 @@ export function useResumeAutosave(params: ResumeAutosaveParams) {
         background: s.meta.background,
       });
       for (const coveredEpisode of covered.length ? covered : [ep])
-        setManualWatched(id, cs, coveredEpisode, true);
+        for (const season of watchedSeasons) setManualWatched(id, season, coveredEpisode, true);
     }
     // Kept apart from the local mark so a failed push retries on the next tick.
     if (seriesFinished && current.stremioWatched == null && isManuallyWatched(id, cs, ep)) {

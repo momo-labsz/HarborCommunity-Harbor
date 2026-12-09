@@ -12,8 +12,8 @@ const settingsFill: Record<string, string> = {
   "5s": "5 s",
   "A community subtitle source. Off until you add your Subsource API key.":
     "Eine Untertitelquelle der Community. Deaktiviert, bis du deinen Subsource-API-Schlüssel hinzufügst.",
-  "A fast community subtitle index. Off by default; turn it on for extra coverage on newer or niche releases.":
-    "Ein schneller Community-Index für Untertitel. Standardmäßig deaktiviert. Aktiviere ihn für eine größere Auswahl bei neueren oder weniger bekannten Veröffentlichungen.",
+  "Search the Wyzie community subtitle index. Requires an API key.":
+    "Durchsuche den Community-Untertitelindex von Wyzie. Erfordert einen API-Schlüssel.",
   "A good correction only has to be found once. Harbor can share verified fixes so the next person with the same file and subtitle gets an instant result. Records are keyed by salted fingerprints, never your files or anything personal.":
     "Eine gute Korrektur muss nur einmal gefunden werden. Harbor kann verifizierte Korrekturen teilen, damit die nächste Person mit derselben Datei und demselben Untertitel sofort ein Ergebnis erhält. Einträge werden über gesalzene Fingerabdrücke zugeordnet, niemals über deine Dateien oder persönliche Daten.",
   "A large multi-language subtitle database. Off until you add your free SUBDL API key.":

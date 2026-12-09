@@ -710,6 +710,7 @@ const catalog05: Record<string, string> = {
   "Line spacing": "줄 간격",
   "Line tracker": "줄 추적기",
   "Line {line}": "{line}행",
+  "Legacy compatibility option": "레거시 호환성 옵션",
   "Line-free video mode": "밝은 선 제거 모드",
   "Lineups not available yet.": "아직 라인업 정보가 없습니다.",
   Link: "링크",

@@ -70,6 +70,8 @@ const miscC: Record<string, string> = {
   "Share a theme": "Tema paylaş",
   "Share an icon pack": "Bir simge paketi paylaş",
   "Share collection": "Koleksiyonu paylaş",
+  "Needs Share watch activity on and a public profile.":
+    "İzleme etkinliğini paylaş açık ve herkese açık bir profil gerekir.",
   "Share live watching status": "Anlık izleme durumunu paylaş",
   "Share to the community": "Toplulukla paylaş",
   "Share watch activity": "İzleme etkinliğini paylaş",

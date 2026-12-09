@@ -120,6 +120,13 @@ export type MusicSpeedPreset = {
 
 export type AccountProvider = "stremio" | "nuvio";
 
+export type CustomFileItem = {
+  id: string;
+  name: string;
+  path: string;
+  enabled: boolean;
+};
+
 export type TvCardOptions = {
   showImdbBadge: boolean;
   showTmdbBadge: boolean;
@@ -419,9 +426,22 @@ export type Settings = {
   playerAnime4kFolder: string;
   playerAnime4kOverride: string;
   playerShaders: Record<string, { enabled: boolean; variant?: string; dir?: string }>;
+  /** Harbor picks the shader chain per video; the manual Anime4K and shader choices rest. */
+  playerSmartPicture: boolean;
+  playerSmartLook: "faithful" | "stylized";
+  playerSmartStrength: "light" | "balanced" | "max";
+  playerSmartSharpen: boolean;
+  playerSmartLineThinner: boolean;
+  /** Folder of each downloaded Smart picture pack, by pack id. */
+  playerSmartDirs: Record<string, string>;
+  /** Levels the slow-GPU guard took off, by content and resolution ("anime:FHD"). */
+  playerSmartStepDown: Record<string, number>;
   mangaUpscaleEnabled: boolean;
   mangaUpscaleQuality: "fast" | "best";
+  mangaAdaptiveEnhancement: boolean;
   mangaUpscaleAutoDownload: boolean;
+  mangaPreUpscaleDownloads: boolean;
+  mangaKeepUpscaledOnly: boolean;
   preferredSubLangs: string[];
   localSubtitleFolder: string;
   localSubtitleToastPosition: ToastPosition;
@@ -544,7 +564,12 @@ export type Settings = {
   aiWebSource: "jina" | "keenable";
   keenableKey: string;
   playerD3d11Flip: boolean;
+  /** One-time reset of the old default-on compatibility mode. */
+  _lineFreeOptInV1: boolean;
   mpvExtraOptions: string;
+  mpvInputConf: string;
+  customGlslShaders: CustomFileItem[];
+  customMpvScripts: CustomFileItem[];
   mpvQuality: "balanced" | "performance" | "quality";
   mpvHwdec: "auto" | "on" | "off";
   mpvRenderer: "gpu-next" | "gpu";
@@ -600,7 +625,15 @@ export type Settings = {
    */
   bigPictureOverscan: number | null;
   playerHdrStage: "auto" | "off" | "always";
+  /**
+   * Windows: the HDR choice "Automatic, match the display". True HDR while
+   * the display the video is on has HDR turned on, tone mapping while it has
+   * not. Only counts with playerHdrToSdr and playerHdrOpaqueWindow off; see
+   * src/lib/player/hdr-mode.ts.
+   */
+  playerHdrAuto: boolean;
   opensubtitlesApiKey: string;
+  wyzieApiKey: string;
   theIntroDbKey: string;
   jimakuToken: string;
   subdlApiKey: string;
@@ -624,6 +657,10 @@ export type Settings = {
   stillWatching: boolean;
   stillWatchingAfter: number;
   keyboardPauseShowsControls: boolean;
+  /** When enabled, pressing I during playback opens detailed multi-page technical stats in mpv. */
+  mpvDetailedStats: boolean;
+  /** When enabled, pressing ` or ~ during playback opens mpv's interactive console and log history. */
+  mpvConsole: boolean;
   hideWatchedInCatalogs: boolean;
   hideWatchedInHero: boolean;
   hideWatchedInMoreLikeThis: boolean;

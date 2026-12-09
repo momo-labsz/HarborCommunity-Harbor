@@ -15,6 +15,8 @@ import musicPlaylists from "./music-playlists";
 import musicPossible from "./music-possible";
 import musicLegal from "./music-legal";
 const music: Record<string, string> = {
+  "music.connections.diagnosticsHelp":
+    "Copiez les informations de lecture actuelles et les événements de diagnostic récents pour résoudre les problèmes.",
   "music.xxl.newer": "Promotion plus récente",
   "music.xxl.older": "Promotion précédente",
   ...musicMiku,

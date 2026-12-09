@@ -43,6 +43,43 @@ interface ImdbEpisodeEntry {
   rating?: { aggregateRating: number; voteCount: number };
 }
 
+const EPISODE_RUNTIME_CACHE_LIMIT = 24;
+// Newest last. Failed lookups are dropped so a later open can try again.
+const episodeRuntimeRequests = new Map<string, Promise<ReadonlyMap<string, number>>>();
+
+/** Episode runtimes from IMDb, keyed by the heatmap's `season:episode` coordinate. */
+export function imdbapiEpisodeRuntimes(metaId: string): Promise<ReadonlyMap<string, number>> {
+  if (addonOnlyMetadata() || !metaId.startsWith("tt")) return Promise.resolve(new Map());
+  const cached = episodeRuntimeRequests.get(metaId);
+  if (cached) {
+    episodeRuntimeRequests.delete(metaId);
+    episodeRuntimeRequests.set(metaId, cached);
+    return cached;
+  }
+  const request = fetchJson<{ episodes: ImdbEpisodeEntry[] }>(`${BASE}/${metaId}/episodes`).then(
+    (response) => {
+      const runtimes = new Map<string, number>();
+      if (!response) {
+        if (episodeRuntimeRequests.get(metaId) === request) episodeRuntimeRequests.delete(metaId);
+        return runtimes;
+      }
+      for (const episode of response.episodes ?? []) {
+        const season = Number(episode.season);
+        const runtime = episode.runtimeSeconds ? Math.round(episode.runtimeSeconds / 60) : 0;
+        if (Number.isInteger(season) && season >= 0 && episode.episodeNumber > 0 && runtime > 0) {
+          runtimes.set(`${season}:${episode.episodeNumber}`, runtime);
+        }
+      }
+      return runtimes;
+    },
+  );
+  episodeRuntimeRequests.set(metaId, request);
+  while (episodeRuntimeRequests.size > EPISODE_RUNTIME_CACHE_LIMIT) {
+    episodeRuntimeRequests.delete(episodeRuntimeRequests.keys().next().value!);
+  }
+  return request;
+}
+
 interface ImdbCreditsEntry {
   name: {
     id: string;

@@ -257,6 +257,8 @@ const wiringSweep: Record<string, string> = {
   "Share watch activity": "Compartilhar atividade de exibição",
   "Off by default. Let visitors see what you have been watching":
     "Desativado por padrão. Permita que visitantes vejam o que você tem assistido",
+  "Needs Share watch activity on and a public profile.":
+    "Requer Compartilhar atividade de exibição ativado e um perfil público.",
   "Share live watching status": "Compartilhar status de exibição ao vivo",
   "Off by default. Show what you are watching right now, or your watch party, on your profile. Applies instantly":
     "Desativado por padrão. Mostre no perfil o que você está assistindo agora ou sua sessão do Assistir Juntos. A alteração é aplicada imediatamente",

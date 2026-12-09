@@ -5,6 +5,7 @@ import {
   aniZipByKitsu,
   aniZipByMal,
   aniZipByTmdbTv,
+  AniZipUnavailableError,
   type AniZipMapping,
 } from "@/lib/providers/anizip";
 import { safeFetch } from "@/lib/safe-fetch";
@@ -12,6 +13,7 @@ import {
   kitsuAnime,
   kitsuMainTvSeries,
   kitsuRelated,
+  KitsuUnavailableError,
   parseKitsuId,
   type KitsuEpisode,
 } from "@/lib/providers/kitsu";
@@ -427,6 +429,31 @@ export async function kitsuToAnilist(
     ? await kitsuExternalIds(kitsuId, maxAge, true)
     : await kitsuExternalIds(kitsuId, maxAge).catch(() => null);
   return external?.anilist ?? null;
+}
+
+/**
+ * For callers that show the answer: null only when ARM, AniZip and Kitsu all
+ * answered and none knows an AniList id. `kitsuToAnilist` in strict mode stops
+ * at the first unreachable service and does not notice ARM failing; this one
+ * goes on to the next service and rejects when a miss leaves one unheard.
+ */
+export async function kitsuToAnilistConfirmed(kitsuId: number): Promise<number | null> {
+  const arm = await armFromKitsu(kitsuId);
+  if (arm?.anilist != null) return arm.anilist;
+  let unheard = arm == null;
+  // Any other error is the service answering with something unusable, which
+  // the best-effort lookup also takes as "no id".
+  const miss = (error: unknown) => {
+    if (error instanceof AniZipUnavailableError || error instanceof KitsuUnavailableError)
+      unheard = true;
+    return null;
+  };
+  const az = await validatedKitsuAniZip(kitsuId, undefined, true).catch(miss);
+  if (az?.mappings?.anilist_id != null) return az.mappings.anilist_id;
+  const external = await kitsuExternalIds(kitsuId, undefined, true).catch(miss);
+  if (external?.anilist != null) return external.anilist;
+  if (unheard) throw new Error("anime mapping unavailable");
+  return null;
 }
 
 /**

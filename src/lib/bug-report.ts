@@ -1,4 +1,5 @@
 import { HARBOR_BUGS_BASE } from "@/lib/config/endpoints";
+import { collectRedactionValues, scrubClient } from "@/lib/diagnostics/collect-runtime";
 
 declare const __APP_VERSION__: string;
 
@@ -67,8 +68,9 @@ function push(msg: string, src?: string) {
   while (ERR_BUFFER.length > MAX_ERRORS) ERR_BUFFER.shift();
 }
 
-export function getRecentErrors() {
-  return ERR_BUFFER.slice();
+// Scrubbed on read: the buffer is only read when a report is built, so capture stays free.
+export function getRecentErrors(secrets: readonly string[] = collectRedactionValues()) {
+  return ERR_BUFFER.map((e) => ({ ...e, msg: scrubClient(e.msg, secrets) }));
 }
 
 export async function collectDiagnostics(opts: {
@@ -110,7 +112,11 @@ export async function collectDiagnostics(opts: {
     if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
       const { probeMpv } = await import("@/lib/player/mpv");
       const probe = await probeMpv();
-      mpvProbe = { available: probe.available, version: probe.version, error: probe.error };
+      mpvProbe = {
+        available: probe.available,
+        version: probe.version,
+        error: probe.error ? scrubClient(probe.error) : null,
+      };
     }
   } catch {}
 
@@ -147,13 +153,16 @@ export async function submitErrorReport(args: {
   } else if (/linux/i.test(ua)) {
     os = "Linux";
   }
-  const summary = `[${args.code}] ${args.title}: ${args.message}`.slice(0, 240);
+  const secrets = collectRedactionValues();
+  const title = scrubClient(args.title, secrets);
+  const message = scrubClient(args.message, secrets);
+  const summary = `[${args.code}] ${title}: ${message}`.slice(0, 240);
   const fd = new FormData();
   fd.set("summary", summary);
   fd.set("severity", "high");
   fd.set("steps", "");
   fd.set("expected", "");
-  fd.set("actual", args.message);
+  fd.set("actual", message);
   fd.set("reporter_name", "");
   fd.set("reporter_github", "");
   fd.set("reporter_contact", "");
@@ -161,21 +170,14 @@ export async function submitErrorReport(args: {
   fd.set("app_version", typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "dev");
   fd.set("os", os);
   fd.set("os_version", osVersion);
-  fd.set("ua", ua);
-  fd.set(
-    "viewport",
-    typeof window !== "undefined" ? `${window.innerWidth}x${window.innerHeight}` : "",
-  );
-  fd.set("locale", typeof navigator !== "undefined" ? navigator.language : "");
   fd.set(
     "diagnostics",
     JSON.stringify({
       source: "auto-error-report",
       code: args.code,
-      title: args.title,
-      detail: args.detail || null,
-      path: typeof window !== "undefined" ? window.location.pathname + window.location.hash : "",
-      recentErrors: getRecentErrors().slice(-20),
+      title,
+      detail: args.detail ? scrubClient(args.detail, secrets) : null,
+      recentErrors: getRecentErrors(secrets).slice(-20),
     }),
   );
   const res = await fetch(`${ENDPOINT}/v1/reports`, { method: "POST", body: fd });

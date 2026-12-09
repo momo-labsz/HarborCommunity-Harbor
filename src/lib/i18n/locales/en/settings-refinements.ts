@@ -1,4 +1,5 @@
 const settingsRefinements: Record<string, string> = {
+  "Legacy compatibility option": "Legacy compatibility option",
   "Temporary seasonal settings for Spooktober.": "Temporary seasonal settings for Spooktober.",
   "Spooktober banner": "Spooktober banner",
   "Hide the banner, keep it small in the top-right corner of the hero, or show the full banner below the hero.":
@@ -511,8 +512,17 @@ const settingsRefinements: Record<string, string> = {
   "Saved {name}.": "Saved {name}.",
   "Saved.": "Saved.",
   "Saving {name}…": "Saving {name}…",
+  "Get a free key at themoviedb.org": "Get a free key at themoviedb.org",
+  "Get a free key at sub.wyzie.io/redeem": "Get a free key at sub.wyzie.io/redeem",
+  "Get a free key at opensubtitles.com": "Get a free key at opensubtitles.com",
   "Search SUBDL for subtitles in multiple languages. Requires an API key.":
     "Search SUBDL for subtitles in multiple languages. Requires an API key.",
+  "Search the Wyzie community subtitle index. Requires an API key.":
+    "Search the Wyzie community subtitle index. Requires an API key.",
+  "Wyzie API key": "Wyzie API key",
+  "Paste your Wyzie API key": "Paste your Wyzie API key",
+  "Wyzie returns nothing until a key is saved here.":
+    "Wyzie returns nothing until a key is saved here.",
   "Search the Subsource community database. Requires an API key.":
     "Search the Subsource community database. Requires an API key.",
   "Secondary copy sits here": "Secondary copy sits here",
@@ -822,6 +832,8 @@ const settingsRefinements: Record<string, string> = {
   "Speed pop-up position": "Speed pop-up position",
   "Show the playback speed when you change it with a shortcut or the speed menu.":
     "Show the playback speed when you change it with a shortcut or the speed menu.",
+  "Refresh the Harbor remote page to update the reader controls.":
+    "Refresh the Harbor remote page to update the reader controls.",
   "This remote isn't paired. Scan the QR code in Harbor's settings on your computer again.":
     "This remote isn't paired. Scan the QR code in Harbor's settings on your computer again.",
   "Pair {name} with this Harbor?": "Pair {name} with this Harbor?",
@@ -976,6 +988,7 @@ const settingsRefinements: Record<string, string> = {
   "Show {label}, or drag it onto the player": "Show {label}, or drag it onto the player",
   "Open the layout editor over the video, without leaving playback.":
     "Open the layout editor over the video, without leaving playback.",
+  Example: "Example",
 };
 
 export default settingsRefinements;

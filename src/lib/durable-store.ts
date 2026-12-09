@@ -60,6 +60,8 @@ export const DURABLE_PREFIXES = [
   // Layout and presets: pinned catalogs, detail sections, subtitle presets, hover styles, music EQ.
   "harbor.pinnedcatalogs.v1",
   "harbor.detailLayout",
+  // Episode heatmap preferences apply to every series and must survive app restarts.
+  "harbor.episodeHeatmap",
   "harbor.sub.presets.v1",
   "harbor.custom-hover.v1",
   "harbor.music.listening-profiles.v1",

@@ -201,6 +201,7 @@ const social: Record<string, string> = {
   "{staff} requested your diagnostics": "{staff} 请求获取你的诊断信息",
   "Harbor Staff": "Harbor 工作人员",
   "Share watch activity": "分享观看动态",
+  "Needs Share watch activity on and a public profile.": "需要开启“分享观看动态”并公开个人资料。",
   "Share live watching status": "分享实时观看状态",
   "Remove community photo": "移除社区头像",
   "Remove your community photo": "移除你的社区头像",

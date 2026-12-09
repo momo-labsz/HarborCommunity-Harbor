@@ -1,7 +1,10 @@
+import readerTools from "./id/reader-tools";
 import seekSteps from "./id/seek-steps";
+import episodeHeatmap from "./id/episode-heatmap";
 import reviews from "./id/reviews";
 import playOrders from "./id/play-orders";
 import pickerModern from "./id/picker-modern";
+import hdrAuto from "./id/hdr-auto";
 import gameRomLibrary from "./id/game-rom-library";
 import gameNotes from "./id/game-notes";
 import gameLibraryRefinements from "./id/game-library-refinements";
@@ -103,6 +106,7 @@ import plugins from "./id/plugins";
 import brands from "./id/brands";
 import bpSports from "./id/bp-sports";
 import queueBasket from "./id/queue-basket";
+import smartPicture from "./id/smart-picture";
 import liveWeb from "./id/live-web";
 
 import nytTv from "./id/nyt-tv";
@@ -116,6 +120,7 @@ const id: Record<string, string> = {
   "Age ratings and content notes when playback starts.":
     "Batas usia dan keterangan konten saat pemutaran dimulai.",
   ...gameCommunity,
+  ...episodeHeatmap,
   ...torrentDialog,
   "nav.games": "Game",
   "games.explore": "Jelajahi",
@@ -279,6 +284,7 @@ const id: Record<string, string> = {
   ...spooktober,
   ...videoCast,
   ...castStudio,
+  ...externalAudio,
   ...music,
   ...contextActionsFallback,
 
@@ -380,8 +386,10 @@ const id: Record<string, string> = {
   ...gameNotes,
   ...playOrders,
   ...pickerModern,
+  ...hdrAuto,
   ...reviews,
   ...queueBasket,
+  ...smartPicture,
   ...liveWeb,
   ...seekSteps,
   "Refract sync": "Sinkronisasi Refract",
@@ -439,8 +447,10 @@ const id: Record<string, string> = {
   "Refract could not confirm the watchlist change. Try again.":
     "Refract tidak dapat mengonfirmasi perubahan daftar tontonan. Coba lagi.",
   "Refract HTTP {status}": "Refract HTTP {status}",
+  ...readerTools,
 };
 
 export default id;
 import videoCast from "./id/video-cast";
 import castStudio from "./id/cast-studio";
+import externalAudio from "./id/external-audio";

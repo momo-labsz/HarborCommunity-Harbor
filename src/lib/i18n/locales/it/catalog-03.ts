@@ -1162,6 +1162,7 @@ const catalog03: Record<string, string> = {
   "Get SVP (free)": "Scarica SVP (gratis)",
   "Get Started": "Inizia",
   "Get a discount for paying early": "Ottieni uno sconto pagando in anticipo",
+  "Get a free key at sub.wyzie.io/redeem": "Ottieni una chiave gratuita su sub.wyzie.io/redeem",
   "Get a free key at opensubtitles.com": "Ottieni una chiave gratuita su opensubtitles.com",
   "Get a free key at subdl.com": "Ottieni una chiave gratuita su subdl.com",
   "Get a free key at themoviedb.org": "Ottieni una chiave gratuita su themoviedb.org",

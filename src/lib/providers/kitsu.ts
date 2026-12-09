@@ -141,8 +141,10 @@ async function get<T>(
   const generation = mediaCacheGeneration();
   if (strict) {
     // Bypass the negative-caching loader: this caller must be able to tell a 404
-    // from a failure, and a failure must not be remembered as a miss.
-    const value = await requests.schedule(url, async () => {
+    // from a failure, and a failure must not be remembered as a miss. Its own
+    // key keeps it from joining a best-effort request, whose null for an outage
+    // would read as a 404 here.
+    const value = await requests.schedule(`strict:${url}`, async () => {
       let response: Response;
       try {
         response = await safeFetch(url, {

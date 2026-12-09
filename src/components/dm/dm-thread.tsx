@@ -50,6 +50,7 @@ import {
   rememberDmConversation,
 } from "@/lib/social/dm-store";
 import { useDmAppearance } from "@/lib/social/dm-appearance";
+import { dmDraft, rememberDmDraft } from "@/lib/social/dm-drafts";
 import { dmClock, dmDay } from "@/lib/social/dm-format";
 import { PRESENCE_META, presenceStatusLabel, verifiedProfilePresence } from "@/lib/social/presence";
 import { useProfileCardSummary } from "@/lib/social/profile-card-summary";
@@ -146,17 +147,17 @@ export function DmThread({
   const [loading, setLoading] = useState(true);
   const [olderLoading, setOlderLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [draft, setDraft] = useState("");
-  const [imageDraft, setImageDraft] = useState<{ file: File; preview: string } | null>(null);
+  // The launcher mounts one chat per conversation (its key), so a draft is read once, here.
+  const [draft, setDraft] = useState(() => dmDraft(conversationId).text);
+  // The preview belongs to the kept draft, so closing the chat leaves it alone.
+  const [imageDraft, setImageDraft] = useState(() => dmDraft(conversationId).image);
   const imageDraftRef = useRef(imageDraft);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [replying, setReplying] = useState(() => dmDraft(conversationId).replyTo);
   useEffect(
-    () => () => {
-      if (imageDraftRef.current) URL.revokeObjectURL(imageDraftRef.current.preview);
-    },
-    [],
+    () => rememberDmDraft(conversationId, { text: draft, replyTo: replying, image: imageDraft }),
+    [conversationId, draft, replying, imageDraft],
   );
-  const [replying, setReplying] = useState<DmMessage | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState("");
@@ -298,6 +299,10 @@ export function DmThread({
     () => new Map(ordered.map((message) => [message.id, message])),
     [ordered],
   );
+  // An answer is kept while the chat is closed, and its message can be deleted meanwhile.
+  useEffect(() => {
+    if (replying && messagesById.get(replying.id)?.deleted) setReplying(null);
+  }, [replying, messagesById]);
   const hasMessages = ordered.length > 0;
   useEffect(() => {
     if (typeof ResizeObserver === "undefined") return;

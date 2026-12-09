@@ -655,6 +655,7 @@ const sweep: Record<string, string> = {
   "Genre shelves are built from TMDB. Add a key in Setup to fill this one.":
     "Ряды по жанрам формируются из TMDB. Добавьте ключ в разделе «Настройка», чтобы заполнить этот ряд.",
   Genres: "Жанры",
+  "Get a free key at sub.wyzie.io/redeem": "Получите бесплатный ключ на sub.wyzie.io/redeem",
   "Get a free key at opensubtitles.com": "Получите бесплатный ключ на opensubtitles.com",
   "Get a relay": "Получить релей",
   "Give each addon": "Давать каждому Дополнению",

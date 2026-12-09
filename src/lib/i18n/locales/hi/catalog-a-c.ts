@@ -37,8 +37,8 @@ const catalogAC: Record<string, string> = {
   "A direct .m3u or .m3u8 address from your provider": "आपके प्रदाता से मिला सीधा .m3u या .m3u8 पता",
   'A document needs to be "notarised". You take it to someone who will:':
     'किसी दस्तावेज़ को "नोटरीकृत" कराना है। आप उसे ऐसे व्यक्ति के पास ले जाते हैं जो:',
-  "A fast community subtitle index. Off by default; turn it on for extra coverage on newer or niche releases.":
-    "एक तेज़ कम्युनिटी सबटाइटल इंडेक्स। डिफ़ॉल्ट रूप से बंद; नई या खास रुचि वाली रिलीज़ के लिए अतिरिक्त कवरेज पाने हेतु इसे चालू करें।",
+  "Search the Wyzie community subtitle index. Requires an API key.":
+    "Wyzie के सामुदायिक उपशीर्षक इंडेक्स में खोजें। API कुंजी चाहिए।",
   "A favorite title or one of your themes will appear here":
     "आपका कोई पसंदीदा शीर्षक या आपकी कोई थीम यहाँ दिखाई देगी",
   "A filter applies everywhere Harbor picks a stream: the source picker, the instant pick, and Big Picture on TV.":

@@ -280,6 +280,7 @@ const catalogJL: Record<string, string> = {
   "Line spacing": "पंक्तियों के बीच की दूरी",
   "Line tracker": "लाइन ट्रैकर",
   "Line {line}": "लाइन {line}",
+  "Legacy compatibility option": "पुराना संगतता विकल्प",
   "Line-free video mode": "लाइन-मुक्त वीडियो मोड",
   "Lineups not available yet.": "लाइनअप अभी उपलब्ध नहीं हैं।",
   Link: "लिंक",

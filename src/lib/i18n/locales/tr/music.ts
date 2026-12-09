@@ -15,6 +15,13 @@ import musicPlaylists from "./music-playlists";
 import musicPossible from "./music-possible";
 import musicLegal from "./music-legal";
 const music: Record<string, string> = {
+  "music.connections.diagnosticsHelp":
+    "Sorun giderme için mevcut oynatma bilgilerini ve son tanılama olaylarını kopyalayın.",
+  "music.recovery.copyDiagnostics": "Oynatma tanılamasını kopyala",
+  "music.recovery.diagnosticsCopied": "Oynatma tanılaması kopyalandı.",
+  "music.recovery.diagnosticsFailed":
+    "Tanılama kopyalanamadı. Aşağıda rapor görünürse elle kopyalayın.",
+  "music.recovery.diagnosticsCollecting": "Oynatma tanılaması toplanıyor...",
   "music.xxl.newer": "Daha yeni sınıf",
   "music.xxl.older": "Daha eski sınıf",
   ...musicMiku,

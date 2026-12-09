@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { authToken } from "@/lib/theme-auth";
 import { socialPost } from "./client";
+import { sharesWatchActivity } from "./watch-sharing";
 import { computeWatchedBreakdown, isWatchedItem, type WatchedBreakdown } from "./watched-breakdown";
 
 export { computeWatchedBreakdown, isWatchedItem };
@@ -18,7 +19,7 @@ export async function pushStats(
   episodesWatched?: number | null,
   minutesWatched?: number | null,
 ): Promise<void> {
-  if (!authToken()) return;
+  if (!authToken() || !sharesWatchActivity()) return;
   const body: Record<string, number | boolean> = {};
   if (typeof watched === "number" && watched >= 0) body.watched = watched;
   if (typeof mangaRead === "number" && mangaRead >= 0) body.mangaRead = mangaRead;
@@ -40,6 +41,7 @@ export async function syncProfileStats(
   authKey: string | null | undefined,
   mangaRead: number,
 ): Promise<void> {
+  if (!sharesWatchActivity()) return;
   const bd = await computeWatchedBreakdown(authKey);
   const watched = bd ? bd.watched : null;
   const movies = bd ? bd.moviesWatched : null;

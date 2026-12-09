@@ -89,6 +89,7 @@ function loadCinemeta(captured) {
         ),
     },
     "./episode-grid-card": { EpisodeGridCard: card },
+    "./episode-heatmap-jump": { HEATMAP_JUMP_EXPIRY_MS: 2500, scrollToHeatmapEpisode: () => false },
     "./season-explorer": { SeasonExplorer: stub },
     "./use-season-explorer": { useSeasonExplorerView: () => ({ items: [], details: new Map() }) },
     "./season-stepper": { SeasonStepper: ({ children }) => children },

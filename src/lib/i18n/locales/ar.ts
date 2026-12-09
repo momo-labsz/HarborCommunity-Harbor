@@ -1,7 +1,10 @@
+import readerTools from "./ar/reader-tools";
 import seekSteps from "./ar/seek-steps";
+import episodeHeatmap from "./ar/episode-heatmap";
 import reviews from "./ar/reviews";
 import playOrders from "./ar/play-orders";
 import pickerModern from "./ar/picker-modern";
+import hdrAuto from "./ar/hdr-auto";
 import gameRomLibrary from "./ar/game-rom-library";
 import dmChat from "./ar/dm-chat";
 import gameNotes from "./ar/game-notes";
@@ -91,7 +94,6 @@ import contextActionsFallback from "./context-actions-fallback";
 
 import ebookSources from "./ar/ebook-sources";
 import settingsRefinements from "./ar/settings-refinements";
-import uiFallback from "./ui-fallback";
 import experimentalUpdates from "./ar/experimental-updates";
 import coverage from "./ar/coverage";
 import subtitles from "./ar/subtitles";
@@ -137,6 +139,7 @@ import nytTv from "./ar/nyt-tv";
 import gameAchievements from "./ar/game-achievements";
 
 import queueBasket from "./ar/queue-basket";
+import smartPicture from "./ar/smart-picture";
 import liveWeb from "./ar/live-web";
 
 const ar: Record<string, string> = {
@@ -146,6 +149,7 @@ const ar: Record<string, string> = {
   "Age ratings and content notes when playback starts.":
     "التصنيف العمري وملاحظات المحتوى عند بدء التشغيل.",
   ...gameCommunity,
+  ...episodeHeatmap,
   ...torrentDialog,
   "nav.games": "الألعاب",
   "games.explore": "استكشف",
@@ -305,12 +309,11 @@ const ar: Record<string, string> = {
   ...spooktober,
   ...videoCast,
   ...castStudio,
+  ...externalAudio,
   ...music,
   ...contextActionsFallback,
 
   ...ebookSources,
-  ...uiFallback,
-  // Topic translations ui-fallback also defines in English go after it, or the English wins.
   ...gamePokemon,
   ...queueSubscriptions,
   ...dmChat,
@@ -435,9 +438,11 @@ const ar: Record<string, string> = {
   ...gameNotes,
   ...playOrders,
   ...pickerModern,
+  ...hdrAuto,
   ...contextActions,
   ...reviews,
   ...queueBasket,
+  ...smartPicture,
   ...liveWeb,
   ...seekSteps,
   "Refract sync": "مزامنة Refract",
@@ -494,8 +499,10 @@ const ar: Record<string, string> = {
   "Refract could not confirm the watchlist change. Try again.":
     "تعذر على Refract تأكيد تغيير قائمة المشاهدة. حاول مجددًا.",
   "Refract HTTP {status}": "Refract HTTP {status}",
+  ...readerTools,
 };
 
 export default ar;
 import videoCast from "./ar/video-cast";
 import castStudio from "./ar/cast-studio";
+import externalAudio from "./ar/external-audio";

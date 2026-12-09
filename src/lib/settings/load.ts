@@ -349,6 +349,12 @@ export function parseStoredSettings(raw: string | null): {
       parsed._mpvBufferSizeV1 = true;
     }
     parsed.mpvBufferSize = sanitizeBufferSize(parsed.mpvBufferSize);
+    // The legacy presentation workaround was previously enabled by default.
+    // Reset old profiles once, then respect any explicit opt-in after migration.
+    if (parsed._lineFreeOptInV1 !== true) {
+      parsed.playerD3d11Flip = false;
+      parsed._lineFreeOptInV1 = true;
+    }
     if (!parsed._anime4kIndicatorOffV1) {
       parsed.playerAnime4kIndicator = false;
       parsed._anime4kIndicatorOffV1 = true;
@@ -436,6 +442,7 @@ export function parseStoredSettings(raw: string | null): {
       };
     }
     const posterCards = normalizePosterCardSettings(parsed);
+    delete (parsed as Record<string, unknown>).mangaColorUpscaleQuality;
     if (parsed.mangaBestEnabled === true) parsed.mangaUpscaleQuality = "best";
     delete parsed.mangaBestEnabled;
     const legacySyncIndicator =
@@ -593,7 +600,10 @@ export function parseStoredSettings(raw: string | null): {
           : DEFAULT.localSubtitleToastPosition,
       castAlwaysTranscode: parsed.castAlwaysTranscode ?? DEFAULT.castAlwaysTranscode,
       mangaUpscaleQuality: parsed.mangaUpscaleQuality === "best" ? "best" : "fast",
+      mangaAdaptiveEnhancement: parsed.mangaAdaptiveEnhancement === true,
       mangaUpscaleAutoDownload: parsed.mangaUpscaleAutoDownload !== false,
+      mangaPreUpscaleDownloads: parsed.mangaPreUpscaleDownloads !== false,
+      mangaKeepUpscaledOnly: parsed.mangaKeepUpscaledOnly !== false,
       showMalBadge: parsed.showMalBadge ?? DEFAULT.showMalBadge,
       badgePlacement:
         parsed.badgePlacement === "top" || parsed.badgePlacement === "bottom"

@@ -24,6 +24,7 @@ export const SECRET_SETTING_KEYS = [
   "keenableKey",
   "seekrApiKey",
   "opensubtitlesApiKey",
+  "wyzieApiKey",
   "theIntroDbKey",
   "jimakuToken",
   "subdlApiKey",

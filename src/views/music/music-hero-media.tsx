@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { MusicGlyph } from "@/components/icons/music-glyph";
+import { ambientVideoProps } from "@/lib/ambient-video";
 import { useT } from "@/lib/i18n";
 import { getMusicState, toggleMusicPlayback } from "@/lib/music/player";
 import { musicVideoStream } from "@/lib/music/video";
@@ -195,6 +196,7 @@ export function MusicHeroMedia({
       >
         {live && (
           <video
+            {...ambientVideoProps}
             ref={video}
             key={live.url}
             src={live.url}

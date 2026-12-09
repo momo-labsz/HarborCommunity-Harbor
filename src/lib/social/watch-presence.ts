@@ -3,6 +3,7 @@ import { subscribeActivity, type ActivityState } from "@/lib/discord/presence";
 import { socialPatch } from "./client";
 import { currentAuthor } from "@/lib/theme-auth";
 import { useSettings } from "@/lib/settings";
+import { useSharesWatchActivity } from "./watch-sharing";
 
 const DEBOUNCE_MS = 2500;
 const HEARTBEAT_MS = 240000;
@@ -90,7 +91,8 @@ function onActivity(s: ActivityState): void {
 
 export function useWatchShare(): void {
   const { settings } = useSettings();
-  const on = settings.shareWatchPresence;
+  const sharing = useSharesWatchActivity();
+  const on = settings.shareWatchPresence && sharing;
   useEffect(() => {
     enabled = on;
     if (!on) {

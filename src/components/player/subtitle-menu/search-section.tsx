@@ -149,12 +149,14 @@ export function SearchSection(
   const cacheScope = (tgt: TitleTarget): SubtitleSearchCacheScope => {
     const enabled = settings.subProvidersEnabled ?? {};
     const titleOnly = !tgt.imdbId && Boolean(tgt.title);
+    const wyzie =
+      (titleOnly || enabled.wyzie === true) && Boolean((settings.wyzieApiKey ?? "").trim());
     const subdl = enabled.subdl === true && Boolean(settings.subdlApiKey.trim());
     const subsource = enabled.subsource === true && Boolean(settings.subsourceApiKey.trim());
     return {
       languages: settings.preferredSubLangs ?? [],
       providers: {
-        wyzie: titleOnly || enabled.wyzie === true,
+        wyzie,
         addons: enabled.addons ?? true,
         opensubtitles: enabled.opensubtitles ?? true,
         subdl,
@@ -230,6 +232,8 @@ export function SearchSection(
     try {
       const enabled = settings.subProvidersEnabled ?? {};
       const titleOnly = !tgt.imdbId && !!tgt.title;
+      const wyzie =
+        (titleOnly || enabled.wyzie === true) && Boolean((settings.wyzieApiKey ?? "").trim());
       const playing = isPlayingTarget(tgt, playingTarget) ? playbackContext : null;
       const scope = cacheScope(tgt);
       const searchQuery = {
@@ -246,10 +250,11 @@ export function SearchSection(
       const searchOpts: SearchOptions = {
         timeoutMs: 8_000,
         providers: {
-          wyzie: titleOnly ? true : enabled.wyzie === true,
+          wyzie,
           addons: enabled.addons ?? true,
           opensubtitles: enabled.opensubtitles ?? true,
         },
+        wyzieApiKey: settings.wyzieApiKey || null,
         addons: addons ?? [],
         preferredLangs: settings.preferredSubLangs ?? [],
         extra: {

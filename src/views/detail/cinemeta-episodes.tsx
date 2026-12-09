@@ -1,9 +1,14 @@
+import {
+  HEATMAP_JUMP_EXPIRY_MS,
+  scrollToHeatmapEpisode,
+  type HeatmapJump,
+} from "./episode-heatmap-jump";
 import { getViewedSeason, setViewedSeason } from "@/lib/season-view-pref";
 import type { Season } from "@/lib/providers/tmdb";
 import { EpisodeReleaseCountdown } from "@/components/episode-release-countdown";
 import { Check, ChevronDown } from "lucide-react";
 import { Play } from "@/components/icons/play-filled";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import type { Meta } from "@/lib/cinemeta";
 import { EpisodeWatchedMenu, type WatchedMenuTarget } from "@/components/episode-watched-menu";
@@ -60,6 +65,7 @@ export function CinemetaEpisodes({
   resumeSeason,
   resumeEpisode,
   imdbId,
+  heatmapJump,
   tmdbTvId,
   seasonPosters,
   seasonBackdrops,
@@ -75,6 +81,8 @@ export function CinemetaEpisodes({
   resumeSeason?: number;
   resumeEpisode?: number;
   imdbId?: string | null;
+  /** A request from the episode heatmap to bring one episode into view. */
+  heatmapJump?: HeatmapJump | null;
   tmdbTvId?: number;
   seasonPosters?: Record<number, string>;
   seasonBackdrops?: Record<number, string>;
@@ -185,6 +193,10 @@ export function CinemetaEpisodes({
       resumeDefaultSeason(meta.id, seasonStats, combinedWatched, resumeSeason),
   );
   const userPickedRef = useRef(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const handledHeatmapJump = useRef(heatmapJump?.nonce ?? 0);
+  const pendingHeatmapScroll = useRef<{ season: number; episode: number } | null>(null);
+  const [heatmapJumpVersion, setHeatmapJumpVersion] = useState(0);
 
   useEffect(() => {
     userPickedRef.current = false;
@@ -231,12 +243,49 @@ export function CinemetaEpisodes({
     ready: activeEps.length > 0,
   });
 
-  const selectSeason = (season: number) => {
-    markPicked();
-    userPickedRef.current = true;
-    setViewedSeason(meta.id, season);
-    setActive(season);
-  };
+  const selectSeason = useCallback(
+    (season: number) => {
+      markPicked();
+      userPickedRef.current = true;
+      setViewedSeason(meta.id, season);
+      setActive(season);
+    },
+    [markPicked, meta.id],
+  );
+
+  useEffect(() => {
+    if (!heatmapJump || heatmapJump.nonce === handledHeatmapJump.current) return;
+    handledHeatmapJump.current = heatmapJump.nonce;
+    // A single-season show may group its episodes under "no season" or another number.
+    const season =
+      grouped.length === 1 && grouped[0].seasonNumber !== heatmapJump.season
+        ? grouped[0].seasonNumber
+        : heatmapJump.season;
+    const request = { season, episode: heatmapJump.episode };
+    pendingHeatmapScroll.current = request;
+    // Bumps even when the season is already open, so the scroll effect below runs again.
+    setHeatmapJumpVersion((version) => version + 1);
+    selectSeason(season);
+    // A target that never shows up must not scroll the page later, after the user moved on.
+    setTimeout(() => {
+      if (pendingHeatmapScroll.current === request) pendingHeatmapScroll.current = null;
+    }, HEATMAP_JUMP_EXPIRY_MS);
+  }, [grouped, heatmapJump, selectSeason]);
+
+  useEffect(() => {
+    const pending = pendingHeatmapScroll.current;
+    if (!pending || active !== pending.season || activeEps.length === 0) return;
+    const attempt = () => scrollToHeatmapEpisode(rootRef.current, pending.season, pending.episode);
+    if (attempt()) {
+      pendingHeatmapScroll.current = null;
+      return;
+    }
+    // The row may not be painted yet: retry once on the next frame and keep the request alive.
+    const frame = requestAnimationFrame(() => {
+      if (attempt()) pendingHeatmapScroll.current = null;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [active, activeEps, heatmapJumpVersion]);
   const explorerItems = useMemo(() => {
     const tmdbByNumber = new Map((seasons ?? []).map((season) => [season.seasonNumber, season]));
     return grouped.map((group) => {
@@ -284,6 +333,8 @@ export function CinemetaEpisodes({
           key: `${meta.id}:${season}:${number}`,
           number,
           season,
+          heatmapSeason: season,
+          heatmapEpisode: number,
           title: ep.name || ep.title || t("Episode {n}", { n: number }),
           stills,
           runtime,
@@ -367,7 +418,7 @@ export function CinemetaEpisodes({
   if (grouped.length === 0) return null;
 
   return (
-    <div data-episodes className="flex scroll-mt-24 flex-col gap-6">
+    <div ref={rootRef} data-episodes className="flex scroll-mt-24 flex-col gap-6">
       {showExplorer && (
         <SeasonExplorer
           key={meta.id}
@@ -515,6 +566,8 @@ export function CinemetaEpisodeRow({
   return (
     <div
       data-ep={epNumber}
+      data-heatmap-season={season}
+      data-heatmap-episode={epNumber}
       data-no-card-ring
       onContextMenu={onContextMenu ? (e) => onContextMenu(e, season, epNumber, watched) : undefined}
       className="group flex items-center gap-4 rounded-lg px-4 py-5 transition-colors hover:bg-elevated/30"

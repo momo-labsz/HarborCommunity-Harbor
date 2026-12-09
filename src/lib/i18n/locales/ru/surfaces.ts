@@ -305,6 +305,8 @@ const surfaces: Record<string, string> = {
   "Share watch activity": "Показывать историю просмотров",
   "Off by default. Let visitors see what you have been watching":
     "По умолчанию выключено. Разрешает посетителям видеть, что вы смотрели",
+  "Needs Share watch activity on and a public profile.":
+    "Нужно включить «Делиться активностью просмотра» и открыть профиль.",
   "Share live watching status": "Показывать текущий статус просмотра",
   "Off by default. Show what you are watching right now, or your watch party, on your profile. Applies instantly":
     "По умолчанию выключено. Показывает в профиле, что вы смотрите прямо сейчас или в режиме совместного просмотра. Изменение применяется мгновенно",

@@ -52,6 +52,7 @@ import { configureLayoutStore } from "./layout-sync/store";
 import { SYNCED_SETTINGS_FIELDS } from "./layout-sync/sections";
 import { startTrayMenuBridge, type TrayMenuBridge } from "./tray-menu-bridge";
 import { setCurrentWatchedThresholds } from "./watched-threshold";
+import { setDownloadUpscalePolicy } from "./manga/upscale/download-policy";
 
 export type {
   ContentCategory,
@@ -93,6 +94,12 @@ export function SettingsProvider({
     return s;
   });
   setCurrentWatchedThresholds(settings);
+  setDownloadUpscalePolicy({
+    enabled: settings.mangaUpscaleEnabled && settings.mangaPreUpscaleDownloads,
+    keepUpscaledOnly: settings.mangaKeepUpscaledOnly,
+    quality: settings.mangaUpscaleQuality,
+    autoDownload: settings.mangaUpscaleAutoDownload,
+  });
   const [settingsReady, setSettingsReady] = useState(false);
   const settingsReadyRef = useRef(settingsReady);
   useEffect(() => {
@@ -757,4 +764,17 @@ export function useSettings() {
   const v = useContext(Ctx);
   if (!v) throw new Error("useSettings outside SettingsProvider");
   return v;
+}
+
+/**
+ * Lets everything below read `settings` in place of the saved ones, for as
+ * long as it is mounted. `update` still writes the saved settings.
+ */
+export function SettingsScope({ settings, children }: { settings: Settings; children: ReactNode }) {
+  const saved = useSettings();
+  const value = useMemo(
+    () => (saved.settings === settings ? saved : { ...saved, settings }),
+    [saved, settings],
+  );
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

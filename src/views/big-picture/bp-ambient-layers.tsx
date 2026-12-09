@@ -1,4 +1,5 @@
 import { memo, useEffect, useState, type RefObject } from "react";
+import { ambientVideoProps } from "@/lib/ambient-video";
 import { isAndroidTv } from "@/lib/platform";
 import { BpMosaic } from "./bp-mosaic";
 import { BpLiveSplit } from "./bp-live-split";
@@ -297,6 +298,7 @@ function BpAmbientLayersBody(v: BpAmbientView) {
             })}
             {v.trailerSrc && (
               <video
+                {...ambientVideoProps}
                 ref={v.videoRef}
                 data-bp-xfade
                 src={v.trailerSrc}

@@ -26,6 +26,7 @@ import { isLivePlaybackSrc } from "@/lib/player/live-src";
 import { hasPlaybackStartedForStallCheck, stallWaitMs } from "@/lib/player/stall-wait";
 import { useAuth } from "@/lib/auth";
 import { embedFlags } from "./player/player-utils";
+import { HdrAutoScope } from "./player/hdr-auto-scope";
 import { useFullscreen } from "./player/hooks/use-fullscreen";
 import { useSvpGuard } from "./player/hooks/use-svp-guard";
 import { usePlayerCast } from "./player/hooks/use-player-cast";
@@ -58,6 +59,7 @@ import { spoilerMaskFor } from "@/lib/spoilers";
 import { usePlayerWatched } from "./player/hooks/use-player-watched";
 import { useHoldSpeed } from "./player/hooks/use-hold-speed";
 import { EXTERNAL_PLAYER_CLOSED_EVENT } from "@/lib/player/external-mpv";
+import { resetExternalAudio } from "@/lib/player/external-audio";
 import { useRoomSync } from "./player/hooks/use-room-sync";
 import { setHostMove } from "@/lib/together/host-move";
 import { playbackKey } from "@/lib/together/client";
@@ -119,7 +121,8 @@ import { useBridgeLoad } from "./player/hooks/use-bridge-load";
 import { useSportsDockSurface } from "./player/hooks/use-sports-dock-surface";
 import { useVideoFill } from "./player/hooks/use-video-fill";
 import { useLivePictureEq } from "./player/hooks/use-live-picture-eq";
-import { useAnime4k } from "./player/hooks/use-anime4k";
+import { smartPictureOn, useAnime4k } from "./player/hooks/use-anime4k";
+import { useSmartPicture } from "./player/hooks/use-smart-picture";
 import { useHdrStage } from "./player/hooks/use-hdr-stage";
 import { useSdrBoostGate } from "./player/hooks/use-sdr-boost-gate";
 import { PlayerOverlayLayers, type PlayerOverlayLayersProps } from "./player/player-overlay-layers";
@@ -153,7 +156,9 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
   return src.officialBroadcast ? (
     <EmbeddedBroadcastPlayer src={src} stream={src.officialBroadcast} />
   ) : (
-    <NativePlayerView src={src} />
+    <HdrAutoScope>
+      <NativePlayerView src={src} />
+    </HdrAutoScope>
   );
 }
 
@@ -546,6 +551,9 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
         : { ...src, url: liveUrl, historyUrl: liveHistoryUrl, streamRef: liveStreamRef },
     [src, liveUrl, liveHistoryUrl, liveStreamRef],
   );
+  // Adding or saving audio works on the film on screen: another film, or closing the player,
+  // cancels a running job and clears what the last one reported.
+  useEffect(() => resetExternalAudio, [liveUrl]);
   const castSource = useMemo(
     () =>
       liveUrl === src.url && transcodedUrl
@@ -1162,6 +1170,15 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
   );
   // The Anime4K badge already reports the mode, so the card only confirms a change while it is off.
   const flashAnime4k = (on: boolean) => {
+    // Smart picture has no badge, so its card always confirms the change.
+    if (smartPictureOn(settings)) {
+      showActionFeedback({
+        icon: "upscale",
+        title: t("Smart picture"),
+        value: on ? t("On") : t("Off"),
+      });
+      return;
+    }
     if (settings.playerAnime4kIndicator) return;
     showActionFeedback({ icon: "upscale", title: "Anime4K", value: on ? t("On") : t("Off") });
   };
@@ -1186,6 +1203,15 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     snap.videoWidth,
     snap.videoSourceWidth,
     bridgeReady,
+    snap.videoSourceHeight,
+    snap.firstFrameReady,
+  );
+  useSmartPicture(bridgeRef, bridgeKey, src.url, snap.status === "playing" && !snap.buffering, () =>
+    showActionFeedback({
+      icon: "upscale",
+      title: t("Smart picture"),
+      value: t("Running lighter"),
+    }),
   );
   const holdSpeed = useHoldSpeed({
     enabled: !drawMode && !pipMode && !screenLocked,
@@ -1309,77 +1335,81 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
   // Set below once the HDR stage is known; the panel only mounts on the plain full player.
   const shortcutsAvailableRef = useRef(false);
   const canShowShortcuts = useCallback(() => shortcutsAvailableRef.current, []);
-  const { holdSpeedActive, showStats, toggleStats, shortcuts, subtitleOffsetSec } =
-    usePlayerHotkeys({
-      bridgeRef,
-      snap,
-      metaId: src.meta.id,
-      svpActive,
-      drawMode,
-      setDrawMode,
-      closePlayer,
-      returnToPreview: src.sportsDocked === false ? backFromPlayer : undefined,
-      playPauseToggle,
-      seekStep,
-      seekTo,
-      toggleFullscreen,
-      togglePip: togglePipMode,
-      fullscreen,
-      cycleSubtitles,
-      cycleAudio,
-      onSubSize: stepSubtitleSize,
-      onDownload: downloadHotkey,
-      onCast: () => cast.openCastMenu(null),
-      onEditLayout: bigPictureActive ? undefined : () => setLayoutEditorOpen(true),
-      canShowShortcuts,
-      playNext,
-      playPrev,
-      hasNextEpisode: hasNextEpisodeNow,
-      hasPrevEpisode: hasPrevEpisodeNow,
-      toggleSwitcher: () => setSwitcherOpen((v) => !v),
-      toggleEpisodePanel: () => setEpisodePanelOpen((v) => !v),
-      liveOverlay,
-      toggleDvr: () => setDvrOpen((v) => !v),
-      sleep,
-      quickToolsEnabled,
-      ab,
-      frameGrab,
-      onToggleAnime4k: () => {
-        if (!anime4k.available) {
-          showSyncToast(
-            "error",
-            t("Anime4K isn't set up yet. Turn it on in Settings under Anime."),
-          );
-          return;
-        }
-        const turningOn = anime4k.mode === "off";
-        anime4k.setMode(turningOn ? "auto" : "off");
-        flashAnime4k(turningOn);
-      },
-      onAnime4kOn: () => {
-        if (!anime4k.available) {
-          showSyncToast(
-            "error",
-            t("Anime4K isn't set up yet. Turn it on in Settings under Anime."),
-          );
-          return;
-        }
-        anime4k.setMode("auto");
-        flashAnime4k(true);
-      },
-      onAnime4kOff: () => {
-        anime4k.setMode("off");
-        flashAnime4k(false);
-      },
-      onReloadSource: reloadSource,
-      onRestartServer: restartStreamServer,
-      gif,
-      clip,
-      videoFill,
-      onVolumeFeedback: showVolumeFeedback,
-      onOsd: showActionFeedback,
-      onSpeedFeedback: showSpeedFeedback,
-    });
+  const {
+    holdSpeedActive,
+    showStats,
+    setShowStats,
+    statsPage,
+    setStatsPage,
+    showConsole,
+    setShowConsole,
+    toggleStats,
+    shortcuts,
+    subtitleOffsetSec,
+  } = usePlayerHotkeys({
+    bridgeRef,
+    snap,
+    metaId: src.meta.id,
+    svpActive,
+    drawMode,
+    setDrawMode,
+    closePlayer,
+    returnToPreview: src.sportsDocked === false ? backFromPlayer : undefined,
+    playPauseToggle,
+    seekStep,
+    seekTo,
+    toggleFullscreen,
+    togglePip: togglePipMode,
+    fullscreen,
+    cycleSubtitles,
+    cycleAudio,
+    onSubSize: stepSubtitleSize,
+    onDownload: downloadHotkey,
+    onCast: () => cast.openCastMenu(null),
+    onEditLayout: bigPictureActive ? undefined : () => setLayoutEditorOpen(true),
+    canShowShortcuts,
+    playNext,
+    playPrev,
+    hasNextEpisode: hasNextEpisodeNow,
+    hasPrevEpisode: hasPrevEpisodeNow,
+    toggleSwitcher: () => setSwitcherOpen((v) => !v),
+    toggleEpisodePanel: () => setEpisodePanelOpen((v) => !v),
+    liveOverlay,
+    toggleDvr: () => setDvrOpen((v) => !v),
+    sleep,
+    quickToolsEnabled,
+    ab,
+    frameGrab,
+    onToggleAnime4k: () => {
+      if (!anime4k.available) {
+        showSyncToast("error", t("Anime4K isn't set up yet. Turn it on in Settings under Anime."));
+        return;
+      }
+      const turningOn = anime4k.mode === "off";
+      anime4k.setMode(turningOn ? "auto" : "off");
+      flashAnime4k(turningOn);
+    },
+    onAnime4kOn: () => {
+      if (!anime4k.available) {
+        showSyncToast("error", t("Anime4K isn't set up yet. Turn it on in Settings under Anime."));
+        return;
+      }
+      anime4k.setMode("auto");
+      flashAnime4k(true);
+    },
+    onAnime4kOff: () => {
+      anime4k.setMode("off");
+      flashAnime4k(false);
+    },
+    onReloadSource: reloadSource,
+    onRestartServer: restartStreamServer,
+    gif,
+    clip,
+    videoFill,
+    onVolumeFeedback: showVolumeFeedback,
+    onOsd: showActionFeedback,
+    onSpeedFeedback: showSpeedFeedback,
+  });
 
   useEffect(() => {
     if (snap.status === "idle" || snap.status === "ended" || snap.status === "error") {
@@ -1747,6 +1777,12 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     subShowInPip: settings.subShowInPip,
     subAssNative,
     showStats,
+    mpvDetailedStats: Boolean(settings.mpvDetailedStats),
+    statsPage,
+    onStatsPageChange: setStatsPage,
+    onCloseStats: () => setShowStats(() => false),
+    showConsole,
+    onCloseConsole: () => setShowConsole(false),
     showShortcuts: shortcuts.open,
     closeShortcuts: shortcuts.close,
     holdSpeedActive: holdSpeedActive || holdSpeed.active,
@@ -1918,6 +1954,14 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     syncApi: textSync,
     syncToast,
     onSyncPlayPause: playPauseToggle,
+    avoidTopLock:
+      !docked &&
+      !hdrStageActive &&
+      screenLockEnabled &&
+      !(screenLocked && !!streamPillVariant && !switcherOpen) &&
+      (screenLocked
+        ? screenLockControlsVisible
+        : showChrome && !streamPillVariant && !switcherOpen),
   };
   const prefetchAddonId = liveStreamRef?.addonId ?? src.streamRef?.addonId ?? null;
   const prefetchNextEpisode =
@@ -2056,11 +2100,13 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
           onDismiss={endScreen.dismiss}
         />
       )}
-      {!docked && !hdrStageActive && (
+      {!docked && !hdrStageActive && ((!streamPillVariant && !switcherOpen) || screenLocked) && (
         <PlayerInteractionLockControls
           enabled={screenLockEnabled}
           locked={screenLocked}
           visible={screenLocked ? screenLockControlsVisible : showChrome}
+          belowStreamPill={screenLocked && !!streamPillVariant && !switcherOpen}
+          compactStreamPill={mpvEmbedWindowsActive}
           binding={screenLockBinding}
           onLock={lockScreen}
           onUnlock={unlockScreen}

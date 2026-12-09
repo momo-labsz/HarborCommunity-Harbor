@@ -1,3 +1,5 @@
+import { MusicAutoplayPreview } from "./music-autoplay-preview";
+import { MusicQueueSessionActions } from "./music-queue-snapshots";
 import { ListenAlongUpNext } from "./listen-along-up-next";
 import { useListenTogether } from "@/lib/listen-together/provider";
 import { getMusicSourceCandidates, musicPlaybackSource } from "@/lib/music/sources";
@@ -299,7 +301,9 @@ export function MusicQueue({
         !target?.isConnected ||
         target.closest("[data-music-queue]") ||
         target.closest("[data-music-queue-action]") ||
-        target.closest("[data-music-dock]")
+        target.closest("[data-music-dock]") ||
+        target.closest('[role="dialog"][aria-modal="true"]') ||
+        target.closest("[data-dropdown-menu]")
       )
         return;
       close();
@@ -442,6 +446,7 @@ export function MusicQueue({
           <X size={20} aria-hidden />
         </button>
       </header>
+      {!followingQueue && <MusicQueueSessionActions />}
       <div className="music-queue-scroll">
         {followingQueue ? (
           <ListenAlongUpNext />
@@ -479,6 +484,7 @@ export function MusicQueue({
                 <p className="music-queue-empty">{t("music.queue.empty")}</p>
               )}
             </section>
+            <MusicAutoplayPreview />
             {history.length > 0 && (
               <details className="music-queue-history">
                 <summary>

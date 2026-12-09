@@ -480,6 +480,95 @@ const uiFallback: Record<string, string> = {
   "to reopen this anytime": "to reopen this anytime",
   "Chapter progress": "Chapter progress",
   "Download current page": "Download current page",
+  "Individual pages": "Individual pages",
+  "Page preview": "Page preview",
+  "Delete page": "Delete page",
+  "Delete this saved page from your computer?": "Delete this saved page from your computer?",
+  "Could not delete page": "Could not delete page",
+  "Pages saved on this computer. Phone downloads are stored on your phone.":
+    "Pages saved on this computer. Phone downloads are stored on your phone.",
+  "Could not load or access some saved pages. Try refreshing.":
+    "Could not load or access some saved pages. Try refreshing.",
+  "No individual pages yet": "No individual pages yet",
+  "Save a single page in the manga reader to see it here.":
+    "Save a single page in the manga reader to see it here.",
+  "Show in folder": "Show in folder",
+  "Could not download page": "Could not download page",
+  "Page downloaded": "Page downloaded",
+  "This item is no longer available.": "This item is no longer available.",
+  "Pre-upscale after download": "Pre-upscale after download",
+  "Keep upscaled pages only": "Keep upscaled pages only",
+  "Save only the enhanced individual page when upscaling. Existing originals are removed only after a valid enhanced copy is saved. Turn off to keep both. Full chapter downloads are unchanged.":
+    "Save only the enhanced individual page when upscaling. Existing originals are removed only after a valid enhanced copy is saved. Turn off to keep both. Full chapter downloads are unchanged.",
+  "Clean up originals": "Clean up originals",
+  "Remove up to {n} original individual pages that have valid enhanced copies. This permanently deletes the originals, but keeps all enhanced versions and full chapters.":
+    "Remove up to {n} original individual pages that have valid enhanced copies. This permanently deletes the originals, but keeps all enhanced versions and full chapters.",
+  "Removed {n} originals; kept {kept} unverified originals.":
+    "Removed {n} originals; kept {kept} unverified originals.",
+  "Could not clean up originals": "Could not clean up originals",
+  "Enable manga upscaling to automatically prepare downloaded chapters.":
+    "Enable manga upscaling to automatically prepare downloaded chapters.",
+  "Upscaling queue": "Upscaling queue",
+  Adaptive: "Adaptive",
+  "Mixed models": "Mixed models",
+  "Model not recorded": "Model not recorded",
+  "Model pending": "Model pending",
+  "Requested: {model}": "Requested: {model}",
+  "Fast: {n}": "Fast: {n}",
+  "MangaJaNai: {n}": "MangaJaNai: {n}",
+  "Added to upscaling queue": "Added to upscaling queue",
+  "Pre-upscale": "Pre-upscale",
+  "Pre-upscale all chapters": "Pre-upscale all chapters",
+  "Upscale page": "Upscale page",
+  "Upscale all pages": "Upscale all pages",
+  "Reading takes priority. Chapter enhancements use the cache; individual page exports are saved to disk.":
+    "Reading takes priority. Chapter enhancements use the cache; individual page exports are saved to disk.",
+  "Resume job": "Resume job",
+  "Pause job": "Pause job",
+  "Original page is no longer available": "Original page is no longer available",
+  "Saved page folder is no longer available": "Saved page folder is no longer available",
+  "Could not save enhanced page": "Could not save enhanced page",
+  "Existing enhanced image is invalid": "Existing enhanced image is invalid",
+  "Upscaling failed": "Upscaling failed",
+  "Install the manga upscale model first": "Install the manga upscale model first",
+  "Downloaded chapter is no longer available": "Downloaded chapter is no longer available",
+  "Manga source is no longer available": "Manga source is no longer available",
+  "Page is too large to upscale": "Page is too large to upscale",
+  "No chapter pages are available": "No chapter pages are available",
+  "Chapter added to upscaling queue": "Chapter added to upscaling queue",
+  "{n} remaining": "{n} remaining",
+  "{n} completed": "{n} completed",
+  "Pause upscaling": "Pause upscaling",
+  "Resume upscaling": "Resume upscaling",
+  "Clear completed": "Clear completed",
+  "Reading takes priority. Enhanced pages use the existing cache limit and may be evicted later.":
+    "Reading takes priority. Enhanced pages use the existing cache limit and may be evicted later.",
+  "Could not save upscaling queue": "Could not save upscaling queue",
+  "Retry upscaling": "Retry upscaling",
+  "Resume chapter upscaling": "Resume chapter upscaling",
+  "Pause chapter upscaling": "Pause chapter upscaling",
+  "Remove from queue": "Remove from queue",
+  "Cancel upscaling": "Cancel upscaling",
+  "Upscaling progress": "Upscaling progress",
+  Queued: "Queued",
+  Upscaling: "Upscaling",
+  Paused: "Paused",
+  Completed: "Completed",
+  "Prepare enhanced pages after each chapter finishes downloading. Original images stay unchanged; enhanced pages use the selected upscale model and cache.":
+    "Prepare enhanced pages after each chapter finishes downloading. Original images stay unchanged; enhanced pages use the selected upscale model and cache.",
+  "Download destination": "Download destination",
+  "Choose where to save manga pages.": "Choose where to save manga pages.",
+  "Choose where to download page {n}.": "Choose where to download page {n}.",
+  "Download to PC": "Download to PC",
+  "Download to phone": "Download to phone",
+  "Save to the desktop manga download folder.": "Save to the desktop manga download folder.",
+  "Save to the browser downloads on your phone.": "Save to the browser downloads on your phone.",
+  "Save choice": "Save choice",
+  "Hold the download button to change your choice.":
+    "Hold the download button to change your choice.",
+  "Download page {n}": "Download page {n}",
+  "Page saved on PC": "Page saved on PC",
+  "Page download was not confirmed by the PC": "Page download was not confirmed by the PC",
   "Download page": "Download page",
   "Updating... ({n}/{total})": "Updating... ({n}/{total})",
   "Update all ({n})": "Update all ({n})",
@@ -1917,7 +2006,6 @@ const uiFallback: Record<string, string> = {
   "games.mods.selectFolder": "games.mods.selectFolder",
   "games.mods.view": "games.mods.view",
   "games.mods.sort": "games.mods.sort",
-  "common.refresh": "common.refresh",
   "games.mods.added": "games.mods.added",
   "games.mods.empty": "games.mods.empty",
   "games.mods.emptyNote": "games.mods.emptyNote",
@@ -3634,6 +3722,8 @@ const uiFallback: Record<string, string> = {
   "Off by default. Let visitors see what you have been watching":
     "Off by default. Let visitors see what you have been watching",
   "Share live watching status": "Share live watching status",
+  "Needs Share watch activity on and a public profile.":
+    "Needs Share watch activity on and a public profile.",
   "Show your Simkl card": "Show your Simkl card",
   "Show your Letterboxd card": "Show your Letterboxd card",
   "A–Z": "A–Z",
@@ -3870,6 +3960,161 @@ const uiFallback: Record<string, string> = {
   "Artwork behind the picker": "Artwork behind the picker",
   "Fades the title's artwork in behind the whole picker. Harbor Modern only.":
     "Fades the title's artwork in behind the whole picker. Harbor Modern only.",
+  "Waiting for the video's size": "Waiting for the video's size",
+  "8K video: nothing to add": "8K video: nothing to add",
+  "Shader files are missing. Open Settings, Shaders.":
+    "Shader files are missing. Open Settings, Shaders.",
+  "Film or series": "Film or series",
+  "Full chain": "Full chain",
+  "Lighter upscaler": "Lighter upscaler",
+  "No upscaler": "No upscaler",
+  "Sharpen only": "Sharpen only",
+  "Smart picture": "Smart picture",
+  "Switch Smart picture off in Settings, Shaders to choose shaders yourself.":
+    "Switch Smart picture off in Settings, Shaders to choose shaders yourself.",
+  Faithful: "Faithful",
+  "Keeps the drawing as it is: a neural upscaler, a gentle restore and thinner lines.":
+    "Keeps the drawing as it is: a neural upscaler, a gentle restore and thinner lines.",
+  Stylized: "Stylized",
+  "Hands anime to Anime4K, with the preset chosen under Anime Shaders. Sharper and more processed.":
+    "Hands anime to Anime4K, with the preset chosen under Anime Shaders. Sharper and more processed.",
+  "No neural upscaler. For laptops and older graphics cards.":
+    "No neural upscaler. For laptops and older graphics cards.",
+  "A lighter neural upscaler. Runs on most graphics cards.":
+    "A lighter neural upscaler. Runs on most graphics cards.",
+  "The full chain. Needs a strong graphics card.": "The full chain. Needs a strong graphics card.",
+  "Harbor picks the shaders for each video by itself: one set for anime, one for films and series, matched to the video's resolution.":
+    "Harbor picks the shaders for each video by itself: one set for anime, one for films and series, matched to the video's resolution.",
+  "Enable Smart picture": "Enable Smart picture",
+  "Downloads the shader files it needs once. Your own Anime4K and shader choices rest while this is on.":
+    "Downloads the shader files it needs once. Your own Anime4K and shader choices rest while this is on.",
+  "Downloading the shader files...": "Downloading the shader files...",
+  "Resting: the mpv profile is set to Smooth on weak PCs.":
+    "Resting: the mpv profile is set to Smooth on weak PCs.",
+  "Resting: videos open in an external player.": "Resting: videos open in an external player.",
+  "Resting: RTX Video Super Resolution is on and upscales the video itself.":
+    "Resting: RTX Video Super Resolution is on and upscales the video itself.",
+  "Anime4K, fast": "Anime4K, fast",
+  Upscaler: "Upscaler",
+  "Anime look": "Anime look",
+  Strength: "Strength",
+  "Automatic step-down": "Automatic step-down",
+  "Playback stuttered before, so Smart picture now runs lighter for that kind of video on this computer.":
+    "Playback stuttered before, so Smart picture now runs lighter for that kind of video on this computer.",
+  "If a video stutters, Smart picture runs lighter for that kind of video and remembers it.":
+    "If a video stutters, Smart picture runs lighter for that kind of video and remembers it.",
+  Finishing: "Finishing",
+  "Adaptive sharpening, tuned for each resolution.":
+    "Adaptive sharpening, tuned for each resolution.",
+  "Thinner anime lines": "Thinner anime lines",
+  "Makes line art finer after upscaling. Anime only, with the faithful look.":
+    "Makes line art finer after upscaling. Anime only, with the faithful look.",
+  "The choices follow mpv-anime-build by Chinna95P, and its tuned shader files are used.":
+    "The choices follow mpv-anime-build by Chinna95P, and its tuned shader files are used.",
+  "Smart picture is on and picks the shaders. The choices here rest until you switch it off.":
+    "Smart picture is on and picks the shaders. The choices here rest until you switch it off.",
+  "Running lighter": "Running lighter",
+  "With the mpv profile Maximum quality, Smart picture uses its own scalers and deband while it runs.":
+    "With the mpv profile Maximum quality, Smart picture uses its own scalers and deband while it runs.",
+  "Your debrid had a problem with this torrent. Pick a different source or try again.":
+    "Your debrid had a problem with this torrent. Pick a different source or try again.",
+  "Your debrid couldn't produce a playable link for this file. Pick a different source or try again.":
+    "Your debrid couldn't produce a playable link for this file. Pick a different source or try again.",
+  "MPV Console": "MPV Console",
+  "MPV Console & Log": "MPV Console & Log",
+  "Shaders & VO": "Shaders & VO",
+  "Warnings / Errors": "Warnings / Errors",
+  "Filter...": "Filter...",
+  "Clear console": "Clear console",
+  "Close console": "Close console",
+  "No log messages matching filter.": "No log messages matching filter.",
+  'Type mpv command (e.g. show-text "hello", set volume 80) or press ` to hide...':
+    'Type mpv command (e.g. show-text "hello", set volume 80) or press ` to hide...',
+  "` or Esc to close": "` or Esc to close",
+  "Playback stats · Page {page}": "Playback stats · Page {page}",
+  "Close stats": "Close stats",
+  "Loading statistics...": "Loading statistics...",
+  "Press 0–5 or click tabs to switch": "Press 0–5 or click tabs to switch",
+  "Trailer start time": "Trailer start time",
+  "How long to wait on a slide before the trailer starts playing.":
+    "How long to wait on a slide before the trailer starts playing.",
+  "Invalid file format: '{name}'. Only .glsl and .hook shader files are supported.":
+    "Invalid file format: '{name}'. Only .glsl and .hook shader files are supported.",
+  "Invalid file format: '{name}'. Only .lua and .js script files are supported.":
+    "Invalid file format: '{name}'. Only .lua and .js script files are supported.",
+  "Engine Directives & Scripts are locked": "Engine Directives & Scripts are locked",
+  "HTML5 Engine Active": "HTML5 Engine Active",
+  "Custom mpv options (mpv.conf), input keybindings (input.conf), GLSL shaders, and Lua scripts only run when using the native MPV engine. They have no effect while the player engine is set to HTML5.":
+    "Custom mpv options (mpv.conf), input keybindings (input.conf), GLSL shaders, and Lua scripts only run when using the native MPV engine. They have no effect while the player engine is set to HTML5.",
+  "Switch to MPV": "Switch to MPV",
+  "Caution: HDR Configuration with Custom Directives & Shaders":
+    "Caution: HDR Configuration with Custom Directives & Shaders",
+  "Default HDR Active": "Default HDR Active",
+  "Override Active: {mode}": "Override Active: {mode}",
+  "Go to HDR Settings": "Go to HDR Settings",
+  "Switch HDR to Default Now": "Switch HDR to Default Now",
+  "Engine Directives (mpv.conf)": "Engine Directives (mpv.conf)",
+  "Available only when using the MPV video engine.":
+    "Available only when using the MPV video engine.",
+  "1 line skipped (unrecognized format or command)":
+    "1 line skipped (unrecognized format or command)",
+  "Input Configuration (input.conf)": "Input Configuration (input.conf)",
+  "Enter custom key bindings, one per line (e.g., SPACE cycle pause). Restarts required for changes.":
+    "Enter custom key bindings, one per line (e.g., SPACE cycle pause). Restarts required for changes.",
+  "1 binding formatted correctly": "1 binding formatted correctly",
+  "{n} bindings formatted correctly": "{n} bindings formatted correctly",
+  "{n} lines skipped (unrecognized format or command)":
+    "{n} lines skipped (unrecognized format or command)",
+  "No custom bindings defined. Harbor uses default hotkeys.":
+    "No custom bindings defined. Harbor uses default hotkeys.",
+  "View generated input options": "View generated input options",
+  "GLSL Shaders": "GLSL Shaders",
+  "Add and manage custom GLSL shader paths, one per line. Use 'Add Shader' to browse.":
+    "Add and manage custom GLSL shader paths, one per line. Use 'Add Shader' to browse.",
+  "No custom GLSL shaders added yet.": "No custom GLSL shaders added yet.",
+  "Click '+ Add Shader' below to import your .glsl or .hook shaders.":
+    "Click '+ Add Shader' below to import your .glsl or .hook shaders.",
+  "This shader file could not be found at its saved path. It may have been moved or deleted, causing mpv to fail to load it.":
+    "This shader file could not be found at its saved path. It may have been moved or deleted, causing mpv to fail to load it.",
+  "Edit shader code": "Edit shader code",
+  "Remove shader from Harbor": "Remove shader from Harbor",
+  "Add Shader": "Add Shader",
+  "View generated shader options": "View generated shader options",
+  "# No custom shaders enabled": "# No custom shaders enabled",
+  "Lua Scripts": "Lua Scripts",
+  "Manage custom Lua scripts to extend player functionality. Scripts load when playback starts or restarts.":
+    "Manage custom Lua scripts to extend player functionality. Scripts load when playback starts or restarts.",
+  "No custom Lua scripts added yet.": "No custom Lua scripts added yet.",
+  "Click '+ Add Script' below to import your .lua or .js player scripts.":
+    "Click '+ Add Script' below to import your .lua or .js player scripts.",
+  "This script file could not be found at its saved path. It may have been moved or deleted, causing mpv to fail to load it.":
+    "This script file could not be found at its saved path. It may have been moved or deleted, causing mpv to fail to load it.",
+  "Edit script code": "Edit script code",
+  "Remove script from Harbor": "Remove script from Harbor",
+  "Add Script": "Add Script",
+  "View generated script options": "View generated script options",
+  "# No custom scripts enabled": "# No custom scripts enabled",
+  "Remove from Harbor?": "Remove from Harbor?",
+  "This will remove the file reference from Harbor's settings. The real file on your disk will remain completely untouched.":
+    "This will remove the file reference from Harbor's settings. The real file on your disk will remain completely untouched.",
+  "Failed to read file from disk: {err}": "Failed to read file from disk: {err}",
+  "Failed to save changes to disk: {err}": "Failed to save changes to disk: {err}",
+  "Copy path": "Copy path",
+  "Remove file from Harbor": "Remove file from Harbor",
+  "Loading file from disk...": "Loading file from disk...",
+  lines: "lines",
+  chars: "chars",
+  "Edits write directly to the real file on disk.":
+    "Edits write directly to the real file on disk.",
+  "Save (Ctrl+S)": "Save (Ctrl+S)",
+  "Engine & Scripts": "Engine & Scripts",
+  "Runs vanilla mpv color management without Harbor tonemapping or window overrides. Lets custom HDR shaders, 3DLUTs, and mpv.conf take full control.":
+    "Runs vanilla mpv color management without Harbor tonemapping or window overrides. Lets custom HDR shaders, 3DLUTs, and mpv.conf take full control.",
+  "MPV Playback Statistics": "MPV Playback Statistics",
+  "Display detailed playback metrics, GPU shader render timings, demuxer cache, and stream color pipelines when pressing I.":
+    "Display detailed playback metrics, GPU shader render timings, demuxer cache, and stream color pipelines when pressing I.",
+  "Show mpv's interactive console, live render logs, and command prompt when pressing ` or ~ during playback.":
+    "Show mpv's interactive console, live render logs, and command prompt when pressing ` or ~ during playback.",
 };
 
 export default uiFallback;

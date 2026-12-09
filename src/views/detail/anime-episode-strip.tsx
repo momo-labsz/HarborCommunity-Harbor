@@ -86,6 +86,8 @@ export function AnimeEpisodeStrip({
         upcoming: isUpcomingDate(ep.airdate) || (!!unairedIds && unairedIds.has(ep.id)),
         meta: epMeta,
         sourceMetaId: ep.sourceMetaId,
+        heatmapSeason: ep.imdbSeason ?? ep.seasonNumber,
+        heatmapEpisode: ep.imdbEpisode ?? ep.number,
         // Anime numbering differs from IMDb's, so reviews use the IMDb season and episode.
         reviews: episodeReviewsTarget(ep.imdbId, ep.imdbSeason, ep.imdbEpisode),
         play: (opts) =>
@@ -202,6 +204,8 @@ function AnimeEpisodeStripCard({
   return (
     <div
       data-ep={ep.number}
+      data-heatmap-season={ep.imdbSeason ?? ep.seasonNumber}
+      data-heatmap-episode={ep.imdbEpisode ?? ep.number}
       data-no-card-ring
       onContextMenu={(e) =>
         onContextMenu?.(

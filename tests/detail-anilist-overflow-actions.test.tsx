@@ -7,6 +7,7 @@ import * as React from "react";
 import * as jsx from "react/jsx-runtime";
 import * as icons from "lucide-react";
 import { createRoot } from "react-dom/client";
+import * as anilistErrors from "../src/lib/anilist/errors.ts";
 
 const source = readFileSync("src/views/detail/overflow-sync-items.tsx", "utf8");
 const compiled = ts.transpileModule(source, {
@@ -24,10 +25,12 @@ function harness(
   input: {
     connected?: boolean;
     resolvedId?: number | null;
+    resolveFails?: boolean;
     status?: Status | null;
     saveFails?: boolean;
     deleteFails?: boolean;
     fetchFails?: boolean;
+    fetchNotFound?: boolean;
   } = {},
 ) {
   const dom = new JSDOM("<body><div id='app'></div>", {
@@ -51,15 +54,19 @@ function harness(
     "@/lib/i18n": { useT: () => (s: string) => s },
     "@/lib/anilist/provider": { useAnilist: () => ({ isConnected: connected }) },
     "@/lib/anilist/sync": {
-      resolveAnilistMediaId: async (id: string) => {
+      resolveAnilistMediaIdStrict: async (id: string) => {
         calls.push("resolve:" + id);
+        if (input.resolveFails) throw Error("mapping service unavailable");
         return resolved;
       },
     },
+    "@/lib/anilist/errors": anilistErrors,
     "@/lib/anilist/mutations": {
       fetchListEntry: async (id: number) => {
         calls.push("fetch:" + id);
         if (input.fetchFails) throw Error("network unavailable");
+        if (input.fetchNotFound)
+          throw new anilistErrors.AnilistApiError(404, '{"errors":[{"message":"Not Found."}]}');
         return { entry: input.status == null ? null : { id: 900, status: input.status } };
       },
       saveListEntry: async ({ mediaId, status }: { mediaId: number; status: Status }) => {
@@ -209,6 +216,40 @@ test("failed lookup shows an explicit retry action rather than disappearing inde
     assert.ok(h.find("Unable to load AniList status. Retry."));
     assert.equal(h.find("Add to AniList"), undefined);
     assert.equal(h.calls.includes("close"), false);
+  } finally {
+    await h.dispose();
+  }
+});
+
+test("a title with no AniList entry leaves the overflow menu without an AniList item", async () => {
+  const h = harness({ resolvedId: null });
+  try {
+    await h.render();
+    assert.equal(document.querySelectorAll('[role="menuitem"], [role="status"]').length, 0);
+    assert.deepEqual(h.calls, ["resolve:kitsu:11459"]);
+  } finally {
+    await h.dispose();
+  }
+});
+
+test("an AniList id lookup that could not be completed offers a retry", async () => {
+  const h = harness({ resolveFails: true });
+  try {
+    await h.render();
+    assert.ok(h.find("Unable to resolve AniList entry. Retry."));
+    await h.click("Unable to resolve AniList entry. Retry.");
+    assert.deepEqual(h.calls, ["resolve:kitsu:11459", "resolve:kitsu:11459"]);
+  } finally {
+    await h.dispose();
+  }
+});
+
+test("a list entry AniList answers 'not found' for leaves the menu without an AniList item", async () => {
+  const h = harness({ fetchNotFound: true });
+  try {
+    await h.render();
+    assert.equal(document.querySelectorAll('[role="menuitem"], [role="status"]').length, 0);
+    assert.deepEqual(h.calls, ["resolve:kitsu:11459", "fetch:21450"]);
   } finally {
     await h.dispose();
   }

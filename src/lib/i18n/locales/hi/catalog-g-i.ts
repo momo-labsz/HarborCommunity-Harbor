@@ -47,6 +47,7 @@ const catalogGI: Record<string, string> = {
   "Get SVP (free)": "SVP डाउनलोड करें (मुफ़्त)",
   "Get Started": "शुरू करें",
   "Get a discount for paying early": "जल्दी भुगतान करने पर छूट पाएँ",
+  "Get a free key at sub.wyzie.io/redeem": "sub.wyzie.io/redeem पर मुफ़्त कुंजी पाएँ",
   "Get a free key at opensubtitles.com": "opensubtitles.com पर मुफ़्त कुंजी पाएँ",
   "Get a free key at subdl.com": "subdl.com पर मुफ़्त कुंजी पाएँ",
   "Get a free key at themoviedb.org": "themoviedb.org पर मुफ़्त कुंजी पाएँ",

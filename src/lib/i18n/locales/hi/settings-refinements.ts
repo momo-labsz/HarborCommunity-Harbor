@@ -495,6 +495,9 @@ const settingsRefinements: Record<string, string> = {
   "Saving {name}…": "{name} सहेजा जा रहा है…",
   "Search SUBDL for subtitles in multiple languages. Requires an API key.":
     "SUBDL पर कई भाषाओं में उपशीर्षक खोजें। API कुंजी चाहिए।",
+  "Wyzie API key": "Wyzie API कुंजी",
+  "Paste your Wyzie API key": "अपनी Wyzie API कुंजी पेस्ट करें",
+  "Wyzie returns nothing until a key is saved here.": "यहाँ कुंजी सहेजने तक Wyzie कोई परिणाम नहीं देगा।",
   "Search the Subsource community database. Requires an API key.":
     "Subsource के सामुदायिक डेटाबेस में खोजें। API कुंजी चाहिए।",
   "Secondary copy sits here": "सहायक टेक्स्ट यहाँ दिखता है",
@@ -795,6 +798,8 @@ const settingsRefinements: Record<string, string> = {
   "Speed pop-up position": "स्पीड पॉप-अप की स्थिति",
   "Show the playback speed when you change it with a shortcut or the speed menu.":
     "शॉर्टकट या स्पीड मेन्यू से प्लेबैक स्पीड बदलने पर उसे दिखाएँ।",
+  "Refresh the Harbor remote page to update the reader controls.":
+    "रीडर के नियंत्रण अपडेट करने के लिए Harbor रिमोट पेज को रीफ़्रेश करें।",
   "This remote isn't paired. Scan the QR code in Harbor's settings on your computer again.":
     "यह रिमोट पेयर नहीं है। अपने कंप्यूटर पर Harbor की सेटिंग्स में QR कोड फिर से स्कैन करें।",
   "Pair {name} with this Harbor?": "{name} को इस Harbor के साथ पेयर करें?",
@@ -929,6 +934,7 @@ const settingsRefinements: Record<string, string> = {
   "Show {label}, or drag it onto the player": "{label} दिखाएँ, या उसे प्लेयर पर खींचें",
   "Open the layout editor over the video, without leaving playback.":
     "प्लेबैक छोड़े बिना वीडियो के ऊपर लेआउट एडिटर खोलता है।",
+  Example: "उदाहरण",
 };
 
 export default settingsRefinements;

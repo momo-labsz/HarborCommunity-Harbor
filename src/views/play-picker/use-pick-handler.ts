@@ -1,4 +1,5 @@
 import { selectionContextForMetaType } from "@/lib/streams/selection";
+import { playbackEpisodeSpan, verifiedPlaybackFileName } from "@/lib/streams/episode-file";
 import { isLivePlaybackSrc } from "@/lib/player/live-src";
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import type { Meta } from "@/lib/cinemeta";
@@ -341,7 +342,7 @@ export function usePickHandler({
       if (ac.signal.aborted) return;
       if (!preflight.ok && preflight.reason === "stub") {
         const preparedDebrid = debrids.find((debrid) => debrid.slug === r.via);
-        if (preparedDebrid) invalidatePreparedDebridLink(stream, preparedDebrid, hint);
+        if (preparedDebrid) invalidatePreparedDebridLink(stream, preparedDebrid, hint, selection);
         setFailedStreams((prev) => new Set(prev).add(stream));
         const reasonStr = `preflight_stub_${preflight.sizeBytes ?? 0}b`;
         markStreamDead({ url: r.data.url }, reasonStr, PREFLIGHT_STUB_TTL_MS);
@@ -395,20 +396,20 @@ export function usePickHandler({
         sendInvite(buildPlayInvite(meta, episode));
         inviteSentRef.current = `${meta.id}|${episode?.season ?? ""}|${episode?.episode ?? ""}`;
       }
+      const playbackSpan = playbackEpisodeSpan(
+        episode?.season ?? stream.season,
+        episode?.episode ?? stream.episode,
+        // Coverage follows only the file the resolver selected; a direct/YouTube
+        // label is an addon hint, not proof of what is playing.
+        verifiedPlaybackFileName(r.via, r.data.filename),
+      );
       openPlayer({
         meta,
         imdbId: imdbId ?? undefined,
         imdbIdVerified: imdbIdVerified === true,
         episode,
-        episodeEnd: stream.episodeEnd ?? undefined,
-        episodeSpan:
-          stream.season != null && stream.episode != null
-            ? {
-                season: stream.season,
-                episode: stream.episode,
-                episodeEnd: stream.episodeEnd ?? stream.episode,
-              }
-            : undefined,
+        episodeEnd: playbackSpan?.episodeEnd,
+        episodeSpan: playbackSpan,
         url: playUrl,
         title: episode
           ? episode.name ||
@@ -435,6 +436,7 @@ export function usePickHandler({
         historyUrl: r.data.url,
         streamRef: {
           selection,
+          fileIdentity: r.data.fileIdentity,
           resolvedFilename:
             r.data.filename ??
             stream.behaviorHints?.filename ??

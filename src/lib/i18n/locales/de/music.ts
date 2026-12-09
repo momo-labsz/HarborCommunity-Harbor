@@ -15,6 +15,13 @@ import musicPlaylists from "./music-playlists";
 import musicPossible from "./music-possible";
 import musicLegal from "./music-legal";
 const music: Record<string, string> = {
+  "music.connections.diagnosticsHelp":
+    "Kopiere aktuelle Wiedergabeinformationen und kürzliche Diagnoseereignisse zur Fehlerbehebung.",
+  "music.recovery.copyDiagnostics": "Wiedergabediagnose kopieren",
+  "music.recovery.diagnosticsCopied": "Wiedergabediagnose kopiert.",
+  "music.recovery.diagnosticsFailed":
+    "Diagnose konnte nicht kopiert werden. Wenn unten ein Bericht erscheint, kopiere ihn manuell.",
+  "music.recovery.diagnosticsCollecting": "Wiedergabediagnose wird gesammelt...",
   "music.xxl.newer": "Neuerer Jahrgang",
   "music.xxl.older": "Älterer Jahrgang",
   ...musicMiku,

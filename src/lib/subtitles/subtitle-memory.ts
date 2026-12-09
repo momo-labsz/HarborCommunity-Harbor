@@ -196,6 +196,7 @@ export function rememberedChoiceFromLoad(
     url: source,
     source,
     external: true,
+    imported: metadata?.imported === true || undefined,
     format: metadata?.format,
     encoding: metadata?.encoding,
     downloadAuth: metadata?.downloadAuth,

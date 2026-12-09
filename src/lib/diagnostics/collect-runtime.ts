@@ -1,5 +1,6 @@
 import { bridgeRows, formatBridgeSection } from "../fetch-bridge-stats";
 import { getInstrumentationSupport } from "../memory-profiler";
+import { scrubText } from "./scrub";
 
 const CONSOLE_RING_MAX = 400;
 const consoleRing: string[] = [];
@@ -33,7 +34,7 @@ function patchConsole(): void {
 
 patchConsole();
 
-function collectRedactionValues(): string[] {
+export function collectRedactionValues(): string[] {
   const out = new Set<string>();
   const redactKeyRe = /token|authkey|apikey|api_key|secret|password|bearer|email/i;
   try {
@@ -61,12 +62,11 @@ function walkForRedaction(node: unknown, redactKeyRe: RegExp, out: Set<string>):
   }
 }
 
-function scrubClient(text: string): string {
-  let out = text;
-  for (const secret of collectRedactionValues()) {
-    out = out.split(secret).join("[REDACTED]");
-  }
-  return out;
+export function scrubClient(
+  text: string,
+  secrets: readonly string[] = collectRedactionValues(),
+): string {
+  return scrubText(text, secrets);
 }
 
 function serializeSupport(): string {

@@ -8,6 +8,7 @@ import {
   Maximize2,
   Minimize2,
   Settings2,
+  ShieldCheck,
   Volume2,
   VolumeX,
   X,
@@ -59,6 +60,8 @@ export function ReaderBar({
   onOpenDetail,
   flipSound,
   onToggleFlipSound,
+  privateReading,
+  onTogglePrivateReading,
 }: {
   visible: boolean;
   chapters: MangaChapter[];
@@ -71,6 +74,8 @@ export function ReaderBar({
   onOpenDetail: () => void;
   flipSound?: boolean | null;
   onToggleFlipSound?: () => void;
+  privateReading?: boolean;
+  onTogglePrivateReading?: () => void;
 }) {
   const t = useT();
   return (
@@ -96,6 +101,20 @@ export function ReaderBar({
 
       <div className="flex flex-1" data-tauri-drag-region />
 
+      {onTogglePrivateReading && (
+        <Tooltip label={t("Private reading")} side="bottom">
+          <button
+            type="button"
+            aria-label={t("Private reading")}
+            aria-pressed={!!privateReading}
+            onClick={onTogglePrivateReading}
+            onMouseDown={(e) => e.preventDefault()}
+            className={ICON_BTN + (privateReading ? " bg-accent/15 !text-accent" : "")}
+          >
+            <ShieldCheck size={19} />
+          </button>
+        </Tooltip>
+      )}
       <Tooltip label={t("View details")} side="bottom">
         <button
           type="button"
@@ -259,6 +278,7 @@ function ChapterMenu({
       </span>
       {open && (
         <div
+          data-reader-keyboard-overlay
           className={`absolute top-[calc(100%+10px)] z-50 w-72 origin-top overflow-hidden rounded-2xl border border-edge bg-surface/95 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.55)] backdrop-blur-xl transition-all duration-200 ${shown ? "scale-100 opacity-100" : "scale-[0.97] opacity-0"}`}
         >
           <div className="relative flex items-center justify-between gap-2 border-b border-edge-soft/70 px-3.5 py-2.5">

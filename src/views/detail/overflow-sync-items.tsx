@@ -3,9 +3,15 @@ import { useEffect, useState } from "react";
 import anilistLogo from "@/assets/anilist.png";
 import malLogo from "@/assets/mal.png";
 import simklLogo from "@/assets/simkl.png";
-import { deleteListEntry, fetchListEntry, saveListEntry } from "@/lib/anilist/mutations";
+import { isAnilistNotFound } from "@/lib/anilist/errors";
+import {
+  deleteListEntry,
+  fetchListEntry,
+  saveListEntry,
+  type ListEntryInfo,
+} from "@/lib/anilist/mutations";
 import { useAnilist } from "@/lib/anilist/provider";
-import { resolveAnilistMediaId } from "@/lib/anilist/sync";
+import { resolveAnilistMediaIdStrict } from "@/lib/anilist/sync";
 import {
   deleteListEntry as deleteMalListEntry,
   fetchListEntry as fetchMalListEntry,
@@ -351,6 +357,7 @@ export function AnilistMenuItems({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
+  const [unmapped, setUnmapped] = useState(false);
 
   useEffect(() => {
     setMediaId(null);
@@ -359,6 +366,7 @@ export function AnilistMenuItems({
     setReady(false);
     setOpen(false);
     setRetry(0);
+    setUnmapped(false);
   }, [harborId]);
 
   useEffect(() => {
@@ -367,18 +375,27 @@ export function AnilistMenuItems({
     setReady(false);
     setError(null);
     void (async () => {
-      const id = await resolveAnilistMediaId(harborId).catch(() => null);
-      if (cancelled) return;
-      if (id == null) {
-        setError("Unable to resolve AniList entry. Retry.");
+      let id: number | null;
+      try {
+        id = await resolveAnilistMediaIdStrict(harborId);
+      } catch {
+        if (!cancelled) setError("Unable to resolve AniList entry. Retry.");
         return;
       }
-      const info = await fetchListEntry(id).catch(() => null);
       if (cancelled) return;
-      if (!info) {
-        setError("Unable to load AniList status. Retry.");
+      // No AniList id is known for this title, so there is nothing to retry.
+      setUnmapped(id == null);
+      if (id == null) return;
+      let info: ListEntryInfo;
+      try {
+        info = await fetchListEntry(id);
+      } catch (error) {
+        if (cancelled) return;
+        if (isAnilistNotFound(error)) setUnmapped(true);
+        else setError("Unable to load AniList status. Retry.");
         return;
       }
+      if (cancelled) return;
       setMediaId(id);
       setEntryId(info.entry?.id ?? null);
       setStatus(info.entry?.status ?? null);
@@ -389,7 +406,7 @@ export function AnilistMenuItems({
     };
   }, [harborId, isConnected, retry, trackerStatusVersion]);
 
-  if (!isConnected) return null;
+  if (!isConnected || unmapped) return null;
   if (!ready || mediaId == null) {
     return error ? (
       <button

@@ -55,6 +55,7 @@ export type PivotRuntimeSettings = Pick<
   | "subtitleAutoSyncPivot"
   | "autoSyncApplyStructural"
   | "subProvidersEnabled"
+  | "wyzieApiKey"
   | "subdlApiKey"
   | "subsourceApiKey"
 >;
@@ -669,6 +670,7 @@ export async function runExperimentalPivotAutoSync(
               : await withTimeout(discoverAddons(authKey ?? null), ADDON_DISCOVERY_TIMEOUT_MS, []);
           const found = await search(query, {
             timeoutMs: SEARCH_TIMEOUT_MS,
+            wyzieApiKey: settings.subProvidersEnabled.wyzie ? settings.wyzieApiKey || null : null,
             providers: {
               wyzie: settings.subProvidersEnabled.wyzie === true,
               addons: settings.subProvidersEnabled.addons !== false,

@@ -1,7 +1,10 @@
+import readerTools from "./hi/reader-tools";
 import seekSteps from "./hi/seek-steps";
+import episodeHeatmap from "./hi/episode-heatmap";
 import reviews from "./hi/reviews";
 import playOrders from "./hi/play-orders";
 import pickerModern from "./hi/picker-modern";
+import hdrAuto from "./hi/hdr-auto";
 import gameRomLibrary from "./hi/game-rom-library";
 import gameNotes from "./hi/game-notes";
 import gameLibraryRefinements from "./hi/game-library-refinements";
@@ -97,6 +100,7 @@ import plugins from "./hi/plugins";
 import brands from "./hi/brands";
 import bpSports from "./hi/bp-sports";
 import queueBasket from "./hi/queue-basket";
+import smartPicture from "./hi/smart-picture";
 import liveWeb from "./hi/live-web";
 
 import nytTv from "./hi/nyt-tv";
@@ -110,6 +114,7 @@ const hi: Record<string, string> = {
   "Age ratings and content notes when playback starts.":
     "प्लेबैक शुरू होने पर उम्र की रेटिंग और कॉन्टेंट की जानकारी।",
   ...gameCommunity,
+  ...episodeHeatmap,
   ...torrentDialog,
   "nav.games": "गेम",
   "games.explore": "खोजें",
@@ -269,6 +274,7 @@ const hi: Record<string, string> = {
   ...spooktober,
   ...videoCast,
   ...castStudio,
+  ...externalAudio,
   ...music,
   ...contextActionsFallback,
 
@@ -363,8 +369,10 @@ const hi: Record<string, string> = {
   ...gameNotes,
   ...playOrders,
   ...pickerModern,
+  ...hdrAuto,
   ...reviews,
   ...queueBasket,
+  ...smartPicture,
   ...liveWeb,
   ...seekSteps,
   "Refract sync": "Refract सिंक",
@@ -420,8 +428,10 @@ const hi: Record<string, string> = {
   "Refract could not confirm the watchlist change. Try again.":
     "Refract वॉचलिस्ट में बदलाव की पुष्टि नहीं कर सका। फिर कोशिश करें।",
   "Refract HTTP {status}": "Refract HTTP {status}",
+  ...readerTools,
 };
 
 export default hi;
 import videoCast from "./hi/video-cast";
 import castStudio from "./hi/cast-studio";
+import externalAudio from "./hi/external-audio";

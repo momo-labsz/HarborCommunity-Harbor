@@ -211,8 +211,8 @@ const coverage: Record<string, string> = {
     "Alamat .m3u atau .m3u8 langsung dari penyedia Anda",
   'A document needs to be "notarised". You take it to someone who will:':
     'Sebuah dokumen harus "disahkan notaris". Anda membawanya kepada seseorang yang akan:',
-  "A fast community subtitle index. Off by default; turn it on for extra coverage on newer or niche releases.":
-    "Indeks subtitle komunitas yang cepat. Nonaktif secara default; aktifkan untuk cakupan tambahan pada rilisan baru atau khusus.",
+  "Search the Wyzie community subtitle index. Requires an API key.":
+    "Cari di indeks subtitle komunitas Wyzie. Memerlukan kunci API.",
   "A filter applies everywhere Harbor picks a stream: the source picker, the instant pick, and Big Picture on TV.":
     "Filter berlaku di semua tempat Harbor memilih stream: pemilih sumber, pilihan instan, dan Big Picture di TV.",
   "A fixed amount every month": "Jumlah tetap setiap bulan",
@@ -826,6 +826,7 @@ const coverage: Record<string, string> = {
   " · {n}s ahead": " · lebih cepat {n} dtk",
   "−{n}s": "−{n} dtk",
   "+{n}s": "+{n} dtk",
+  "This item is no longer available.": "Item ini tidak lagi tersedia.",
 };
 
 export default coverage;

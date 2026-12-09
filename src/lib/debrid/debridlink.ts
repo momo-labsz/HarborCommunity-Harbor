@@ -124,7 +124,7 @@ export function createDebridLink(apiKey: string): DebridStore {
     signal: AbortSignal,
     hint?: EpisodeHint,
     fileName?: string,
-    _selection?: SelectionContext,
+    selection?: SelectionContext,
   ): Promise<DebridResult<DirectLink>> {
     const fullMagnet = magnetFromHash(magnet);
     const hash = hashFromMagnet(magnet);
@@ -174,10 +174,10 @@ export function createDebridLink(apiKey: string): DebridStore {
       };
     }
 
-    const pick = pickDlFile(info.files ?? [], fileIdx, hint, fileName);
+    const pick = pickDlFile(info.files ?? [], fileIdx, hint, fileName, selection, hash);
     if (!pick.ok) return { ok: false, code: pick.code, status: 0 };
     const file = pick.file;
-    if (!file.downloadUrl) return { ok: false, code: "no-link", status: 0 };
+    if (!file.downloadUrl) return { ok: false, code: "link-failure", status: 0, raw: file };
 
     return {
       ok: true,
@@ -185,6 +185,14 @@ export function createDebridLink(apiKey: string): DebridStore {
         url: file.downloadUrl,
         filename: file.name,
         filesize: file.size,
+        fileIdentity: {
+          infoHash: hash,
+          provider: "dl",
+          providerFileId: file.id,
+          torrentPath: file.name,
+          name: file.name,
+          sizeBytes: file.size,
+        },
       },
     };
   }
@@ -281,6 +289,8 @@ function pickDlFile(
   fileIdx: number | undefined,
   hint?: EpisodeHint,
   fileName?: string,
+  selection?: SelectionContext,
+  infoHash?: string,
 ): EpisodeFilePick<DlFile> {
   return pickEpisodeFile(
     files,
@@ -290,8 +300,12 @@ function pickDlFile(
       name: (f) => f.name ?? "",
       size: (f) => f.size ?? 0,
       isVideo: (name) => VIDEO_EXTS.some((ext) => name.toLowerCase().endsWith(ext)),
+      id: (f) => f.id,
     },
     fileName,
+    selection,
+    "dl",
+    infoHash,
   );
 }
 

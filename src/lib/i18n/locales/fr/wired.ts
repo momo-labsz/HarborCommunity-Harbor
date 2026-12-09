@@ -1244,6 +1244,8 @@ const wired: Record<string, string> = {
   "Share a theme": "Partager un thème",
   "Share an icon pack": "Partager un pack d’icônes",
   "Share diagnostics": "Partager les diagnostics",
+  "Needs Share watch activity on and a public profile.":
+    "Nécessite le partage de l'activité de visionnage et un profil public.",
   "Share live watching status": "Partager en direct ce que vous regardez",
   "Share watch activity": "Partager votre activité de visionnage",
   "Share what you think. [b]bold[/b], [img]https://...[/img], and links welcome.":

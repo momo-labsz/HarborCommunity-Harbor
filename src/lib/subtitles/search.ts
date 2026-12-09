@@ -32,6 +32,7 @@ export type SearchOptions = {
   onPartial?: (results: SubResult[], stillFetching: number) => void;
   timeoutMs?: number;
   providers?: { wyzie?: boolean; addons?: boolean; opensubtitles?: boolean };
+  wyzieApiKey?: string | null;
   addons?: Addon[];
   preferredLangs: string[];
   streamHints?: StreamHints;
@@ -58,7 +59,8 @@ export async function searchSubtitles(
     };
   }
   const want = opts.providers ?? {};
-  const wyzieOn = want.wyzie === true;
+  const wyzieApiKey = opts.wyzieApiKey?.trim() || null;
+  const wyzieOn = want.wyzie === true && !!wyzieApiKey;
   const addonsOn = want.addons ?? true;
   const osOn = want.opensubtitles ?? true;
   dinfo("[subs] search", {
@@ -81,7 +83,7 @@ export async function searchSubtitles(
   if (wyzieOn)
     tasks.push({
       name: "wyzie",
-      p: withSubtitleTimeout(searchWyzie(providerQuery), tmo, []),
+      p: withSubtitleTimeout(searchWyzie(providerQuery, wyzieApiKey), tmo, []),
     });
   if (addonsOn && opts.addons && opts.addons.length > 0) {
     for (const addon of opts.addons) {

@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { useT } from "@/lib/i18n";
 import { useSettings } from "@/lib/settings";
 import { mangaUpscaleStatus } from "@/lib/manga/upscale";
-import { bestModelInstalled, preferredBestHeight } from "@/lib/manga/upscale/best";
+import { bestModelStatus } from "@/lib/manga/upscale/best";
 import type { ReaderNavPos, ReaderPrefs } from "./reader-types";
 import { ReaderSettingsFrame } from "./reader-settings-frame";
 
@@ -79,9 +79,9 @@ export function ReaderSettings({
         if (alive) setUpscaleInstalled(status.installed);
       })
       .catch(() => {});
-    void bestModelInstalled(preferredBestHeight())
-      .then((installed) => {
-        if (alive) setBestAvailable(installed);
+    void bestModelStatus()
+      .then((status) => {
+        if (alive) setBestAvailable(status.heights.length > 0);
       })
       .catch(() => {});
     return () => {
@@ -110,8 +110,22 @@ export function ReaderSettings({
               />
             ))}
           </CardRow>
-          {prefs.mode === "double" && (
-            <GapRow value={prefs.doubleGap} onChange={(g) => onChange({ doubleGap: g })} />
+          {(prefs.mode === "double" || prefs.mode === "book") && (
+            <>
+              {prefs.mode === "double" && (
+                <GapRow value={prefs.doubleGap} onChange={(g) => onChange({ doubleGap: g })} />
+              )}
+              <ToggleRow
+                label={t("Intelligent double-page detection")}
+                on={prefs.smartSpreads}
+                onToggle={() => onChange({ smartSpreads: !prefs.smartSpreads })}
+              />
+              <ToggleRow
+                label={t("Show first page alone")}
+                on={prefs.singleCover}
+                onToggle={() => onChange({ singleCover: !prefs.singleCover })}
+              />
+            </>
           )}
         </div>
       )}
@@ -138,29 +152,48 @@ export function ReaderSettings({
             on={!prefs.hideChapterEndHint}
             onToggle={() => onChange({ hideChapterEndHint: !prefs.hideChapterEndHint })}
           />
+          <div className="flex flex-col gap-1 border-t border-edge-soft/60 pt-3">
+            <ToggleRow
+              label={t("Private reading")}
+              on={prefs.privateReading}
+              onToggle={() => onChange({ privateReading: !prefs.privateReading })}
+            />
+            <p className="max-w-[452px] text-[11.5px] leading-snug text-ink-subtle">
+              {t(
+                "Reading history, trackers and manga Discord presence are paused. Existing history and cached images are not removed.",
+              )}
+            </p>
+          </div>
         </div>
       )}
       {cat === "fit" && (
-        <CardRow>
-          <IconCard
-            icon="fit-width"
-            label={t("Fit width")}
-            selected={prefs.fit === "width"}
-            onClick={() => onChange({ fit: "width" })}
+        <div className="flex flex-col gap-4">
+          <CardRow>
+            <IconCard
+              icon="fit-width"
+              label={t("Fit width")}
+              selected={prefs.fit === "width"}
+              onClick={() => onChange({ fit: "width" })}
+            />
+            <IconCard
+              icon="fit-height"
+              label={t("Fit height")}
+              selected={prefs.fit === "height"}
+              onClick={() => onChange({ fit: "height" })}
+            />
+            <IconCard
+              glyph={<Maximize size={30} strokeWidth={1.6} />}
+              label={t("Original")}
+              selected={prefs.fit === "original"}
+              onClick={() => onChange({ fit: "original" })}
+            />
+          </CardRow>
+          <ToggleRow
+            label={t("Crop blank borders")}
+            on={prefs.cropBorders}
+            onToggle={() => onChange({ cropBorders: !prefs.cropBorders })}
           />
-          <IconCard
-            icon="fit-height"
-            label={t("Fit height")}
-            selected={prefs.fit === "height"}
-            onClick={() => onChange({ fit: "height" })}
-          />
-          <IconCard
-            glyph={<Maximize size={30} strokeWidth={1.6} />}
-            label={t("Original")}
-            selected={prefs.fit === "original"}
-            onClick={() => onChange({ fit: "original" })}
-          />
-        </CardRow>
+        </div>
       )}
       {cat === "nav" && (
         <div className="flex flex-col gap-4">
@@ -290,45 +323,66 @@ export function ReaderSettings({
               />
               <p className="max-w-[452px] text-[11.5px] leading-snug text-ink-subtle">
                 {t(
-                  "Sharpens pages that are smaller than the screen. Runs locally and is cached after the first read.",
+                  "Enhances eligible pages locally and caches the result. Page color is detected automatically.",
                 )}
               </p>
               {settings.mangaUpscaleEnabled && (
                 <>
-                  <div className="grid grid-cols-2 gap-2">
-                    {(["fast", "best"] as const).map((quality) => (
-                      <button
-                        key={quality}
-                        type="button"
-                        onClick={() => {
-                          if (quality === "fast" || bestAvailable)
-                            update({ mangaUpscaleQuality: quality });
-                        }}
-                        disabled={quality === "best" && !bestAvailable}
-                        className={`rounded-xl py-2 text-[12.5px] font-semibold transition duration-150 active:scale-95 ${
-                          settings.mangaUpscaleQuality === quality
-                            ? "bg-accent/15 text-accent ring-1 ring-accent/40"
-                            : "bg-elevated/50 text-ink-muted ring-1 ring-edge-soft hover:bg-elevated hover:text-ink"
-                        } ${quality === "best" && !bestAvailable ? "opacity-45" : ""}`}
-                      >
-                        {quality === "fast" ? t("Fast") : t("MangaJaNai")}
-                      </button>
-                    ))}
-                  </div>
-                  <p className="max-w-[452px] text-[11.5px] leading-snug text-ink-subtle">
-                    {settings.mangaUpscaleQuality === "best"
-                      ? t(
-                          "Best quality: a few seconds per page, with the next page pre-upscaled. Color pages use the fast model.",
-                        )
-                      : t("Instant: a quick pass on the page you are reading.")}
-                  </p>
-                  {!bestAvailable && (
-                    <p className="max-w-[452px] text-[11.5px] leading-snug text-ink-subtle">
+                  {prefs.mode !== "book" && (
+                    <ToggleRow
+                      label={t("Adaptive enhancement")}
+                      on={settings.mangaAdaptiveEnhancement}
+                      onToggle={() =>
+                        update({ mangaAdaptiveEnhancement: !settings.mangaAdaptiveEnhancement })
+                      }
+                    />
+                  )}
+                  {prefs.mode !== "book" && settings.mangaAdaptiveEnhancement && (
+                    <p className="text-[11.5px] leading-snug text-ink-subtle">
                       {t(
-                        "Download the MangaJaNai model in Settings → Shaders → Manga Shaders to unlock it.",
+                        "Adapts to screen pixel density and page softness. Manual models remain available for book mode and phone remote.",
                       )}
                     </p>
                   )}
+                  <div
+                    className={
+                      prefs.mode !== "book" && settings.mangaAdaptiveEnhancement
+                        ? "hidden"
+                        : "flex flex-col gap-2 pt-2"
+                    }
+                  >
+                    <span className="text-xs font-semibold text-ink-subtle">
+                      {t("Black & white")}
+                    </span>
+                    <div
+                      role="group"
+                      aria-label={t("Black & white")}
+                      className="grid grid-cols-2 gap-2"
+                    >
+                      {(["fast", "best"] as const).map((quality) => (
+                        <button
+                          key={quality}
+                          type="button"
+                          aria-pressed={settings.mangaUpscaleQuality === quality}
+                          onClick={() => update({ mangaUpscaleQuality: quality })}
+                          disabled={quality === "best" && !bestAvailable}
+                          className={readerModelClass(settings.mangaUpscaleQuality === quality)}
+                        >
+                          {quality === "fast" ? t("Fast") : "MangaJaNai"}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="text-[11.5px] leading-snug text-ink-subtle">
+                      {t(
+                        "Color pages and smoothly shaded monochrome pages use Fast to preserve their artwork.",
+                      )}
+                    </p>
+                    {!bestAvailable && (
+                      <p className="text-[11.5px] leading-snug text-ink-subtle">
+                        {t("Download missing models in Manga Shaders settings.")}
+                      </p>
+                    )}
+                  </div>
                 </>
               )}
             </div>
@@ -471,4 +525,8 @@ function GapRow({ value, onChange }: { value: number; onChange: (v: number) => v
       />
     </div>
   );
+}
+
+function readerModelClass(selected: boolean) {
+  return `min-w-0 rounded-xl px-2 py-2 text-[12.5px] font-semibold transition duration-150 active:scale-95 disabled:opacity-45 ${selected ? "bg-accent/15 text-accent ring-1 ring-accent/40" : "bg-elevated/50 text-ink-muted ring-1 ring-edge-soft hover:bg-elevated hover:text-ink"}`;
 }

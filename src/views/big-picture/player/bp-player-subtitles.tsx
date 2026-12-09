@@ -133,7 +133,7 @@ export function BpPlayerSubtitles(props: BpPlayerSubtitlesProps) {
       });
       if (typeof path !== "string") return;
       const name = path.split(/[\\/]/).pop() || t("Local subtitle");
-      if ((await onAddSubtitle(path, undefined, name)) === false) {
+      if ((await onAddSubtitle(path, undefined, name, { imported: true })) === false) {
         setLocalError(t("Couldn't load that subtitle file. Try another."));
         return;
       }
