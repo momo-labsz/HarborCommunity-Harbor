@@ -175,3 +175,94 @@
 .music-karaoke .music-lyric-word[data-sung="0"] {
   opacity: 0.4;
 }
+
+.music-karaoke-actions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+}
+
+/* A non-modal lyrics surface above the player, leaving the rest of Harbor usable. */
+.music-karaoke.music-karaoke-compact {
+  inset: auto 16px calc(var(--harbor-dock-gap, 76px) + 16px) auto;
+  inline-size: min(360px, calc(100vw - 32px));
+  block-size: min(420px, calc(100dvh - var(--harbor-dock-gap, 76px) - 32px));
+  max-height: none;
+  border: 1px solid var(--color-edge-soft);
+  border-radius: 18px;
+  background: var(--color-elevated);
+  color: var(--color-ink);
+  box-shadow: 0 16px 48px rgb(0 0 0 / 0.3);
+}
+.music-karaoke-compact .music-karaoke-head {
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--color-edge-soft);
+}
+.music-karaoke-compact .music-karaoke-close {
+  width: 32px;
+  height: 32px;
+  background: transparent;
+  color: var(--color-ink-muted);
+}
+.music-karaoke-compact .music-karaoke-close:hover {
+  background: var(--color-raised);
+  color: var(--color-ink);
+}
+.music-karaoke-compact .music-karaoke-scroll {
+  padding: 10px 20px 170px;
+}
+.music-karaoke-compact .music-karaoke-lines {
+  font-size: 19px;
+  max-width: none;
+}
+.music-karaoke-compact .music-karaoke-line {
+  min-height: 36px;
+  padding: 7px 0;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+}
+.music-karaoke-compact .music-karaoke-line[data-line="current"] {
+  color: var(--color-accent);
+}
+.music-karaoke-compact .music-karaoke-note {
+  padding-block: 20px;
+  font-size: 13px;
+}
+.music-karaoke-compact button:focus-visible {
+  outline-color: var(--color-accent);
+}
+
+.music-lyrics-follow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-shrink: 0;
+  align-self: flex-start;
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.music-lyrics-follow:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.music-karaoke-compact .music-lyrics-follow,
+.music-now-panel .music-lyrics-follow {
+  color: var(--color-accent);
+}
+.music-karaoke-scroll:focus-visible,
+.music-now-lyrics:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+.music-karaoke-compact .music-lyrics-follow svg {
+  display: none;
+}

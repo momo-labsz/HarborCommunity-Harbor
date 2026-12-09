@@ -73,6 +73,7 @@ import {
 } from "@/lib/music/lyric-offset";
 import { addLyricSyncPoint, applyLyricSync } from "@/lib/music/lyric-sync";
 import { useLyricSync } from "@/lib/music/use-lyric-sync";
+import { useLyricAutoFollow } from "@/lib/music/use-lyric-auto-follow";
 import { karaokeScrollTop } from "@/lib/music/karaoke-scroll";
 import { MusicKaraoke } from "./music-karaoke";
 import { loadMusicAudioDevices, useMusicAudioSettings } from "@/lib/music/audio-settings";
@@ -191,10 +192,11 @@ function NowPlayingLyricList({
   const listRef = useRef<HTMLOListElement>(null);
   const active = lyricIndexAt(lines, shiftedLyricTime(clock, lyricOffset));
   const plain = lines[0]?.unsynced === true;
+  const follow = useLyricAutoFollow(listRef, "", !plain);
   const wordClock = shiftedLyricTime(clock, lyricOffset);
   useEffect(() => {
     const list = listRef.current;
-    if (!list) return;
+    if (!list || !follow.canFollow()) return;
     if (plain) {
       list.scrollTo({ top: 0, behavior: "auto" });
       return;
@@ -213,83 +215,115 @@ function NowPlayingLyricList({
       anchor: 0.5,
     });
     list.scrollTo({ top, behavior: calm ? "auto" : "smooth" });
-  }, [active, lines.length, plain]);
+  }, [active, lines.length, plain, follow.paused, follow.canFollow]);
   return (
-    <ol ref={listRef} className="music-now-lyrics" data-plain={plain ? "1" : undefined}>
-      {lines.map((line, index) => {
-        const translated = translation?.[index] ?? null;
-        const showTranslation = !!translated && translated.trim() !== line.text.trim();
-        const point = syncPoints.findIndex((held) => Math.abs(held.t - line.at) < 0.001);
-        return (
-          <li key={`${line.at}:${index}`} data-active={index === active ? "1" : undefined}>
-            {plain ? (
-              line.text ? (
-                <div className="music-now-lyric-plain">
-                  <span className="music-now-lyric-text" dir="auto">
-                    {line.text}
-                  </span>
-                  {showTranslation && (
-                    <span className="music-now-lyric-translation" dir="auto" lang={target}>
-                      {translated}
+    <>
+      {follow.paused && (
+        <button
+          type="button"
+          className="music-lyrics-follow"
+          onClick={follow.resume}
+          aria-label={t("Follow lyrics")}
+        >
+          <MusicGlyph name="lyrics" size={15} aria-hidden="true" />
+          <span>{t("Follow lyrics")}</span>
+        </button>
+      )}
+      <ol
+        ref={listRef}
+        className="music-now-lyrics"
+        data-plain={plain ? "1" : undefined}
+        tabIndex={0}
+        aria-label={t("Lyrics")}
+        {...follow.handlers}
+      >
+        {lines.map((line, index) => {
+          const translated = translation?.[index] ?? null;
+          const showTranslation = !!translated && translated.trim() !== line.text.trim();
+          const point = syncPoints.findIndex((held) => Math.abs(held.t - line.at) < 0.001);
+          return (
+            <li key={`${line.at}:${index}`} data-active={index === active ? "1" : undefined}>
+              {plain ? (
+                line.text ? (
+                  <div className="music-now-lyric-plain">
+                    <span className="music-now-lyric-text" dir="auto">
+                      {line.text}
                     </span>
-                  )}
-                </div>
-              ) : (
-                <span className="music-now-lyric-rest" aria-hidden="true" />
-              )
-            ) : line.text ? (
-              <>
-                <button
-                  type="button"
-                  data-sync={liveSync ? "1" : undefined}
-                  data-picked={syncPick === index ? "1" : undefined}
-                  onClick={() => (liveSync ? onPick(index) : onSeek(index))}
-                >
-                  <span className="music-now-lyric-text" dir="auto">
-                    {index === active && line.words?.length
-                      ? line.words.map((word, i) => (
-                          <span
-                            key={i}
-                            className="music-lyric-word"
-                            data-sung={wordClock >= word.at ? "1" : "0"}
-                          >
-                            {word.text}
-                          </span>
-                        ))
-                      : line.text}
-                    {point >= 0 && (
-                      <span
-                        className="music-now-lyric-sync-badge"
-                        title={t(point === 0 ? "Aligned here" : "Drift fixed")}
-                      >
-                        {point + 1}
+                    {showTranslation && (
+                      <span className="music-now-lyric-translation" dir="auto" lang={target}>
+                        {translated}
                       </span>
                     )}
-                  </span>
-                  {showTranslation && (
-                    <span className="music-now-lyric-translation" dir="auto" lang={target}>
-                      {translated}
-                    </span>
-                  )}
-                </button>
-                {liveSync && syncPick === index && (
-                  <div className="music-now-lyric-sync-actions">
-                    <button type="button" onClick={() => onAlign(index)}>
-                      {t("Align to now")}
-                    </button>
-                    <button type="button" onClick={() => onSeek(index)}>
-                      {t("Jump here")}
-                    </button>
                   </div>
-                )}
-              </>
-            ) : (
-              <span className="music-now-lyric-rest" aria-hidden="true" />
-            )}
-          </li>
-        );
-      })}
-    </ol>
+                ) : (
+                  <span className="music-now-lyric-rest" aria-hidden="true" />
+                )
+              ) : line.text ? (
+                <>
+                  <button
+                    type="button"
+                    data-sync={liveSync ? "1" : undefined}
+                    data-picked={syncPick === index ? "1" : undefined}
+                    onClick={() => {
+                      if (liveSync) onPick(index);
+                      else {
+                        follow.resume();
+                        onSeek(index);
+                      }
+                    }}
+                  >
+                    <span className="music-now-lyric-text" dir="auto">
+                      {index === active && line.words?.length
+                        ? line.words.map((word, i) => (
+                            <span
+                              key={i}
+                              className="music-lyric-word"
+                              data-sung={wordClock >= word.at ? "1" : "0"}
+                            >
+                              {word.text}
+                            </span>
+                          ))
+                        : line.text}
+                      {point >= 0 && (
+                        <span
+                          className="music-now-lyric-sync-badge"
+                          title={t(point === 0 ? "Aligned here" : "Drift fixed")}
+                        >
+                          {point + 1}
+                        </span>
+                      )}
+                    </span>
+                    {showTranslation && (
+                      <span className="music-now-lyric-translation" dir="auto" lang={target}>
+                        {translated}
+                      </span>
+                    )}
+                  </button>
+                  {liveSync && syncPick === index && (
+                    <div className="music-now-lyric-sync-actions">
+                      <button type="button" onClick={() => onAlign(index)}>
+                        {t("Align to now")}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          follow.resume();
+                          onSeek(index);
+                        }}
+                      >
+                        {t("Jump here")}
+                      </button>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <span className="music-now-lyric-rest" aria-hidden="true" />
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </>
   );
 }
 
@@ -1098,6 +1132,7 @@ export const MusicNowPlaying = memo(function MusicNowPlaying({
                         )}
                         <NowPlayingLyricList
                           lines={timedLyrics}
+                          key={`${current.connectorId ?? ""}:${current.id}`}
                           lyricOffset={lyricOffset}
                           translation={
                             lyricTranslationOn && lyricTranslation?.language === lyricTarget

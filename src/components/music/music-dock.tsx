@@ -59,6 +59,8 @@ import { MusicDockTooltip } from "./music-dock-tooltip";
 import { getMusicPlaybackOrigin, musicTitleTarget } from "@/lib/music/playback-origin";
 import { requestMusicPlaylist } from "@/lib/music/navigation";
 import { MusicNowPlaying } from "./music-now-playing";
+import { MusicKaraoke } from "./music-karaoke";
+import { MusicDockLyricsButton } from "./music-dock-lyrics-button";
 import { useMusicAppearance, useMusicArtworkColor } from "@/lib/music/appearance";
 import { requestMusicExplore, requestMusicPanel } from "@/lib/music/navigation";
 import type { MusicExploreRequest } from "@/lib/music/navigation";
@@ -170,10 +172,16 @@ export function MusicDock() {
   const [stayed, setStayed] = useState("");
   const [queueOpen, setQueueOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [lyricsMode, setLyricsMode] = useState<"karaoke" | "compact" | null>(null);
+  const closeLyrics = useCallback(() => setLyricsMode(null), []);
+  const [lyricsMenuOpen, setLyricsMenuOpen] = useState(false);
   const [dockEntered, setDockEntered] = useState(false);
   useEffect(() => {
     if (expanded) setDockEntered(true);
   }, [expanded]);
+  useEffect(() => {
+    if (lyricsMode) setDockEntered(true);
+  }, [lyricsMode]);
   const [collapsed, setCollapsed] = useState(false);
   const [autoHidden, setAutoHidden] = useState(false);
   const autoHideTimer = useRef<number | null>(null);
@@ -185,6 +193,7 @@ export function MusicDock() {
     const recover = () => {
       setQueueOpen(false);
       setSourceOpen(true);
+      setLyricsMode(null);
     };
     window.addEventListener("harbor:music-playback-source-required", recover);
     return () => window.removeEventListener("harbor:music-playback-source-required", recover);
@@ -215,8 +224,10 @@ export function MusicDock() {
     [],
   );
   useEffect(() => {
+    setLyricsMode((mode) => (mode === "karaoke" ? null : mode));
     if (reopenAfterBack.current) {
       reopenAfterBack.current = false;
+      setLyricsMode(null);
       setExpanded(true);
       return;
     }
@@ -225,6 +236,52 @@ export function MusicDock() {
   const { settings: dockSettings } = useSettings();
   const appearance = useMusicAppearance();
   const dockParts = useMusicDockLayout();
+  const toggleLyrics = useCallback((mode: "karaoke" | "compact") => {
+    setLyricsMenuOpen(false);
+    setQueueOpen(false);
+    setSourceOpen(false);
+    setExpanded(false);
+    setLyricsMode((open) => (open === mode ? null : mode));
+  }, []);
+  const toggleLyricSize = useCallback(() => {
+    setLyricsMode((mode) => (mode === "compact" ? "karaoke" : "compact"));
+  }, []);
+
+  useEffect(() => {
+    if (lyricsMode !== "karaoke") return;
+    const dock = dockRef.current;
+    const obscured = [...(dock?.parentElement?.children ?? [])].filter(
+      (node): node is HTMLElement =>
+        node instanceof HTMLElement &&
+        node !== dock &&
+        (node.tagName === "MAIN" ||
+          (node.tagName !== "ASIDE" && Boolean(node.querySelector("main")))),
+    );
+    const wasInert = obscured.map((node) => node.inert);
+    obscured.forEach((node) => {
+      node.inert = true;
+    });
+    const removeBack = pushBackHandler(() => {
+      closeLyrics();
+      return true;
+    });
+    return () => {
+      removeBack();
+      obscured.forEach((node, index) => {
+        node.inert = wasInert[index];
+      });
+    };
+  }, [lyricsMode, closeLyrics]);
+  // Global Back/Escape is intercepted before a portal menu receives its key event.
+  // The most recently opened menu must dismiss before the full karaoke surface.
+  useEffect(() => {
+    if (!lyricsMenuOpen) return;
+    return pushBackHandler(() => {
+      setLyricsMenuOpen(false);
+      dockRef.current?.querySelector<HTMLButtonElement>("[data-dock-lyrics-menu]")?.focus();
+      return true;
+    });
+  }, [lyricsMenuOpen]);
   const autoHideEnabled = useMusicDockAutoHide();
   const { profile: recording, display } = useRecordingProfile(player.current);
   const artworkColor = useMusicArtworkColor(display?.artwork, appearance.artworkColors);
@@ -251,6 +308,14 @@ export function MusicDock() {
   // Mirrors the secondary controls so a narrow dock loses none of them, only their icons.
   const overflowActions = (): MusicDockAction[] => {
     const out: MusicDockAction[] = [];
+    if (dockParts.lyrics)
+      out.push({
+        id: "lyrics",
+        label: t("Lyrics"),
+        icon: <MusicGlyph name="lyrics" size={17} />,
+        run: () => toggleLyrics("compact"),
+        active: lyricsMode === "compact",
+      });
     if (dockParts.queue)
       out.push({
         id: "queue",
@@ -316,6 +381,7 @@ export function MusicDock() {
     visible,
     collapsed,
     expanded,
+    lyricsOpen: lyricsMode !== null || lyricsMenuOpen,
     queueOpen,
     sourceOpen,
     dragging,
@@ -426,6 +492,8 @@ export function MusicDock() {
       setQueueOpen(false);
       setExpanded(false);
       setCollapsed(false);
+      setLyricsMode(null);
+      setLyricsMenuOpen(false);
       delete root.dataset.musicDockActive;
       root.style.removeProperty("--harbor-music-dock");
       root.style.removeProperty("--harbor-dock-gap");
@@ -450,18 +518,21 @@ export function MusicDock() {
   const artMenu = useMusicTrackContextMenu(display, {
     onGoToArtist: () => {
       if (!display) return;
+      setLyricsMode((mode) => (mode === "karaoke" ? null : mode));
       setExpanded(false);
       setView("music");
       requestMusicExplore({ kind: "artist", track: display });
     },
     onGoToAlbum: () => {
       if (!display) return;
+      setLyricsMode((mode) => (mode === "karaoke" ? null : mode));
       setExpanded(false);
       setView("music");
       requestMusicExplore({ kind: "album", track: display, album: recording?.album });
     },
     onMoreLikeThis: () => {
       if (!display) return;
+      setLyricsMode((mode) => (mode === "karaoke" ? null : mode));
       setExpanded(false);
       setView("music");
       requestMusicExplore({ kind: "similar", track: display });
@@ -493,20 +564,24 @@ export function MusicDock() {
     [armExpandRestore, setView],
   );
   const changeSource = useCallback(() => {
+    setLyricsMode(null);
     setQueueOpen(false);
     setSourceOpen((open) => !open);
   }, []);
   const openSpeakers = useCallback(() => {
+    setLyricsMode(null);
     setExpanded(false);
     setView("music");
     requestMusicPanel("__speakers");
   }, [setView]);
   const openAudio = useCallback(() => {
+    setLyricsMode(null);
     setExpanded(false);
     setView("music");
     requestMusicPanel("__audio");
   }, [setView]);
   const openQueue = useCallback(() => {
+    setLyricsMode(null);
     setExpanded(false);
     setQueueOpen((open) => !open);
   }, []);
@@ -655,6 +730,8 @@ export function MusicDock() {
         data-music-dock
         data-auto-hidden={autoHidden || undefined}
         data-expanded={expanded || undefined}
+        data-lyrics-open={lyricsMode !== null || undefined}
+        data-lyrics-shortcuts={dockParts.lyrics || undefined}
         data-entering={!dockEntered || undefined}
         onAnimationEnd={(event) => {
           if (event.target === event.currentTarget && event.animationName === "music-dock-bar-in")
@@ -713,6 +790,15 @@ export function MusicDock() {
             onSpeakers={openSpeakers}
             onSource={changeSource}
             onQueue={openQueue}
+          />
+        )}
+        {lyricsMode && (
+          <MusicKaraoke
+            open
+            compact={lyricsMode === "compact"}
+            inset={inset}
+            onClose={closeLyrics}
+            onToggleSize={toggleLyricSize}
           />
         )}
         <div
@@ -792,6 +878,7 @@ export function MusicDock() {
               data-music-tooltip=""
               onClick={() => {
                 setQueueOpen(false);
+                setLyricsMode(null);
                 setExpanded(false);
                 collapseExit.close();
               }}
@@ -807,6 +894,7 @@ export function MusicDock() {
                 aria-label={t(expanded ? "music.now.collapse" : "music.now.expand")}
                 onClick={() => {
                   setQueueOpen(false);
+                  setLyricsMode(null);
                   setExpanded((open) => !open);
                 }}
                 onContextMenu={artMenu.onContextMenu}
@@ -823,6 +911,7 @@ export function MusicDock() {
                 <button
                   type="button"
                   onClick={() => {
+                    setLyricsMode((mode) => (mode === "karaoke" ? null : mode));
                     setExpanded(false);
                     setView("music");
                     const target = musicTitleTarget(getMusicPlaybackOrigin());
@@ -849,6 +938,7 @@ export function MusicDock() {
                   track={current}
                   className="text-[12px] text-ink-subtle"
                   onArtist={(name) => {
+                    setLyricsMode((mode) => (mode === "karaoke" ? null : mode));
                     setExpanded(false);
                     setView("music");
                     requestMusicExplore({ kind: "artist", track: { ...display, artist: name } });
@@ -978,6 +1068,14 @@ export function MusicDock() {
                   />
                 </button>
               )}
+              {dockParts.lyrics && (
+                <MusicDockLyricsButton
+                  mode={lyricsMode}
+                  menuOpen={lyricsMenuOpen}
+                  onMenuOpenChange={setLyricsMenuOpen}
+                  onSelect={toggleLyrics}
+                />
+              )}
               {dockParts.time && (
                 <span
                   style={MUSIC_TIME_FONT}
@@ -1087,7 +1185,7 @@ export function MusicDock() {
               <MusicDockOverflow
                 actions={overflowActions()}
                 title={display?.title ?? current.title}
-                className={`@[1150px]:hidden ${ICON_BUTTON}`}
+                className={`${dockParts.lyrics ? "@[1350px]:hidden" : "@[1150px]:hidden"} ${ICON_BUTTON}`}
               />
             )}
             <button
@@ -1102,6 +1200,7 @@ export function MusicDock() {
                 void closeMusicPlayer()
                   .then(() => {
                     setSourceOpen(false);
+                    setLyricsMode(null);
                     setQueueOpen(false);
                     setExpanded(false);
                   })

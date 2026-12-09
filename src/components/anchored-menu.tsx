@@ -11,6 +11,7 @@ export function AnchoredMenu({
   onClose,
   width,
   fitContent = false,
+  align = "start",
   position,
   backdrop = true,
   children,
@@ -20,6 +21,7 @@ export function AnchoredMenu({
   onClose: () => void;
   width?: number;
   fitContent?: boolean;
+  align?: "start" | "center";
   position?: { x: number; y: number } | null;
   backdrop?: boolean;
   children: ReactNode;
@@ -50,7 +52,8 @@ export function AnchoredMenu({
         maxWidth,
         fitContent ? Math.max(naturalWidth, width ?? 0) : Math.max(r.width, width ?? 0),
       );
-      const left = Math.max(EDGE, Math.min(r.left, window.innerWidth - w - EDGE));
+      const anchorLeft = !position && align === "center" ? r.left + (r.width - w) / 2 : r.left;
+      const left = Math.max(EDGE, Math.min(anchorLeft, window.innerWidth - w - EDGE));
       const menuH = menuRef.current?.offsetHeight ?? 0;
       if (position) {
         const maxHeight = Math.max(0, window.innerHeight - EDGE * 2);
@@ -115,7 +118,7 @@ export function AnchoredMenu({
       window.removeEventListener("keydown", onKey);
       document.removeEventListener("pointerdown", onPointer, true);
     };
-  }, [open, anchorRef, width, fitContent, position?.x, position?.y, onClose, backdrop]);
+  }, [open, anchorRef, width, fitContent, align, position?.x, position?.y, onClose, backdrop]);
 
   if (!open) return null;
 
