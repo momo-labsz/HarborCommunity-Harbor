@@ -122,6 +122,55 @@ const FILES_FROM_A_BATCH: Array<[torrent: string, file: string]> = [
   ["A Show S01E01E02E03 1080p", "A.Show.S01E02.1080p.mkv"],
   // A picture's size is no episode.
   ["A Show Season 1 720x480 DVDRip", "A.Show.S01E05.DVDRip.mkv"],
+  // Ranges written with "through", an en dash or a plus.
+  ["[Group] A Show - 01 through 12 [1080p]", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group] A Show - 01 – 12 [1080p]", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group] A Show – 01 – 12 [1080p]", "[Group] A Show – 05 [1080p].mkv"],
+  ["A Show S01E01+E02+E03 1080p", "A.Show.S01E02.1080p.mkv"],
+  ["[Group] A Show - 01 + 02 [1080p]", "[Group] A Show - 02 [1080p].mkv"],
+  ["A Show S01E01 – E12 1080p", "A.Show.S01E05.1080p.mkv"],
+  ["A Show S01E01-12 1080p", "A.Show.S01E05.1080p.mkv"],
+  ["A Show S01E01 to E12 WEB-DL", "A.Show.S01E05.1080p.mkv"],
+  ["A Show S03E01 through E13 1080p", "A.Show.S03E05.1080p.mkv"],
+  ["A Show S01E01 ~ 12 WEB-DL", "A.Show.S01E05.1080p.mkv"],
+  ["[Group] A Show - 01 + 02 + 03 [1080p]", "[Group] A Show - 02 [1080p].mkv"],
+  ["[Group] A Show - 11 + 12 END [1080p]", "[Group] A Show - 12 END [1080p].mkv"],
+  ["[Group] A Show - 01 - 12", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group] A Show 01 – 12 [1080p]", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group] A Show 1 - 12 [1080p]", "[Group] A Show - 05 [1080p].mkv"],
+  ["A Show Ep 01 - 12 [1080p]", "A Show Ep 05 [1080p].mkv"],
+  ["A Show Season 1 Ep 1 - Ep 12", "A Show Ep 05 [1080p].mkv"],
+  ["[Group] A Show - 01 - 12 1080p", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group] A Show - 01 - 12 (1080p)", "[Group] A Show - 05 (1080p).mkv"],
+  ["[Group] A Show (Ep 01 - 12) [1080p]", "[Group] A Show - 05 [1080p].mkv"],
+  ["A Show E05 - 06 [1080p]", "A.Show.E05.1080p.mkv"],
+  ["[Group] A Show - 2nd Season [1080p]", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group] A Show - 01 - 12 END [1080p]", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group][A Show][01-12][1080p]", "[Group][A Show][05][1080p].mkv"],
+  ["[Group][A Show][2020][1080p]", "[Group][A Show][05][1080p].mkv"],
+  // A word for several beside a number that is no episode's.
+  ["[Group] A Show - 26 [Batch] [1080p]", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group] A Show OVAs [1080p]", "[Group] A Show - OVA 2 [1080p].mkv"],
+  ["[Group] A Show OVA 1-3 [1080p]", "[Group] A Show - OVA 2 [1080p].mkv"],
+  ["[Group] A Show Season 1 + OVA [1080p]", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group] A Show Season 1 & OVA [1080p]", "[Group] A Show - 05 [1080p].mkv"],
+  [
+    "My Hero Academia S1-S4 Japanese and English Dub Dual Audio with EXTRAS and OVA",
+    "S1/[AniDL].My.Hero.Academia.Ep.01.[BD.480p].[Dual].[GHOST].[5FB39B72].mkv",
+  ],
+  [
+    "[Sokudo] Boku no Hero Academia [S1-S7+Movie 1-4 1080p BD AV1 Dual Audio]+[OVA 1080p BD/WEB AV1] | My Hero Academia",
+    "Season 01/[Sokudo] Boku no Hero Academia S01E01 [1080p BD][AV1][dual audio].mkv",
+  ],
+  // Listed on 2026-12-08 for My Hero Academia S1E1: both OVAs, with the tracker's kind tag.
+  [
+    "Моя геройская академия / Boku no Hero Academia / My Hero Academia [OVA] [2 из 2] [JAP+Sub] [2016 DVDRip]",
+    "Boku no Hero Academia - OVA1.mkv",
+  ],
+  // A season, or a show's own number, with a range after it.
+  ["Shingeki no Kyojin Season 3 - 01 ~ 12 [1080p]", "Shingeki no Kyojin S3 - 05 [1080p].mkv"],
+  ["[Group] Kaiju No 8 - 01-12 (1080p)", "[Group] Kaiju No 8 - 09 (1080p).mkv"],
+  ["[Group] A Show 2019-2024 [1080p]", "[Group] A Show - 05 [1080p].mkv"],
 ];
 
 for (const [torrent, file] of FILES_FROM_A_BATCH) {
@@ -163,6 +212,112 @@ const ONE_EPISODE_TORRENTS: Array<[torrent: string, file: string]> = [
   ["[Group] A Show - 05 - 720p [AAC]", "[Group] A Show - 05 [720p].mkv"],
   ["A Show E05 - 4K HDR", "A.Show.E05.4K.mkv"],
   ["A Show S01E05 - 1080i HDTV", "A.Show.S01E05.1080i.mkv"],
+  // A season, or a number in the show's name, before the episode's dash is no range.
+  ["Shingeki no Kyojin Season 3 - 05 [1080p]", "Shingeki no Kyojin S3 - 05 [1080p].mkv"],
+  ["Shingeki no Kyojin Season 3 - 02 [1080p]", "Shingeki no Kyojin S3 - 02 [1080p].mkv"],
+  ["[SubsPlease] Kaiju No 8 - 09 (1080p)", "[SubsPlease] Kaiju No 8 - 09 (1080p) [A1B2C3D4].mkv"],
+  ["[Group] A Show 2019-2024 - 05 [1080p]", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group] A Show Part 2 - 05 [1080p]", "[Group] A Show Part 2 - 05 [1080p].mkv"],
+  ["[Group] A Show Vol 2 - 05 [1080p]", "[Group] A Show Vol 2 - 05 [1080p].mkv"],
+  ["Mob Psycho 100 III - 05 [1080p]", "Mob Psycho 100 III - 05 [1080p].mkv"],
+  ["Re Zero - 2nd Season - 30 [1080p]", "Re Zero - 2nd Season - 30 [1080p].mkv"],
+  // A number after "S01E05 -" that is no episode: a title, a bit depth, sound, a picture.
+  ["Doctor Who S08E05 - 12th Doctor 1080p", "Doctor.Who.S08E05.1080p.mkv"],
+  ["A Show S01E05 - 10bit 1080p", "A.Show.S01E05.1080p.mkv"],
+  ["A Show S01E05 - 24 Hours 1080p", "A.Show.S01E05.1080p.mkv"],
+  ["A Show S01E05 - 3 Days Later - 1080p", "A.Show.S01E05.1080p.mkv"],
+  ["A Show S01E05 - 1st Contact 1080p", "A.Show.S01E05.1080p.mkv"],
+  ["A Show S01E05 - 2.0 1080p", "A.Show.S01E05.1080p.mkv"],
+  ["A Show S01E05 - 5.1 1080p", "A.Show.S01E05.1080p.mkv"],
+  ["A Show S01E05 - 1080 WEB", "A.Show.S01E05.1080p.mkv"],
+  ["A Show S01E05 - 03 [1080p]", "A.Show.S01E05.1080p.mkv"],
+  ["A Show S01E05 - S01E05 1080p", "A.Show.S01E05.1080p.mkv"],
+  ["A Show S01E05 - 7.1 1080p", "A.Show.S01E05.1080p.mkv"],
+  ["[Group] A Show - 05 - 7.1 1080p", "[Group] A Show - 05 [1080p].mkv"],
+  ["A Show E05-05 [1080p]", "A.Show.E05.1080p.mkv"],
+  ["A Show E05-03 [1080p]", "A.Show.E05.1080p.mkv"],
+  ["[SubsPlease] Kaiju No 8 - 12 (1080p)", "[SubsPlease] Kaiju No 8 - 12 (1080p) [A1B2C3D4].mkv"],
+  ["[Group] A Show Part 2 - 10 [1080p]", "[Group] A Show Part 2 - 10 [1080p].mkv"],
+  ["[Group] A Show Vol. 2 - 10 [1080p]", "[Group] A Show Vol. 2 - 10 [1080p].mkv"],
+  [
+    "[Erai-raws] Shingeki no Kyojin - The Final Season Part 1 - 05 [1080p]",
+    "[Erai-raws] Shingeki no Kyojin - The Final Season Part 1 - 05 [1080p].mkv",
+  ],
+  ["[Group] A Show Vol 1 - 05 [1080p]", "[Group] A Show Vol 1 - 05 [1080p].mkv"],
+  ["[Group] A Show Cour 1 - 05 [1080p]", "[Group] A Show Cour 1 - 05 [1080p].mkv"],
+  ["[Group] A Show Book 1 - 05 [1080p]", "[Group] A Show Book 1 - 05 [1080p].mkv"],
+  ["[Group] A Show Movie 1 - 05 [1080p]", "[Group] A Show Movie 1 - 05 [1080p].mkv"],
+  [
+    "[SubsPlease] Kidou Senshi Gundam 00 - 05 (1080p)",
+    "[SubsPlease] Kidou Senshi Gundam 00 - 05 (1080p).mkv",
+  ],
+  ["[Group] A Show - 12 END [1080p]", "[Group] A Show - 12 END [1080p].mkv"],
+  ["A Show 2 Episode 5 [1080p]", "A Show 2 Episode 5 [1080p].mkv"],
+  ["A Show S01E05-1080p WEB", "A.Show.S01E05.1080p.mkv"],
+  ["A Show S01E05-12th Doctor", "A.Show.S01E05.1080p.mkv"],
+  ["A Show S01E05 to 10bit", "A.Show.S01E05.1080p.mkv"],
+  ["A Show E05 - 12 Hours", "A.Show.E05.1080p.mkv"],
+  ["A Show E05 to E12x", "A.Show.E05.1080p.mkv"],
+  // After a full code, a number after a spaced dash is the episode counted from the first season.
+  ["A Show S02E05 - 17 [1080p]", "A.Show.S02E05.1080p.mkv"],
+  ["A Show S02E05 – 17", "A.Show.S02E05.1080p.mkv"],
+  ["[Group] A Show 2 - 05 [1080p]", "[Group] A Show 2 - 05 [1080p].mkv"],
+  ["[Group] A Show 05 - 05 [1080p]", "[Group] A Show - 05 [1080p].mkv"],
+  ["[Group] A Show Season 3 - 12 [1080p]", "[Group] A Show S3 - 12 [1080p].mkv"],
+  ["[Group] A Show S3 – 12 [1080p]", "[Group] A Show S3 – 12 [1080p].mkv"],
+  ["[Group] A Show 86 - 05 [1080p]", "[Group] A Show 86 - 05 [1080p].mkv"],
+  // An OVA, an OAD, an episode numbered the same at both ends.
+  ["[Group] A Show OVA [1080p]", "[Group] A Show OVA [1080p] [70834558].mkv"],
+  ["[Group] A Show - OVA 2 [1080p]", "[Group] A Show - OVA 2 [1080p] [70834558].mkv"],
+  ["[Group] A Show OAD [1080p]", "[Group] A Show OAD [1080p] [70834558].mkv"],
+  [
+    "[HorribleSubs] Shingeki no Kyojin OVA - 04 [1080p]",
+    "[HorribleSubs] Shingeki no Kyojin OVA - 04 [1080p].mkv",
+  ],
+  [
+    "[Erai-raws] Tensei Shitara Slime Datta Ken OAD - 01 [1080p]",
+    "[Erai-raws] Tensei Shitara Slime Datta Ken OAD - 01 [1080p].mkv",
+  ],
+  // A sequel's number before the dash, written unlike the episode's.
+  [
+    "[SubsPlease] Bungou Stray Dogs 5 - 10 (1080p)",
+    "[SubsPlease] Bungou Stray Dogs 5 - 10 (1080p) [A1B2C3D4].mkv",
+  ],
+  [
+    "[SubsPlease] Kono Subarashii Sekai ni Shukufuku wo! 3 - 11 (1080p)",
+    "[SubsPlease] Kono Subarashii Sekai ni Shukufuku wo! 3 - 11 (1080p).mkv",
+  ],
+  // The episode in brackets of its own, or between underscores.
+  [
+    "[Nekomoe kissaten][Sousou no Frieren][05][1080p][JPSC]",
+    "[Nekomoe kissaten][Sousou no Frieren][05][1080p][JPSC].mp4",
+  ],
+  [
+    "[Sakurato] Sousou no Frieren [05][AVC-8bit 1080p AAC][CHS]",
+    "[Sakurato] Sousou no Frieren [05][AVC-8bit 1080p AAC][CHS].mp4",
+  ],
+  ["[Group] Sousou no Frieren [05v2][1080p]", "[Group] Sousou no Frieren [05v2][1080p].mkv"],
+  ["[Hi10]_A_Show_-_05_(BD_1080p)", "[Hi10]_A_Show_-_05_(BD_1080p).mkv"],
+  ["[Hi10]_A_Show_Season_1_-_12_(BD_1080p)", "[Hi10]_A_Show_Season_1_-_12_(BD_1080p).mkv"],
+  ["[Judas] Vinland Saga S2 - 05", "[Judas] Vinland Saga S2 - 05.mkv"],
+  ["A Show E05a [1080p]", "A.Show.E05a.1080p.mkv"],
+  // Written with an en dash, a version, a dot and a space.
+  ["[Group] A Show S3 – 05 [1080p]", "[Group] A Show S3 – 05 [1080p] [70834558].mkv"],
+  ["[Group] A Show – 05 [1080p]", "[Group] A Show – 05 [1080p] [70834558].mkv"],
+  ["A Show E05v2 1080p WEB-DL", "A.Show.E05v2.1080p.mkv"],
+  ["A Show Ep05v2 [1080p]", "A Show Ep05v2 [1080p].mkv"],
+  ["A Show Ep. 5 [1080p]", "A Show Ep. 5 [1080p].mkv"],
+  ["A Show E12.5 [1080p]", "A Show E12.5 [1080p].mkv"],
+  // One episode's code outweighs a word for several in its title.
+  ["A Show S01E05 Mission Complete 1080p WEB-DL", "A.Show.S01E05.1080p.mkv"],
+  ["A Show S01E05 1080p [Complete Subs]", "A.Show.S01E05.1080p.mkv"],
+  ["A Show S01 E05 Mission Complete 1080p", "A.Show.S01E05.1080p.mkv"],
+  // The file's own name, written every way the dash's episode can end.
+  ["[Group] A Show - 05.mkv", "[Group] A Show - 05 [1080p] [70834558].mkv"],
+  ["[Group] A Show - 05(1080p)", "[Group] A Show - 05 [1080p] [70834558].mkv"],
+  ["[Group] A Show - 05[1080p]", "[Group] A Show - 05 [1080p] [70834558].mkv"],
+  ["[DigiMaza] A Show Ep.05 720p", "[Group] A Show - 05 [1080p] [70834558].mkv"],
+  ["[Group]_A_Show_Ep_05_[720p]", "[Group] A Show - 05 [1080p] [70834558].mkv"],
 ];
 
 for (const [torrent, file] of ONE_EPISODE_TORRENTS) {
@@ -188,44 +343,72 @@ for (const [name, filename] of [
   });
 }
 
-// Listed with no file line, but the add-on plays a file deep inside the torrent.
-for (const [name, fileIdx, filename] of [
-  ["Chainsaw Man S01", 4, "Chainsaw Man S01E05.mkv"],
-  ["Breaking Bad", 45, "Breaking Bad 3x07 - One Minute.mp4"],
+// Torrentio leaves the file line out when the file is within 5% of the torrent's size, or when
+// the file's path holds the torrent's name. Only the second can hide more episodes.
+const noFileLine = (name: string, filename: string, fields: Record<string, unknown> = {}) =>
+  parseStream({
+    name: "Torrentio\n1080p",
+    title: `${name}\n👤 18 💾 192.14 MB ⚙️ TorrentGalaxy`,
+    behaviorHints: { filename },
+    ...fields,
+  } as Parameters<typeof parseStream>[0]).fromBatch;
+// Torrentio with a debrid key set in its own settings: a link, no info hash, no file index.
+const DEBRID = { name: "[RD+] Torrentio\n1080p", url: "https://example.invalid/resolve/a.mkv" };
+
+for (const [name, filename] of [
+  ["Chainsaw Man S01", "Chainsaw Man S01E05.mkv"],
+  ["Chainsaw Man S01", "Chainsaw Man S01E01.mkv"],
+  ["Breaking Bad", "Breaking Bad 3x07 - One Minute.mp4"],
+  ["A Show Season 1", "A Show, Season 1 - 05.mkv"],
 ] as const) {
-  test(`a file the add-on picks out of a torrent of several episodes is from a batch: ${name}`, () => {
-    const stream = parseStream({
-      name: "Torrentio\n1080p",
-      title: `${name}\n👤 18 💾 192.14 MB ⚙️ TorrentGalaxy`,
-      fileIdx,
-      behaviorHints: { filename },
-    } as Parameters<typeof parseStream>[0]);
-    assert.equal(stream.fromBatch, true);
+  test(`with no file line, a file whose name holds the torrent's is from a batch: ${filename}`, () => {
+    assert.equal(noFileLine(name, filename, { fileIdx: 4 }), true, "at a file index past 0");
+    assert.equal(noFileLine(name, filename, { fileIdx: 0 }), true, "the first file");
+    assert.equal(noFileLine(name, filename), true, "no file index");
+    assert.equal(noFileLine(name, filename, DEBRID), true, "a debrid row");
   });
 }
 
-test("a file the add-on picks out of a torrent of one episode is not from a batch", () => {
-  const stream = parseStream({
-    name: "Torrentio\n1080p",
-    title: "[Group] A Show - S03E05 [1080p]\n👤 18 💾 192.14 MB ⚙️ NyaaSi",
-    fileIdx: 1,
-    behaviorHints: { filename: "[Group] A Show - S03E05 [1080p].mkv" },
-  } as Parameters<typeof parseStream>[0]);
-  assert.equal(stream.fromBatch, false);
-  const first = parseStream({
-    name: "Torrentio\n1080p",
-    title: "Chainsaw Man S01\n👤 18 💾 192.14 MB ⚙️ TorrentGalaxy",
-    fileIdx: 0,
-    behaviorHints: { filename: "Chainsaw Man S01E01.mkv" },
-  } as Parameters<typeof parseStream>[0]);
-  assert.equal(first.fromBatch, false, "the first file is no sign the torrent holds more");
-  const film = parseStream({
-    name: "Torrentio\n1080p",
-    title: "Dune Part Two 2024 1080p WEB-DL\n👤 18 💾 7.97 GB ⚙️ ThePirateBay",
-    fileIdx: 1,
-    behaviorHints: { filename: "Dune.Part.Two.2024.1080p.WEB-DL.mkv" },
-  } as Parameters<typeof parseStream>[0]);
-  assert.equal(film.fromBatch, false, "a film after its sample");
+test("with no file line, a file whose name does not hold the torrent's is nearly all of it", () => {
+  for (const fileIdx of [0, 2, undefined]) {
+    assert.equal(
+      noFileLine("A Show - Temporada 1 [HDTV 720p][Cap.105]", "A Show 1x05 [HDTV 720p].mkv", {
+        fileIdx,
+      }),
+      false,
+      `one episode after a small file, at ${fileIdx}`,
+    );
+  }
+  assert.equal(noFileLine("Chainsaw Man S01", "chainsaw.man.s01e05.mkv", DEBRID), false);
+});
+
+test("with no file line, a torrent of one episode, or a film, is not from a batch", () => {
+  assert.equal(
+    noFileLine("[Group] A Show - S03E05 [1080p]", "[Group] A Show - S03E05 [1080p].mkv", {
+      fileIdx: 1,
+    }),
+    false,
+    "one episode",
+  );
+  assert.equal(
+    noFileLine("Dune Part Two 2024 1080p WEB-DL", "Dune Part Two 2024 1080p WEB-DL.mkv", {
+      fileIdx: 1,
+    }),
+    false,
+    "a film after its sample",
+  );
+  assert.equal(
+    noFileLine("Chainsaw Man S01", "Chainsaw Man S01 Extras.mkv", { fileIdx: 4 }),
+    false,
+    "a file that names no episode",
+  );
+  const cut = "[SubsPlease] Tensei Shitara Slime Datta Ken Season 3 Kanketsu He";
+  assert.equal(cut.length, 64);
+  assert.equal(
+    noFileLine(cut, `${cut} - 05 (1080p) [A1B2C3D4].mkv`, { fileIdx: 0 }),
+    false,
+    "a name cut at 64 characters",
+  );
 });
 
 test("a file line is found however the lines are written", () => {
@@ -248,6 +431,17 @@ test("a file line is found however the lines are written", () => {
   assert.equal(read({ title: `${torrent}\n\n${file}` }), true, "a blank line between");
   assert.equal(read({ title: "", description: `${torrent}\n${file}` }), true, "an empty title");
   assert.equal(read({ title: `${torrent}\n${file}.part` }), false, "no video file");
+});
+
+test("every kind of video file Torrentio lists is a file line", () => {
+  for (const kind of ["ogm", "flv", "mpeg", "mts", "3gp", "3g2", "mpe", "mpv", "MKV"]) {
+    const file = `[Group] A Show - 05 [DVD].${kind}`;
+    assert.equal(torrentio(["[Group] A Show Season 1 [DVD]", file], file).fromBatch, true, kind);
+  }
+  for (const kind of ["srt", "ass", "nfo", "jpg", "txt"]) {
+    const file = `[Group] A Show - 05 [DVD].${kind}`;
+    assert.equal(torrentio(["[Group] A Show Season 1 [DVD]", file]).fromBatch, false, kind);
+  }
 });
 
 test("a whole pack with no file named stays a pack and is not a file from a batch", () => {
@@ -273,6 +467,18 @@ test("lines that an add-on labels with a picture are not read as torrent and fil
   assert.equal(stream.fromBatch, false);
 });
 
+test("a picture on either line means the lines are not torrent and file", () => {
+  const read = (description: string) =>
+    parseStream({
+      name: "Other\n1080p",
+      description,
+      infoHash: "a".repeat(40),
+    } as Parameters<typeof parseStream>[0]).fromBatch;
+  assert.equal(read("🎬 A Show S03\nA.Show.S03E05.1080p.WEB-DL.mkv\n💾 1.41 GB"), false, "first");
+  assert.equal(read("A Show S03\n📄 A.Show.S03E05.1080p.WEB-DL.mkv\n💾 1.41 GB"), false, "second");
+  assert.equal(read("A Show S03\nA.Show.S03E05.1080p.WEB-DL.mkv\n💾 1.41 GB"), true, "neither");
+});
+
 test("two such lines of a source that is not a torrent do not make a batch", () => {
   const stream = parseStream({
     name: "Other\n1080p",
@@ -293,4 +499,60 @@ test("an add-on that writes the two lines in its description is read the same wa
 test("a file from a batch is not turned into a whole pack", () => {
   const [torrent, file] = FILES_FROM_A_BATCH[0];
   assert.equal(torrentio([torrent, file], file).seasonPack, false);
+});
+
+// With no file under a torrent's name, parse-torrent-title and episode-span read its episode
+// and parseSeasonPack whether it is a pack; with a file, this reader decides. Where the older
+// readers find one episode or a pack, this one must agree but for the names listed, each a
+// known misread of theirs. A fix on either side shows up here.
+test("the two readers of a torrent's name part only on names one of them is known to misread", () => {
+  // The episode readers take a range's first number, a picture's size, or the first of
+  // several codes as the one episode.
+  const readAsOneEpisode = [
+    "[Group] A Show (Ep 01 - 12) [1080p]",
+    "[Anime Time] Jujutsu Kaisen (Season 1 2 3 & Fixed S03E05 S03E06 + Movie) [BD] [Dual Audio][1080p][HEVC 10bit x265][OPUS][Eng Sub] [Batch]",
+    "[Almighty] Chainsaw Man Vol.2 [BD 1920x1080 x264 10bit FLAC][Multi Subs]",
+    "[Majasato]MyHeroAcademia_S1_Vol1[German+Japanese_Dual_Audio][EP_1-5][DVD]",
+    "[AntBnecn] My Hero Academia S00E16-E19 (Memories OVA) [1080p WEB]",
+    "Breaking.Bad S01E01-S05E16",
+    "A Show S03 Episode 1 thru 13 1080p",
+    "A Show S01E01 S01E02 S01E03 1080p",
+    "A Show S03E01 thru E13 1080p",
+    "A Show S01 E01~E12 1080p",
+    "A Show Season 1 720x480 DVDRip",
+    "A Show S01E01+E02+E03 1080p",
+    "A Show S01E01 – E12 1080p",
+    "A Show S01E01 to E12 WEB-DL",
+    "A Show S03E01 through E13 1080p",
+    "A Show Ep 01 - 12 [1080p]",
+    "A Show Season 1 Ep 1 - Ep 12",
+    "A Show S01E01 ~ 12 WEB-DL",
+  ];
+  // parseSeasonPack reads any two rising numbers around a dash as a range.
+  const readAsPack = [
+    "[Erai-raws] Shingeki no Kyojin - The Final Season Part 1 - 05 [1080p]",
+    "[Group] A Show Vol 1 - 05 [1080p]",
+    "[Group] A Show Cour 1 - 05 [1080p]",
+    "[Group] A Show Book 1 - 05 [1080p]",
+    "[Group] A Show Movie 1 - 05 [1080p]",
+    "[SubsPlease] Kidou Senshi Gundam 00 - 05 (1080p)",
+    "[SubsPlease] Bungou Stray Dogs 5 - 10 (1080p)",
+    "[SubsPlease] Kono Subarashii Sekai ni Shukufuku wo! 3 - 11 (1080p)",
+    "[Group] A Show Part 2 - 05 [1080p]",
+    "[Group] A Show Vol 2 - 05 [1080p]",
+    "[Group] A Show 2 - 05 [1080p]",
+    "[Group] A Show Part 2 - 10 [1080p]",
+    "[Group] A Show Vol. 2 - 10 [1080p]",
+    "[SubsPlease] Kaiju No 8 - 12 (1080p)",
+    "[Group] A Show - 05 - 7.1 1080p",
+  ];
+  const parted: string[] = [];
+  for (const [torrent] of [...FILES_FROM_A_BATCH, ...ONE_EPISODE_TORRENTS]) {
+    const alone = torrentio([torrent]);
+    const oneEpisode =
+      !alone.seasonPack && alone.episode != null && alone.episodeEnd === alone.episode;
+    const fromBatch = torrentio([torrent, "A.Show.S01E05.mkv"]).fromBatch;
+    if ((oneEpisode && fromBatch) || (alone.seasonPack && !fromBatch)) parted.push(torrent);
+  }
+  assert.deepEqual(parted.sort(), [...readAsOneEpisode, ...readAsPack].sort());
 });
