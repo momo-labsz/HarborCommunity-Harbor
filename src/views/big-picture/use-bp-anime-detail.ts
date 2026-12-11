@@ -47,7 +47,7 @@ export type BpAnimeDetail = {
   detail: TmdbDetail | null;
   // The tracker key, and only ever that. It is resolved from the kitsu id the
   // anime provider chain returned, never bridged from a tt: resolveAnilistMediaId
-  // refuses anything but anilist/kitsu/mal, and a guessed mapping writes a user's
+  // refuses anything but anilist/kitsu/mal/anidb, and a guessed mapping writes a user's
   // list status onto the wrong show with no undo. Null means the chain never
   // resolved, in which case the caller must keep meta.id and get no tracker
   // rather than invent one.

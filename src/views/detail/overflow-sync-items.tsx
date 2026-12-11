@@ -3,15 +3,8 @@ import { useEffect, useState } from "react";
 import anilistLogo from "@/assets/anilist.png";
 import malLogo from "@/assets/mal.png";
 import simklLogo from "@/assets/simkl.png";
-import { isAnilistNotFound } from "@/lib/anilist/errors";
-import {
-  deleteListEntry,
-  fetchListEntry,
-  saveListEntry,
-  type ListEntryInfo,
-} from "@/lib/anilist/mutations";
-import { useAnilist } from "@/lib/anilist/provider";
-import { resolveAnilistMediaIdStrict } from "@/lib/anilist/sync";
+import { deleteListEntry, saveListEntry, type ListEntryInfo } from "@/lib/anilist/mutations";
+import { useAnilistEntry } from "@/lib/anilist/use-anilist-entry";
 import {
   deleteListEntry as deleteMalListEntry,
   fetchListEntry as fetchMalListEntry,
@@ -347,82 +340,56 @@ export function AnilistMenuItems({
   onAction: () => void;
 }) {
   const t = useT();
-  const { isConnected } = useAnilist();
-  const trackerStatusVersion = useTrackerStatusVersion();
-  const [mediaId, setMediaId] = useState<number | null>(null);
-  const [entryId, setEntryId] = useState<number | null>(null);
-  const [status, setStatus] = useState<MediaListStatus | null>(null);
-  const [ready, setReady] = useState(false);
-  const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [retry, setRetry] = useState(0);
-  const [unmapped, setUnmapped] = useState(false);
+  const { load, retry } = useAnilistEntry(harborId);
 
-  useEffect(() => {
-    setMediaId(null);
-    setEntryId(null);
-    setStatus(null);
-    setReady(false);
-    setOpen(false);
-    setRetry(0);
-    setUnmapped(false);
-  }, [harborId]);
-
-  useEffect(() => {
-    if (!isConnected) return;
-    let cancelled = false;
-    setReady(false);
-    setError(null);
-    void (async () => {
-      let id: number | null;
-      try {
-        id = await resolveAnilistMediaIdStrict(harborId);
-      } catch {
-        if (!cancelled) setError("Unable to resolve AniList entry. Retry.");
-        return;
-      }
-      if (cancelled) return;
-      // No AniList id is known for this title, so there is nothing to retry.
-      setUnmapped(id == null);
-      if (id == null) return;
-      let info: ListEntryInfo;
-      try {
-        info = await fetchListEntry(id);
-      } catch (error) {
-        if (cancelled) return;
-        if (isAnilistNotFound(error)) setUnmapped(true);
-        else setError("Unable to load AniList status. Retry.");
-        return;
-      }
-      if (cancelled) return;
-      setMediaId(id);
-      setEntryId(info.entry?.id ?? null);
-      setStatus(info.entry?.status ?? null);
-      setReady(true);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [harborId, isConnected, retry, trackerStatusVersion]);
-
-  if (!isConnected || unmapped) return null;
-  if (!ready || mediaId == null) {
-    return error ? (
+  if (load.state === "off" || load.state === "unmapped") return null;
+  if (load.state === "failed") {
+    return (
       <button
         role="menuitem"
         type="button"
-        onClick={() => setRetry((value) => value + 1)}
+        onClick={retry}
         className="flex min-h-9 items-center px-3 text-start text-xs text-ink-muted hover:text-ink"
       >
-        {t(error)}
+        {load.step === "id"
+          ? t("Unable to resolve AniList entry. Retry.")
+          : t("Unable to load AniList status. Retry.")}
       </button>
-    ) : (
+    );
+  }
+  if (load.state === "loading") {
+    return (
       <div role="status" className="flex min-h-9 items-center px-3 text-xs text-ink-muted">
         {t("Loading AniList...")}
       </div>
     );
   }
+  return (
+    <AnilistEntryMenuItems
+      key={load.loadId}
+      mediaId={load.mediaId}
+      info={load.info}
+      onAction={onAction}
+    />
+  );
+}
+
+/** The loaded entry. Remounted by every load, so its state starts from that load's answer. */
+function AnilistEntryMenuItems({
+  mediaId,
+  info,
+  onAction,
+}: {
+  mediaId: number;
+  info: ListEntryInfo;
+  onAction: () => void;
+}) {
+  const t = useT();
+  const [entryId, setEntryId] = useState<number | null>(info.entry?.id ?? null);
+  const [status, setStatus] = useState<MediaListStatus | null>(info.entry?.status ?? null);
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const setTo = async (next: MediaListStatus) => {
     if (busy) return;

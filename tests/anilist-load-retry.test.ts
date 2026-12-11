@@ -8,8 +8,14 @@ import { anilistLoadRetry } from "../src/lib/anilist/load-retry.ts";
 test("a rate limit is retried just after the wait AniList asked for", () => {
   assert.deepEqual(anilistLoadRetry(new AnilistApiError(429, "", 40_000), 0), {
     delayMs: 41_000,
-    rateLimited: true,
+    blocked: true,
   });
+});
+
+test("a mapping service's failure window is waited out the same way", () => {
+  // As the mapping lookup throws it when AniZip's remembered failure answers for it.
+  const outage = Object.assign(new Error("anime mapping unavailable"), { retryAfterMs: 90_000 });
+  assert.deepEqual(anilistLoadRetry(outage, 0), { delayMs: 91_000, blocked: true });
 });
 
 test("any other failure is retried after fifteen seconds", () => {
@@ -17,10 +23,12 @@ test("any other failure is retried after fifteen seconds", () => {
     new Error("network"),
     new AnilistApiError(500, ""),
     new AnilistApiError(429, ""),
+    Object.assign(new Error("anime mapping unavailable"), { retryAfterMs: undefined }),
+    Object.assign(new Error("odd"), { retryAfterMs: "90000" }),
     null,
     "timeout",
   ]) {
-    assert.deepEqual(anilistLoadRetry(error, 0), { delayMs: 15_000, rateLimited: false });
+    assert.deepEqual(anilistLoadRetry(error, 0), { delayMs: 15_000, blocked: false });
   }
 });
 

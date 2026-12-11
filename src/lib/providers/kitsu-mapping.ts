@@ -1,4 +1,4 @@
-import { kitsuMappingRequest, kitsuMappingRequestStrict } from "./kitsu";
+import { KitsuUnavailableError, kitsuMappingRequest, kitsuMappingRequestStrict } from "./kitsu";
 
 type Mapping = {
   type?: string;
@@ -71,31 +71,59 @@ export async function kitsuFromExternal(
   return candidates.size === 1 ? [...candidates][0] : null;
 }
 
+// Kitsu sends at most 20 mappings a page; long-running shows have about ten.
+// An answer that needs more pages than this is treated as one that cannot be read.
+const MAX_MAPPING_PAGES = 5;
+
+/**
+ * Every mapping row of an anime, page after page: null for a 404, undefined
+ * for an answer that cannot be read whole.
+ */
+async function animeMappingRows(
+  kitsuId: number,
+  maxAge: number | undefined,
+  strict: boolean,
+): Promise<Mapping[] | null | undefined> {
+  const rows: Mapping[] = [];
+  for (let page = 0; page < MAX_MAPPING_PAGES; page++) {
+    const offset = rows.length > 0 ? `&page%5Boffset%5D=${rows.length}` : "";
+    const path = `/anime/${kitsuId}/mappings?page%5Blimit%5D=20${offset}`;
+    const doc = strict
+      ? await kitsuMappingRequestStrict<MappingDocument>(path, maxAge)
+      : await kitsuMappingRequest<MappingDocument>(path, maxAge);
+    if (doc == null) return page === 0 ? null : undefined;
+    if (!Array.isArray(doc.data)) return undefined;
+    rows.push(...doc.data);
+    if (doc.links?.next == null) {
+      return doc.meta?.count == null || doc.meta.count === rows.length ? rows : undefined;
+    }
+    if (doc.data.length === 0) return undefined;
+  }
+  return undefined;
+}
+
 export async function kitsuExternalIds(
   kitsuId: number,
   maxAge?: number,
   strict = false,
 ): Promise<{ anilist?: number; mal?: number } | null> {
   if (!Number.isSafeInteger(kitsuId) || kitsuId <= 0) return null;
-  const path = `/anime/${kitsuId}/mappings?page%5Blimit%5D=20`;
-  const doc = strict
-    ? await kitsuMappingRequestStrict<MappingDocument>(path, maxAge)
-    : await kitsuMappingRequest<MappingDocument>(path, maxAge);
-  if (doc == null) return null;
-  if (!complete(doc)) {
+  const rows = await animeMappingRows(kitsuId, maxAge, strict);
+  if (rows === null) return null;
+  if (rows === undefined) {
     // A 200 that cannot be read is not a confirmed absence for a strict caller.
-    if (strict) throw new Error("kitsu mapping unusable");
+    if (strict) throw new KitsuUnavailableError();
     return null;
   }
   const ids: { anilist?: number; mal?: number } = {};
-  for (const row of doc.data) {
+  for (const row of rows) {
     if (!row || row.type !== "mappings" || !row.attributes) {
-      if (strict) throw new Error("kitsu mapping unusable");
+      if (strict) throw new KitsuUnavailableError();
       return null;
     }
     const item = row.relationships?.item?.data;
     if (item && (item.type !== "anime" || positiveId(item.id) !== kitsuId)) {
-      if (strict) throw new Error("kitsu mapping unusable");
+      if (strict) throw new KitsuUnavailableError();
       return null;
     }
     const key =
@@ -107,7 +135,7 @@ export async function kitsuExternalIds(
     if (!key) continue;
     const id = positiveId(row.attributes.externalId);
     if (id == null || (ids[key] != null && ids[key] !== id)) {
-      if (strict) throw new Error("kitsu mapping unusable");
+      if (strict) throw new KitsuUnavailableError();
       return null;
     }
     ids[key] = id;

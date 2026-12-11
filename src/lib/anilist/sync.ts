@@ -1,7 +1,14 @@
 import { activeProfileId } from "@/lib/active-profile-id";
 import { createTrackerWriteQueue } from "@/lib/tracker-write-queue";
-import { kitsuToAnilist, kitsuToAnilistConfirmed } from "@/lib/providers/anime-mapping";
-import { AnilistApiError, anilistRequest } from "./client";
+import {
+  anidbToAnilist,
+  anidbToAnilistConfirmed,
+  kitsuToAnilist,
+  kitsuToAnilistConfirmed,
+  malToAnilistConfirmed,
+} from "@/lib/providers/anime-mapping";
+import { mappingStore } from "@/lib/providers/mapping-store";
+import { AnilistApiError, anilistRequest, waitOutAnilistCooldown } from "./client";
 import { isAuthenticated, getSession } from "./session";
 
 export type SyncError = "update-not-confirmed" | "unreachable";
@@ -129,20 +136,8 @@ function leadingInt(value: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-const MAL_QUERY = `query ($idMal: Int) { Media(idMal: $idMal, type: ANIME) { id } }`;
-
-async function malToAnilistStrict(idMal: number): Promise<number | null> {
-  try {
-    const data = await anilistRequest<{ Media: { id: number } | null }>(MAL_QUERY, { idMal });
-    return data?.Media?.id ?? null;
-  } catch (error) {
-    if (error instanceof AnilistApiError && error.isNotFound) return null;
-    throw error;
-  }
-}
-
 function malToAnilist(idMal: number): Promise<number | null> {
-  return malToAnilistStrict(idMal).catch(() => null);
+  return malToAnilistConfirmed(idMal).catch(() => null);
 }
 
 export async function resolveAnilistMediaId(harborId: string): Promise<number | null> {
@@ -155,8 +150,31 @@ export async function resolveAnilistMediaId(harborId: string): Promise<number | 
     const m = leadingInt(harborId.slice(4));
     return m != null ? malToAnilist(m) : null;
   }
+  if (harborId.startsWith("anidb:")) {
+    const a = leadingInt(harborId.slice(6));
+    return a != null ? anidbToAnilist(a) : null;
+  }
   return null;
 }
+
+// A title the mapping services confirmed has no AniList id. Kept six hours so
+// its page shows no AniList button from the first frame, instead of a
+// "Loading AniList..." pill that disappears on every visit.
+const NO_ID_KEY = "harbor.anilist-no-id.v1";
+const NO_ID_TTL_MS = 6 * 60 * 60 * 1000;
+const noIdCache = mappingStore<number>(NO_ID_KEY);
+
+/** Whether this id was confirmed to have no AniList id within the last six hours. */
+export function knownWithoutAnilistId(harborId: string): boolean {
+  const at = noIdCache.get(harborId);
+  return at != null && Date.now() - at < NO_ID_TTL_MS;
+}
+
+const STRICT_LOOKUPS: Array<[prefix: string, lookup: (id: number) => Promise<number | null>]> = [
+  ["kitsu:", kitsuToAnilistConfirmed],
+  ["mal:", malToAnilistConfirmed],
+  ["anidb:", anidbToAnilistConfirmed],
+];
 
 /**
  * Strict counterpart for callers that show the answer: null means no AniList
@@ -165,13 +183,15 @@ export async function resolveAnilistMediaId(harborId: string): Promise<number | 
  * again later" and "nothing to show" stay apart.
  */
 export async function resolveAnilistMediaIdStrict(harborId: string): Promise<number | null> {
-  if (harborId.startsWith("kitsu:")) {
-    const k = leadingInt(harborId.slice(6));
-    return k != null ? kitsuToAnilistConfirmed(k) : null;
-  }
-  if (harborId.startsWith("mal:")) {
-    const m = leadingInt(harborId.slice(4));
-    return m != null ? malToAnilistStrict(m) : null;
+  for (const [prefix, lookup] of STRICT_LOOKUPS) {
+    if (!harborId.startsWith(prefix)) continue;
+    const id = leadingInt(harborId.slice(prefix.length));
+    if (id == null) return null;
+    await noIdCache.ready;
+    if (knownWithoutAnilistId(harborId)) return null;
+    const anilistId = await lookup(id);
+    if (anilistId == null) noIdCache.set(harborId, Date.now());
+    return anilistId;
   }
   return resolveAnilistMediaId(harborId);
 }
@@ -306,7 +326,14 @@ type RewatchDoneResponse = {
   SaveMediaListEntry: { id: number; progress: number; status: string; repeat: number } | null;
 };
 
-const queueWrite = createTrackerWriteQueue();
+const queueTrackerWrite = createTrackerWriteQueue();
+// Every queued write reads the entry before it saves. During a signed-in rate
+// limit block that read would fail fast, so each run waits the block out first.
+const queueWrite: typeof queueTrackerWrite = (owner, key, run) =>
+  queueTrackerWrite(owner, key, async () => {
+    await waitOutAnilistCooldown();
+    await run();
+  });
 const watchingMarked = new Set<string>();
 // A rewatch we just finished keeps its finale emitting progress events; without
 // this the next tick would read COMPLETED and start the rewatch all over again.

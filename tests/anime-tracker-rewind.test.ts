@@ -115,8 +115,12 @@ test("AniList rewind keeps the entry's status and skips re-watching entries", as
     "@/lib/tracker-write-queue": { createTrackerWriteQueue },
     "@/lib/active-profile-id": { activeProfileId: () => "a" },
     "@/lib/providers/anime-mapping": { kitsuToAnilist: async () => 99 },
+    "@/lib/providers/mapping-store": {
+      mappingStore: () => ({ ready: Promise.resolve(), get: () => undefined, set: () => {} }),
+    },
     "./client": {
       AnilistApiError: class extends Error {},
+      waitOutAnilistCooldown: async () => {},
       anilistRequest: async (query: string, vars: Record<string, unknown>) => {
         if (query.startsWith("mutation")) {
           writes.push(vars);

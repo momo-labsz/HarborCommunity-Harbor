@@ -13,6 +13,44 @@ let anonymousCooldownUntil = 0;
 // Authenticated limits are per-token and bursty; one short retry absorbs a
 // transient 429 without holding a page for the full Retry-After window.
 const AUTH_RETRY_MAX_MS = 5_000;
+// A signed-in 429 that outlasts the short retry blocks that token until
+// Retry-After ends. Reads with it fail fast instead of spending more requests,
+// and writes that start during the block wait it out; a write that meets the
+// block itself still fails. Another token, such as a new sign-in's, is not held.
+const authBlocks = new Map<string, number>();
+
+function authBlockLeftMs(token: string | null | undefined): number {
+  const until = token ? authBlocks.get(token) : undefined;
+  return until === undefined ? 0 : until - Date.now();
+}
+
+function isMutation(query: string): boolean {
+  return /^\s*mutation\b/.test(query);
+}
+
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    signal?.throwIfAborted();
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal?.reason);
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+  });
+}
+
+/**
+ * Resolves once no signed-in rate limit block holds the token: by default the
+ * one signed in when each check runs.
+ */
+export async function waitOutAnilistCooldown(signal?: AbortSignal, token?: string): Promise<void> {
+  const left = () => authBlockLeftMs(token ?? getSession()?.accessToken);
+  for (let ms = left(); ms > 0; ms = left()) await sleep(ms, signal);
+}
 
 function rateLimitWaitMs(retryAfter: string | null): number {
   const retry = Number(retryAfter ?? "60");
@@ -52,9 +90,18 @@ export async function anilistRequest<T>(
   // The cooldown applies to the anonymous bucket whether the caller opted out
   // of auth explicitly or simply has no token.
   const anonymous = !token;
-  const cooldownMs = anonymous ? anonymousCooldownUntil - Date.now() : 0;
-  if (cooldownMs > 0) {
-    throw new AnilistApiError(429, "anonymous rate limit cooldown", cooldownMs);
+  if (anonymous) {
+    const cooldownMs = anonymousCooldownUntil - Date.now();
+    if (cooldownMs > 0) {
+      throw new AnilistApiError(429, "anonymous rate limit cooldown", cooldownMs);
+    }
+  } else if (isMutation(query)) {
+    await waitOutAnilistCooldown(signal, token);
+  } else {
+    const cooldownMs = authBlockLeftMs(token);
+    if (cooldownMs > 0) {
+      throw new AnilistApiError(429, "signed-in rate limit cooldown", cooldownMs);
+    }
   }
 
   let res = await doFetch(query, variables, token, signal);
@@ -67,15 +114,13 @@ export async function anilistRequest<T>(
       throw new AnilistApiError(429, body, retryAfterMs);
     }
     const waitMs = Math.min(rateLimitWaitMs(res.headers.get("retry-after")), AUTH_RETRY_MAX_MS);
-    await new Promise((resolve) => setTimeout(resolve, waitMs));
-    signal?.throwIfAborted();
+    await sleep(waitMs, signal);
     res = await doFetch(query, variables, token, signal);
     if (res.status === 429) {
-      throw new AnilistApiError(
-        429,
-        await res.text().catch(() => ""),
-        rateLimitWaitMs(res.headers.get("retry-after")),
-      );
+      const retryAfterMs = rateLimitWaitMs(res.headers.get("retry-after"));
+      const until = Date.now() + retryAfterMs;
+      if (authBlockLeftMs(token) < retryAfterMs) authBlocks.set(token, until);
+      throw new AnilistApiError(429, await res.text().catch(() => ""), retryAfterMs);
     }
   }
 

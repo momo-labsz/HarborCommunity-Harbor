@@ -114,12 +114,19 @@ function tracker(
     "@/lib/tracker-write-queue": { createTrackerWriteQueue },
     "@/lib/active-profile-id": { activeProfileId: () => profile },
     "@/lib/providers/anime-mapping": { kitsuToAnilist: async () => 1 },
+    "@/lib/providers/mapping-store": {
+      mappingStore: () => ({ ready: Promise.resolve(), get: () => undefined, set: () => {} }),
+    },
     "./mutations": { resolveMalMediaId: async () => 1 },
     "./session-owner": malOwnership,
     "./session": { isAuthenticated: () => true, getSession: () => session },
     "./client":
       service === "anilist"
-        ? { anilistRequest: request, AnilistApiError: class extends Error {} }
+        ? {
+            anilistRequest: request,
+            AnilistApiError: class extends Error {},
+            waitOutAnilistCooldown: async () => {},
+          }
         : { malRequest: request, MalApiError: class extends Error {} },
   };
   const source = readFileSync(new URL(`../src/lib/${service}/sync.ts`, import.meta.url), "utf8");

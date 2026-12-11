@@ -59,9 +59,13 @@ function throttled(url: string, ac: AbortController): Promise<Response> {
  * has no anime entry". Best-effort callers keep the null.
  */
 export class AniZipUnavailableError extends Error {
-  constructor() {
+  /** How long the failure is remembered: until then AniZip is not asked again. */
+  retryAfterMs: number;
+
+  constructor(retryAfterMs: number) {
     super("anizip unavailable");
     this.name = "AniZipUnavailableError";
+    this.retryAfterMs = retryAfterMs;
   }
 }
 
@@ -129,8 +133,9 @@ export async function aniZipByMal(
 export async function aniZipByAnidb(
   anidbId: number,
   maxAge?: number,
+  strict = false,
 ): Promise<AniZipMapping | null> {
-  return get(`anidb_id=${anidbId}`, maxAge);
+  return get(`anidb_id=${anidbId}`, maxAge, false, strict);
 }
 
 export async function aniZipByImdb(
@@ -251,7 +256,7 @@ async function get(
     // negCache only holds real failures: a 404 is remembered in `cache` as a
     // null value, and an outage with a stored mapping returns that mapping.
     if (negAt != null && Date.now() - negAt < NEG_TTL_MS) {
-      if (strict) throw new AniZipUnavailableError();
+      if (strict) throw unavailable(query);
       return null;
     }
   }
@@ -263,8 +268,13 @@ async function get(
     inflight.set(query, lookup);
   }
   const result = await lookup;
-  if (result.unavailable && strict) throw new AniZipUnavailableError();
+  if (result.unavailable && strict) throw unavailable(query);
   return result.value;
+}
+
+function unavailable(query: string): AniZipUnavailableError {
+  const negAt = negCache.get(query) ?? Date.now();
+  return new AniZipUnavailableError(Math.max(0, negAt + NEG_TTL_MS - Date.now()));
 }
 
 async function loadLookup(

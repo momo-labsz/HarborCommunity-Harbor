@@ -31,6 +31,11 @@ const jsxRuntime = await import("react/jsx-runtime");
 const rateLimited = (retryAfterMs) => () => {
   throw new errors.AnilistApiError(429, "rate limited", retryAfterMs);
 };
+/** A mapping service in its failure window (AniZip's two minutes). */
+const mappingDown = (retryAfterMs) => () => {
+  throw Object.assign(new Error("anime mapping unavailable"), { retryAfterMs });
+};
+const never = () => new Promise(() => {});
 const unreachable = () => {
   throw new Error("network unavailable");
 };
@@ -46,6 +51,7 @@ async function harness({
   title = "kitsu:11459",
   resolve = [() => 21450],
   fetch = [notOnList],
+  knownWithoutId = [],
 }) {
   let isConnected = connected;
   const dom = new JSDOM("<!doctype html><html><body><div id='app'></div></body></html>", {
@@ -75,6 +81,27 @@ async function harness({
   const step = (script, name) => script[Math.min(calls[name]++, script.length - 1)]();
   let version = 0;
   const icon = () => null;
+  const mutations = {
+    fetchListEntry: async () => step(fetch, "fetch"),
+    saveListEntry: async () => ({ id: 900, status: "PLANNING" }),
+    deleteListEntry: async () => true,
+  };
+  const trackerEvents = {
+    useTrackerStatusVersion: () => version,
+    notifyTrackerStatusChanged: () => {},
+  };
+  const entryLoad = sourceModule("src/lib/anilist/use-anilist-entry.ts", {
+    react: React,
+    "@/lib/tracker-status-events": trackerEvents,
+    "./provider": { useAnilist: () => ({ isConnected }) },
+    "./sync": {
+      resolveAnilistMediaIdStrict: async () => step(resolve, "resolve"),
+      knownWithoutAnilistId: (id) => knownWithoutId.includes(id),
+    },
+    "./mutations": mutations,
+    "./errors": errors,
+    "./load-retry": loadRetry,
+  });
   const { AddToAnilistButton } = sourceModule("src/views/detail/add-to-anilist-button.tsx", {
     react: React,
     "react/jsx-runtime": jsxRuntime,
@@ -82,19 +109,9 @@ async function harness({
     "@/components/anchored-menu": { AnchoredMenu: () => null },
     "@/components/hover-tooltip": { HoverTooltip: ({ children }) => children },
     "@/lib/i18n": { useT: () => (key) => key },
-    "@/lib/tracker-status-events": {
-      useTrackerStatusVersion: () => version,
-      notifyTrackerStatusChanged: () => {},
-    },
-    "@/lib/anilist/provider": { useAnilist: () => ({ isConnected }) },
-    "@/lib/anilist/sync": { resolveAnilistMediaIdStrict: async () => step(resolve, "resolve") },
-    "@/lib/anilist/mutations": {
-      fetchListEntry: async () => step(fetch, "fetch"),
-      saveListEntry: async () => ({ id: 900, status: "PLANNING" }),
-      deleteListEntry: async () => true,
-    },
-    "@/lib/anilist/errors": errors,
-    "@/lib/anilist/load-retry": loadRetry,
+    "@/lib/tracker-status-events": trackerEvents,
+    "@/lib/anilist/mutations": mutations,
+    "@/lib/anilist/use-anilist-entry": entryLoad,
   });
 
   const element = dom.window.document.getElementById("app");
@@ -108,6 +125,8 @@ async function harness({
 
   return {
     calls,
+    entryLoad,
+    root,
     button: () => element.querySelector("button"),
     label: () => element.querySelector("button")?.textContent.trim() ?? null,
     pendingTimers: () => timers.size,
@@ -358,6 +377,143 @@ test("a signed out AniList account shows nothing and asks nothing", async () => 
   try {
     assert.equal(h.label(), null);
     assert.deepEqual(h.calls, { resolve: 0, fetch: 0 });
+  } finally {
+    await h.dispose();
+  }
+});
+
+test("a mapping service's failure window is waited out before the id is looked up again", async () => {
+  const h = await harness({ resolve: [mappingDown(90_000), () => 21450] });
+  try {
+    assert.equal(h.label(), "Loading AniList...");
+    assert.equal(h.button().disabled, true);
+    await h.advance(90_000);
+    assert.equal(h.calls.resolve, 1, "the service would only refuse again");
+    await h.advance(1_000);
+    assert.equal(h.calls.resolve, 2);
+    assert.equal(h.label(), "Add to AniList");
+  } finally {
+    await h.dispose();
+  }
+});
+
+test("a title known to have no AniList id shows nothing from the first frame", async () => {
+  const h = await harness({ knownWithoutId: ["kitsu:11459"], resolve: [never] });
+  try {
+    assert.equal(h.label(), null);
+  } finally {
+    await h.dispose();
+  }
+});
+
+test("switching to a title known to have no AniList id hides the button at once", async () => {
+  const h = await harness({ knownWithoutId: ["kitsu:42"], resolve: [() => 21450, never] });
+  try {
+    assert.equal(h.label(), "Add to AniList");
+    await h.showTitle("kitsu:42");
+    assert.equal(h.label(), null);
+  } finally {
+    await h.dispose();
+  }
+});
+
+test("a reload that answers at once shows the new status", async () => {
+  const h = await harness({ fetch: [entry("CURRENT"), entry("COMPLETED")] });
+  try {
+    assert.equal(h.label(), "Watching");
+    await h.trackerStatusChanged();
+    assert.equal(h.label(), "Completed");
+  } finally {
+    await h.dispose();
+  }
+});
+
+test("a new title never renders the previous title's state, not even for one render", async () => {
+  for (const [previous, settled] of [
+    [() => null, "unmapped"],
+    [() => 21450, "ready"],
+  ]) {
+    // The harness's own button answers first; the probe then loads two titles.
+    const h = await harness({ resolve: [() => 21450, previous, never] });
+    const seen = [];
+    function Probe({ harborId }) {
+      seen.push([harborId, h.entryLoad.useAnilistEntry(harborId).load.state]);
+      return null;
+    }
+    try {
+      await act(async () => h.root.render(React.createElement(Probe, { harborId: "kitsu:11459" })));
+      assert.equal(seen.at(-1)[1], settled, "the first title has settled");
+      await act(async () => h.root.render(React.createElement(Probe, { harborId: "kitsu:42" })));
+      const states = seen.filter(([id]) => id === "kitsu:42").map(([, state]) => state);
+      assert.ok(states.length > 0);
+      assert.deepEqual(new Set(states), new Set(["loading"]), settled);
+    } finally {
+      await h.dispose();
+    }
+  }
+});
+
+test("another title shows its own answer once it has loaded", async () => {
+  const h = await harness({
+    resolve: [() => 21450, () => 42, unreachable],
+    fetch: [entry("CURRENT"), entry("COMPLETED")],
+  });
+  try {
+    assert.equal(h.label(), "Watching");
+    await h.showTitle("kitsu:42");
+    assert.equal(h.label(), "Completed");
+    await h.showTitle("kitsu:7");
+    assert.equal(h.label(), "Retry AniList");
+  } finally {
+    await h.dispose();
+  }
+});
+
+test("the entry button starts from each new load's answer", async () => {
+  // Two loads in a row with no loading render between them, as when both answer from cache.
+  let current = { load: { state: "ready", mediaId: 1, info: entry("CURRENT")(), loadId: 1 } };
+  const icon = () => null;
+  const { AddToAnilistButton } = sourceModule("src/views/detail/add-to-anilist-button.tsx", {
+    react: React,
+    "react/jsx-runtime": jsxRuntime,
+    "lucide-react": { Check: icon, ChevronDown: icon, Lock: icon, Plus: icon, Trash2: icon },
+    "@/components/anchored-menu": { AnchoredMenu: () => null },
+    "@/components/hover-tooltip": { HoverTooltip: ({ children }) => children },
+    "@/lib/i18n": { useT: () => (key) => key },
+    "@/lib/tracker-status-events": { notifyTrackerStatusChanged: () => {} },
+    "@/lib/anilist/mutations": {},
+    "@/lib/anilist/use-anilist-entry": { useAnilistEntry: () => ({ ...current, retry() {} }) },
+  });
+  const dom = new JSDOM("<!doctype html><html><body><div id='app'></div></body></html>");
+  const previous = { window: globalThis.window, document: globalThis.document };
+  Object.assign(globalThis, { window: dom.window, document: dom.window.document });
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const element = dom.window.document.getElementById("app");
+  const root = createRoot(element);
+  const show = () =>
+    act(async () =>
+      root.render(React.createElement(AddToAnilistButton, { harborId: "kitsu:1", title: "JoJo" })),
+    );
+  try {
+    await show();
+    assert.equal(element.querySelector("button").textContent.trim(), "Watching");
+    current = { load: { state: "ready", mediaId: 1, info: entry("COMPLETED")(), loadId: 2 } };
+    await show();
+    assert.equal(element.querySelector("button").textContent.trim(), "Completed");
+  } finally {
+    await act(async () => root.unmount());
+    dom.window.close();
+    Object.assign(globalThis, previous);
+    delete globalThis.IS_REACT_ACT_ENVIRONMENT;
+  }
+});
+
+test("a reload shows the button as loading until AniList answers", async () => {
+  const h = await harness({ fetch: [entry("CURRENT"), never] });
+  try {
+    assert.equal(h.label(), "Watching");
+    await h.trackerStatusChanged();
+    assert.equal(h.label(), "Loading AniList...");
   } finally {
     await h.dispose();
   }

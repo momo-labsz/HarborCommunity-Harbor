@@ -68,7 +68,14 @@ function harness({
         "@/lib/tracker-write-queue": { createTrackerWriteQueue },
         "@/lib/active-profile-id": { activeProfileId: () => profile },
         "@/lib/providers/anime-mapping": { kitsuToAnilist: async () => STAGE_1 },
-        "./client": { anilistRequest: request, AnilistApiError: class extends Error {} },
+        "@/lib/providers/mapping-store": {
+          mappingStore: () => ({ ready: Promise.resolve(), get: () => undefined, set: () => {} }),
+        },
+        "./client": {
+          anilistRequest: request,
+          AnilistApiError: class extends Error {},
+          waitOutAnilistCooldown: async () => {},
+        },
         "./session": { isAuthenticated: () => true, getSession: () => session },
       };
       assert.ok(id in deps, `unexpected import ${id}`);

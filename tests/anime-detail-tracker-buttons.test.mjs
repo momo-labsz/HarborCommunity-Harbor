@@ -46,19 +46,25 @@ const status = new Map([
   ["kitsu:6", { ani: "CURRENT", mal: "watching", simkl: "watching" }],
 ]);
 
+const useAnilistEntry = sourceComponent("src/lib/anilist/use-anilist-entry.ts", "useAnilistEntry", {
+  "./provider": { useAnilist: () => ({ isConnected: true }) },
+  "./sync": {
+    resolveAnilistMediaIdStrict: async (id) => Number(id.split(":")[1]),
+    knownWithoutAnilistId: () => false,
+  },
+  "./errors": { isAnilistNotFound: () => false },
+  "./load-retry": { anilistLoadRetry: () => null },
+  "./mutations": {
+    fetchListEntry: async (id) => ({ entry: { id, status: status.get(`kitsu:${id}`).ani } }),
+  },
+});
+
 const cases = [
   {
     name: "AniList",
     component: sourceComponent("src/views/detail/add-to-anilist-button.tsx", "AddToAnilistButton", {
-      "@/lib/anilist/provider": { useAnilist: () => ({ isConnected: true }) },
-      "@/lib/anilist/sync": {
-        resolveAnilistMediaIdStrict: async (id) => Number(id.split(":")[1]),
-      },
-      "@/lib/anilist/errors": { isAnilistNotFound: () => false },
-      "@/lib/anilist/load-retry": { anilistLoadRetry: () => null },
-      "@/lib/anilist/mutations": {
-        fetchListEntry: async (id) => ({ entry: { id, status: status.get(`kitsu:${id}`).ani } }),
-      },
+      "@/lib/anilist/use-anilist-entry": { useAnilistEntry },
+      "@/lib/anilist/mutations": {},
     }),
   },
   {

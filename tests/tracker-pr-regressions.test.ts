@@ -434,12 +434,19 @@ for (const service of ["anilist", "mal"]) {
         "@/lib/tracker-write-queue": { createTrackerWriteQueue },
         "@/lib/active-profile-id": { activeProfileId: () => profile },
         "@/lib/providers/anime-mapping": {},
+        "@/lib/providers/mapping-store": {
+          mappingStore: () => ({ ready: Promise.resolve(), get: () => undefined, set: () => {} }),
+        },
         "./mutations": { resolveMalMediaId: async () => 1 },
         "./session-owner": malOwnership,
         "./session": { isAuthenticated: () => true, getSession: () => session },
         "./client":
           service === "anilist"
-            ? { anilistRequest: request, AnilistApiError: class extends Error {} }
+            ? {
+                anilistRequest: request,
+                AnilistApiError: class extends Error {},
+                waitOutAnilistCooldown: async () => {},
+              }
             : { malRequest: request, MalApiError: class extends Error {} },
       },
       {

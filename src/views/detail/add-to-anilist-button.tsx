@@ -1,21 +1,13 @@
 import { Check, ChevronDown, Lock, Plus, Trash2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import anilistLogo from "@/assets/anilist.png";
 import { AnchoredMenu } from "@/components/anchored-menu";
 import { HoverTooltip } from "@/components/hover-tooltip";
-import { isAnilistNotFound } from "@/lib/anilist/errors";
-import { anilistLoadRetry } from "@/lib/anilist/load-retry";
-import {
-  deleteListEntry,
-  fetchListEntry,
-  saveListEntry,
-  type ListEntryInfo,
-} from "@/lib/anilist/mutations";
-import { useAnilist } from "@/lib/anilist/provider";
-import { resolveAnilistMediaIdStrict } from "@/lib/anilist/sync";
+import { deleteListEntry, saveListEntry, type ListEntryInfo } from "@/lib/anilist/mutations";
 import type { MediaListStatus } from "@/lib/anilist/types";
+import { useAnilistEntry } from "@/lib/anilist/use-anilist-entry";
 import { useT } from "@/lib/i18n";
-import { notifyTrackerStatusChanged, useTrackerStatusVersion } from "@/lib/tracker-status-events";
+import { notifyTrackerStatusChanged } from "@/lib/tracker-status-events";
 
 const STATUS_LABELS: Record<MediaListStatus, string> = {
   CURRENT: "Watching",
@@ -37,105 +29,48 @@ const STATUS_ORDER: MediaListStatus[] = [
 
 export function AddToAnilistButton({ harborId, title }: { harborId: string; title: string }) {
   const t = useT();
-  const { isConnected } = useAnilist();
-  const trackerStatusVersion = useTrackerStatusVersion();
-  const [mediaId, setMediaId] = useState<number | null>(null);
-  const [entryId, setEntryId] = useState<number | null>(null);
-  const [status, setStatus] = useState<MediaListStatus | null>(null);
-  const [ready, setReady] = useState(false);
-  const [privacy, setPrivacy] = useState(false);
-  const [entryLists, setEntryLists] = useState<string[]>([]);
-  const [availableLists, setAvailableLists] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const [loadFailed, setLoadFailed] = useState(false);
-  const [unmapped, setUnmapped] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
-  const btnRef = useRef<HTMLButtonElement>(null);
-  const autoRetries = useRef(0);
+  const { load, retry } = useAnilistEntry(harborId);
 
-  useEffect(() => {
-    autoRetries.current = 0;
-    setAttempt(0);
-    setMediaId(null);
-    setReady(false);
-    setLoadFailed(false);
-    setUnmapped(false);
-  }, [harborId]);
-
-  useEffect(() => {
-    if (!isConnected) {
-      autoRetries.current = 0;
-      return;
-    }
-    setReady(false);
-    setLoadFailed(false);
-    let cancelled = false;
-    let timer: number | undefined;
-    (async () => {
-      let info: ListEntryInfo;
-      try {
-        const id = await resolveAnilistMediaIdStrict(harborId);
-        if (cancelled) return;
-        // No AniList id is known for this title, so there is nothing to retry.
-        setUnmapped(id == null);
-        if (id == null) return;
-        setMediaId(id);
-        // A failed request is not proof that the anime is absent from the list.
-        // Keep the button hidden until the service confirms a real entry or null.
-        info = await fetchListEntry(id);
-      } catch (error) {
-        if (cancelled) return;
-        // The mapped id is gone from AniList, which no retry can change.
-        if (isAnilistNotFound(error)) {
-          setUnmapped(true);
-          return;
-        }
-        const retry = anilistLoadRetry(error, autoRetries.current);
-        // Waiting out a rate limit is still loading: a click could only be refused.
-        const waitingOutLimit = retry?.rateLimited === true;
-        setLoadFailed(!waitingOutLimit);
-        if (retry) {
-          timer = window.setTimeout(() => {
-            autoRetries.current += 1;
-            setAttempt((a) => a + 1);
-          }, retry.delayMs);
-        }
-        return;
-      }
-      if (cancelled) return;
-      autoRetries.current = 0;
-      setEntryId(info.entry?.id ?? null);
-      setStatus(info.entry?.status ?? null);
-      setPrivacy(info.entry?.private ?? false);
-      setEntryLists(info.entry?.customLists ?? []);
-      setAvailableLists(info.customLists ?? []);
-      setReady(true);
-    })();
-    return () => {
-      cancelled = true;
-      if (timer != null) window.clearTimeout(timer);
-    };
-  }, [harborId, isConnected, attempt, trackerStatusVersion]);
-
-  if (!isConnected || unmapped) return null;
-  if (mediaId == null || !ready) {
+  if (load.state === "off" || load.state === "unmapped") return null;
+  if (load.state !== "ready") {
+    const failed = load.state === "failed";
     return (
       <button
         type="button"
-        disabled={!loadFailed}
-        onClick={() => {
-          autoRetries.current = 0;
-          setAttempt((value) => value + 1);
-        }}
+        disabled={!failed}
+        onClick={retry}
         className="flex h-12 shrink-0 items-center gap-2.5 rounded-full bg-canvas/80 px-5 text-[15px] text-ink-muted disabled:opacity-70"
       >
         <img src={anilistLogo} alt="" className="h-[18px] w-[18px] rounded-[3px]" />
-        {loadFailed ? t("Retry AniList") : t("Loading AniList...")}
+        {failed ? t("Retry AniList") : t("Loading AniList...")}
       </button>
     );
   }
+  return (
+    <AnilistEntryButton key={load.loadId} mediaId={load.mediaId} info={load.info} title={title} />
+  );
+}
+
+/** The loaded entry. Remounted by every load, so its state starts from that load's answer. */
+function AnilistEntryButton({
+  mediaId,
+  info,
+  title,
+}: {
+  mediaId: number;
+  info: ListEntryInfo;
+  title: string;
+}) {
+  const t = useT();
+  const [entryId, setEntryId] = useState<number | null>(info.entry?.id ?? null);
+  const [status, setStatus] = useState<MediaListStatus | null>(info.entry?.status ?? null);
+  const [privacy, setPrivacy] = useState(info.entry?.private ?? false);
+  const [entryLists, setEntryLists] = useState<string[]>(info.entry?.customLists ?? []);
+  const availableLists = info.customLists ?? [];
+  const [busy, setBusy] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
 
   const setTo = async (next: MediaListStatus) => {
     if (busy) return;

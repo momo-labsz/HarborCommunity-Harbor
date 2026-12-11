@@ -41,6 +41,7 @@ const ANIME_LIST_URL =
   "https://raw.githubusercontent.com/Anime-Lists/anime-lists/master/anime-list-master.xml";
 
 const ARM_KITSU_KEY = "harbor.armkitsucache.v4";
+const ARM_SOURCE_KEY = "harbor.armsourcecache.v1";
 const ANIDB_TVDB_KEY = "harbor.anidbtvdbcache.v2";
 const ARM_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 // A missing mapping is common right after a new cour is announced: the external
@@ -50,7 +51,8 @@ const ARM_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const ARM_NEG_TTL_MS = 6 * 60 * 60 * 1000;
 const XML_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
-type ArmKitsuEntry = { mal?: number; anidb?: number; anilist?: number; t: number };
+type ArmEntry = { mal?: number; anidb?: number; anilist?: number; t: number };
+type ArmSource = "kitsu" | "myanimelist" | "anidb";
 // ARM names the MyAnimeList id `myanimelist`; `mal` is read too in case it is ever sent.
 type ArmIds = { myanimelist?: number; mal?: number; anidb?: number; anilist?: number };
 const armMal = (j: ArmIds | null | undefined) => j?.myanimelist ?? j?.mal;
@@ -72,40 +74,52 @@ function readJson<T>(key: string, fallback: T): T {
   }
 }
 
-const inflightArm = new Map<number, Promise<ArmKitsuEntry | null>>();
-const armKitsuCache = mappingStore<ArmKitsuEntry>(ARM_KITSU_KEY);
+const inflightArm = new Map<string, Promise<ArmEntry | null>>();
+const armKitsuCache = mappingStore<ArmEntry>(ARM_KITSU_KEY);
+// Keyed `source:id`. These entries are only read for their AniList id.
+const armSourceCache = mappingStore<ArmEntry>(ARM_SOURCE_KEY);
 
-async function armFromKitsu(kitsuId: number): Promise<ArmKitsuEntry | null> {
-  await armKitsuCache.ready;
-  const hit = armKitsuCache.get(String(kitsuId));
-  const known = hit && (hit.anilist != null || hit.anidb != null || hit.mal != null);
+/** ARM's ids for an anime; null when ARM could not be asked, an entry without ids for a miss. */
+async function armEntry(source: ArmSource, id: number): Promise<ArmEntry | null> {
+  const store = source === "kitsu" ? armKitsuCache : armSourceCache;
+  const key = source === "kitsu" ? String(id) : `${source}:${id}`;
+  await store.ready;
+  const hit = store.get(key);
+  const known =
+    hit &&
+    (source === "kitsu"
+      ? hit.anilist != null || hit.anidb != null || hit.mal != null
+      : hit.anilist != null);
   if (hit && Date.now() - hit.t < (known ? ARM_TTL_MS : ARM_NEG_TTL_MS)) return hit;
-  const existing = inflightArm.get(kitsuId);
+  const flight = `${source}:${id}`;
+  const existing = inflightArm.get(flight);
   if (existing) return existing;
   const p = (async () => {
     try {
-      const r = await safeFetch(`${ARM}?source=kitsu&id=${kitsuId}`, {
+      const r = await safeFetch(`${ARM}?source=${source}&id=${id}`, {
         signal: AbortSignal.timeout(8_000),
       });
       if (!r.ok) return null;
       const j = (await r.json()) as ArmIds | null;
-      const entry: ArmKitsuEntry = {
+      const entry: ArmEntry = {
         mal: armMal(j),
         anidb: j?.anidb,
         anilist: j?.anilist,
         t: Date.now(),
       };
-      armKitsuCache.set(String(kitsuId), entry);
+      store.set(key, entry);
       return entry;
     } catch {
       return null;
     } finally {
-      inflightArm.delete(kitsuId);
+      inflightArm.delete(flight);
     }
   })();
-  inflightArm.set(kitsuId, p);
+  inflightArm.set(flight, p);
   return p;
 }
+
+const armFromKitsu = (kitsuId: number) => armEntry("kitsu", kitsuId);
 
 const EXT_KITSU_KEY = "harbor.extkitsucache.v2";
 const inflightExt = new Map<string, Promise<ExtLookup>>();
@@ -436,6 +450,57 @@ export async function kitsuToAnilist(
 }
 
 /**
+ * A lookup that a mapping service could not answer. `retryAfterMs` is set when
+ * that service will not be asked again before it has passed.
+ */
+export class AnimeMappingUnavailableError extends Error {
+  retryAfterMs?: number;
+
+  constructor(retryAfterMs?: number) {
+    super("anime mapping unavailable");
+    this.name = "AnimeMappingUnavailableError";
+    this.retryAfterMs = retryAfterMs;
+  }
+}
+
+/**
+ * Collects the services that could not be asked during one confirmed lookup.
+ * Any other error is the service answering with something unusable, which the
+ * best-effort lookups also take as "no id".
+ */
+function unheardServices() {
+  let unheard = false;
+  // ARM and Kitsu remember no failure: asking again soon may already answer.
+  let askableNow = false;
+  let wait: number | undefined;
+  return {
+    miss(error: unknown): null {
+      if (error instanceof AniZipUnavailableError) {
+        unheard = true;
+        wait = Math.max(wait ?? 0, error.retryAfterMs);
+      } else if (error instanceof KitsuUnavailableError) {
+        unheard = true;
+        askableNow = true;
+      }
+      return null;
+    },
+    armFailed() {
+      unheard = true;
+      askableNow = true;
+    },
+    /**
+     * null when every service answered; rejects when one was left unheard.
+     * Only AniZip remembers a failure, so its window is the wait only when it
+     * is the one service left unheard.
+     */
+    verdict(): null {
+      if (unheard) throw new AnimeMappingUnavailableError(askableNow ? undefined : wait);
+      return null;
+    },
+  };
+}
+
+/**
  * For callers that show the answer: null only when ARM, AniZip and Kitsu all
  * answered and none knows an AniList id. `kitsuToAnilist` in strict mode stops
  * at the first unreachable service and does not notice ARM failing; this one
@@ -444,20 +509,36 @@ export async function kitsuToAnilist(
 export async function kitsuToAnilistConfirmed(kitsuId: number): Promise<number | null> {
   const arm = await armFromKitsu(kitsuId);
   if (arm?.anilist != null) return arm.anilist;
-  let unheard = arm == null;
-  // Any other error is the service answering with something unusable, which
-  // the best-effort lookup also takes as "no id".
-  const miss = (error: unknown) => {
-    if (error instanceof AniZipUnavailableError || error instanceof KitsuUnavailableError)
-      unheard = true;
-    return null;
-  };
-  const az = await validatedKitsuAniZip(kitsuId, undefined, true).catch(miss);
+  const services = unheardServices();
+  if (arm == null) services.armFailed();
+  const az = await validatedKitsuAniZip(kitsuId, undefined, true).catch(services.miss);
   if (az?.mappings?.anilist_id != null) return az.mappings.anilist_id;
-  const external = await kitsuExternalIds(kitsuId, undefined, true).catch(miss);
+  const external = await kitsuExternalIds(kitsuId, undefined, true).catch(services.miss);
   if (external?.anilist != null) return external.anilist;
-  if (unheard) throw new Error("anime mapping unavailable");
-  return null;
+  return services.verdict();
+}
+
+/**
+ * Best-effort AniDB lookup for sync and watched marks, like `kitsuToAnilist`:
+ * null for a miss or a failure, and AniZip stays unasked when built-in
+ * metadata is off.
+ */
+export async function anidbToAnilist(anidbId: number): Promise<number | null> {
+  const arm = await armEntry("anidb", anidbId);
+  if (arm?.anilist != null) return arm.anilist;
+  const az = await aniZipByAnidb(anidbId).catch(() => null);
+  return az?.mappings?.anilist_id ?? null;
+}
+
+/** The same verdict for an AniDB id, which only ARM and AniZip map. */
+export async function anidbToAnilistConfirmed(anidbId: number): Promise<number | null> {
+  const arm = await armEntry("anidb", anidbId);
+  if (arm?.anilist != null) return arm.anilist;
+  const services = unheardServices();
+  if (arm == null) services.armFailed();
+  const az = await aniZipByAnidb(anidbId, undefined, true).catch(services.miss);
+  if (az?.mappings?.anilist_id != null) return az.mappings.anilist_id;
+  return services.verdict();
 }
 
 /**
@@ -573,6 +654,71 @@ export async function anidbToMal(anidbId: number): Promise<number | null> {
   if (viaArm != null) return viaArm;
   const az = await aniZipByAnidb(anidbId).catch(() => null);
   return az?.mappings?.mal_id ?? null;
+}
+
+const MAL_ANILIST_KEY = "harbor.malanilistcache.v1";
+const inflightMalAnilist = new Map<number, Promise<number | null>>();
+const malAnilistCache = mappingStore<{ anilist: number | null; t: number }>(MAL_ANILIST_KEY);
+
+const ANILIST_BY_MAL_QUERY = `query ($idMal: Int) { Media(idMal: $idMal, type: ANIME) { id } }`;
+
+// AniList's kept answer: undefined when there is none, or it is too old.
+async function keptAnilistOfMal(malId: number): Promise<number | null | undefined> {
+  await malAnilistCache.ready;
+  const hit = malAnilistCache.get(String(malId));
+  if (hit && Date.now() - hit.t < (hit.anilist == null ? ARM_NEG_TTL_MS : ARM_TTL_MS))
+    return hit.anilist;
+  return undefined;
+}
+
+// AniList's own answer. A failed request rejects and is not kept.
+async function anilistIdOfMal(malId: number): Promise<number | null> {
+  const kept = await keptAnilistOfMal(malId);
+  if (kept !== undefined) return kept;
+  const key = String(malId);
+  const existing = inflightMalAnilist.get(malId);
+  if (existing) return existing;
+  const p = (async () => {
+    try {
+      // Lazy: the AniList client is browser-only and must not enter every mapping graph.
+      const { anilistRequest, AnilistApiError } = await import("@/lib/anilist/client");
+      let anilist: number | null;
+      try {
+        const data = await anilistRequest<{ Media: { id: number } | null }>(ANILIST_BY_MAL_QUERY, {
+          idMal: malId,
+        });
+        anilist = data?.Media?.id ?? null;
+      } catch (error) {
+        if (!(error instanceof AnilistApiError && error.isNotFound)) throw error;
+        anilist = null;
+      }
+      malAnilistCache.set(key, { anilist, t: Date.now() });
+      return anilist;
+    } finally {
+      inflightMalAnilist.delete(malId);
+    }
+  })();
+  inflightMalAnilist.set(malId, p);
+  return p;
+}
+
+/**
+ * The AniList id of a MyAnimeList id, for callers that show the answer. AniList's
+ * kept answer comes first; then ARM and AniZip, which answer without spending
+ * AniList's request budget; AniList is asked only when neither knows. Its found
+ * id is kept 30 days and its "Not Found." 6 hours. Rejects when AniList had to
+ * be asked and could not be.
+ */
+export async function malToAnilistConfirmed(malId: number): Promise<number | null> {
+  const kept = await keptAnilistOfMal(malId);
+  if (kept !== undefined) return kept;
+  const arm = await armEntry("myanimelist", malId);
+  if (arm?.anilist != null) return arm.anilist;
+  // Not strict: AniList is asked when AniZip cannot be, so AniZip is only a
+  // shortcut and stays unasked when built-in metadata is off.
+  const az = await aniZipByMal(malId).catch(() => null);
+  if (az?.mappings?.anilist_id != null) return az.mappings.anilist_id;
+  return anilistIdOfMal(malId);
 }
 
 let imdbAnidbIndex: Record<string, number> | null = null;

@@ -3858,6 +3858,8 @@ const uiFallback: Record<string, string> = {
   "The host could not receive this request": "The host could not receive this request",
   "Retry AniList": "Retry AniList",
   "Loading AniList...": "Loading AniList...",
+  "Unable to resolve AniList entry. Retry.": "Unable to resolve AniList entry. Retry.",
+  "Unable to load AniList status. Retry.": "Unable to load AniList status. Retry.",
   "AniList update failed. Try again.": "AniList update failed. Try again.",
   "Show episode Jump button": "Show episode Jump button",
   "Show a floating shortcut to jump to an episode in long lists. Automatically hides during playback.":
