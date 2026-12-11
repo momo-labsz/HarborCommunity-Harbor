@@ -16,6 +16,7 @@ import {
   type ThemeId,
 } from "./player-chrome";
 import { t } from "@/lib/i18n";
+import { setItemWithRecovery } from "@/lib/storage-recovery";
 
 export type LayoutProfile = {
   id: string;
@@ -162,18 +163,14 @@ function writeDb(db: ProfileDb): SaveResult {
     };
   }
   try {
-    localStorage.setItem(PROFILE_DB_KEY, json);
-    return { ok: true };
+    if (setItemWithRecovery(PROFILE_DB_KEY, json)) return { ok: true };
+    return {
+      ok: false,
+      error: t(
+        "Your browser's storage is full. Remove custom icons or delete profiles to free up space, then try again.",
+      ),
+    };
   } catch (err) {
-    const name = err instanceof DOMException ? err.name : "";
-    if (name === "QuotaExceededError" || name === "NS_ERROR_DOM_QUOTA_REACHED") {
-      return {
-        ok: false,
-        error: t(
-          "Your browser's storage is full. Remove custom icons or delete profiles to free up space, then try again.",
-        ),
-      };
-    }
     return {
       ok: false,
       error:
