@@ -86,6 +86,7 @@ export function usePickHandler({
   debrids,
   isCached,
   seasonLock,
+  keepSeasonLock,
   p2pAutoConsent,
   streamMode,
   inSession,
@@ -118,6 +119,8 @@ export function usePickHandler({
   debrids: DebridStore[];
   isCached: (s: ScoredStream) => boolean;
   seasonLock: boolean;
+  /** Asked when a stream started by itself. True leaves the season's kept source as it is. */
+  keepSeasonLock?: (stream: ScoredStream) => boolean;
   p2pAutoConsent: boolean;
   streamMode: "both" | "addons" | "p2p";
   inSession: boolean;
@@ -485,7 +488,8 @@ export function usePickHandler({
             .map(([k]) => k),
         };
         savePlayback(meta.id, entry, episode?.season, episode?.episode);
-        if (seasonLock && episode) {
+        // A stream that started by itself replaces the kept source only when the lock lets it go.
+        if (seasonLock && episode && !(autoPickRef.current && keepSeasonLock?.(stream))) {
           const animeId = /^(kitsu|mal|anilist|anidb):/.test(meta.id);
           saveSeasonLock(meta.id, entry, animeId ? null : (episode.season ?? null), animeId);
         }

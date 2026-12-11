@@ -134,6 +134,7 @@ import { LeaveConfirmModal } from "@/components/player/leave-confirm-modal";
 import { HdrStageBridge } from "./player/hdr-stage-bridge";
 import { setSkipSegmentsView } from "@/lib/skip-intro/segment-store";
 import { markStreamDead, STUB_TTL_MS } from "@/lib/dead-streams";
+import { saveChosenSeasonSource } from "@/lib/season-lock";
 import type { VolumeIndicatorState } from "@/components/player/volume-indicator";
 import type { SpeedIndicatorState } from "@/components/player/speed-indicator";
 import type { ToastInfo } from "@/views/addons/addons-types";
@@ -542,6 +543,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     src,
     snap,
     debrids,
+    onSourceChosen: settings.seasonSourceLock ? saveChosenSeasonSource : undefined,
   });
   activeUrlRef.current = liveUrl !== src.url ? liveUrl : (transcodedUrl ?? src.url);
   const activeMediaSrc = useMemo(

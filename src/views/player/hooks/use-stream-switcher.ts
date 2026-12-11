@@ -6,7 +6,7 @@ import { isLivePlaybackSrc } from "@/lib/player/live-src";
 import { pinPickerCache, unpinPickerCache } from "@/lib/picker-cache";
 import { readResumeMs } from "@/lib/resume";
 import { SHORT_PLAYBACK_SEC } from "@/lib/dead-streams";
-import { savePlayback } from "@/lib/playback-history";
+import { savePlayback, type PlaybackEntry } from "@/lib/playback-history";
 import { resolveStream } from "@/lib/streams/resolve";
 import type { ScoredStream } from "@/lib/streams/types";
 import { registerStreamProxy, unregisterStreamProxy } from "@/lib/stream-proxy";
@@ -15,6 +15,12 @@ import { resolvePlaybackRedirect } from "@/lib/streams/playback-redirect";
 import type { PlayerSrc } from "@/lib/view";
 import type { DebridStore } from "@/lib/debrid/types";
 
+type ChosenSourceHandler = (
+  meta: PlayerSrc["meta"],
+  episode: PlayerSrc["episode"],
+  entry: Omit<PlaybackEntry, "savedAt">,
+) => void;
+
 let checkShownThisSession = false;
 
 export function useStreamSwitcher(params: {
@@ -22,10 +28,14 @@ export function useStreamSwitcher(params: {
   src: PlayerSrc;
   snap: PlayerSnapshot;
   debrids: DebridStore[];
+  /** Told the source of a switch once the player has taken it. */
+  onSourceChosen?: ChosenSourceHandler;
 }) {
   const { bridgeRef, src, snap, debrids } = params;
   const snapRef = useRef(snap);
   snapRef.current = snap;
+  const onSourceChosenRef = useRef(params.onSourceChosen);
+  onSourceChosenRef.current = params.onSourceChosen;
   // An in-place episode change keeps this hook mounted, so a swap reads the current episode, not the first one.
   const srcRef = useRef(src);
   srcRef.current = src;
@@ -204,28 +214,25 @@ export function useStreamSwitcher(params: {
           .map(([k]) => k),
       });
       if (src.meta.id && !src.meta.id.startsWith("iptv:")) {
-        savePlayback(
-          src.meta.id,
-          {
-            infoHash: stream.infoHash ?? null,
-            fileIdx: r.data.fileIdx ?? stream.fileIdx ?? null,
-            addonId: stream.addonId ?? null,
-            url: r.data.url,
-            title: src.meta.name,
-            parsedTitle: stream.parsedTitle ?? null,
-            resolution: stream.resolution ?? null,
-            releaseGroup: stream.releaseGroupNormalized ?? null,
-            source: stream.source ?? null,
-            audioLanguages: stream.audioLanguages ?? null,
-            size: stream.size ?? null,
-            bingeGroup: stream.behaviorHints?.bingeGroup ?? null,
-            cachedSlugs: Object.entries(stream.cached ?? {})
-              .filter(([, v]) => v === true)
-              .map(([k]) => k),
-          },
-          src.episode?.season,
-          src.episode?.episode,
-        );
+        const entry = {
+          infoHash: stream.infoHash ?? null,
+          fileIdx: r.data.fileIdx ?? stream.fileIdx ?? null,
+          addonId: stream.addonId ?? null,
+          url: r.data.url,
+          title: src.meta.name,
+          parsedTitle: stream.parsedTitle ?? null,
+          resolution: stream.resolution ?? null,
+          releaseGroup: stream.releaseGroupNormalized ?? null,
+          source: stream.source ?? null,
+          audioLanguages: stream.audioLanguages ?? null,
+          size: stream.size ?? null,
+          bingeGroup: stream.behaviorHints?.bingeGroup ?? null,
+          cachedSlugs: Object.entries(stream.cached ?? {})
+            .filter(([, v]) => v === true)
+            .map(([k]) => k),
+        };
+        savePlayback(src.meta.id, entry, src.episode?.season, src.episode?.episode);
+        onSourceChosenRef.current?.(src.meta, src.episode, entry);
       }
       setSwapResolvingKey(null);
       setSwitcherOpen(false);

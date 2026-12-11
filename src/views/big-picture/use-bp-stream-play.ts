@@ -7,6 +7,7 @@ import type { ScoredStream } from "@/lib/streams/types";
 import { useTogether } from "@/lib/together/provider";
 import { useView, type PlayEpisode, type PlayerSrc } from "@/lib/view";
 import { isLivePlaybackSrc } from "@/lib/player/live-src";
+import { keepSeasonLockOnAutomaticPlay } from "@/lib/season-lock";
 import { playError, streamIdentity, type PickerError } from "@/views/play-picker/picker-utils";
 import {
   streamMatchesRememberedSource,
@@ -167,6 +168,13 @@ export function useBpStreamPlay(params: {
     [settings.subtitlePreselect, inSession, openPlayer],
   );
 
+  const keepSeasonLock = useCallback(
+    (stream: ScoredStream) =>
+      !!episode &&
+      // A room guest's start on the host's source never tried the kept source.
+      keepSeasonLockOnAutomaticPlay(meta, episode, stream, { roomGuest: !!hostSourceForMedia }),
+    [meta, episode, hostSourceForMedia],
+  );
   const { onPlay, abortResolve, debridDown, resetDebridDown, p2pConfirm, confirmP2p, cancelP2p } =
     usePickHandler({
       meta,
@@ -177,6 +185,7 @@ export function useBpStreamPlay(params: {
       debrids: s.debrids,
       isCached: s.isCached,
       seasonLock,
+      keepSeasonLock,
       p2pAutoConsent,
       streamMode: settings.streamMode,
       inSession,
