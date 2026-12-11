@@ -2,7 +2,6 @@ import { malRequest } from "./client";
 import { activeProfileId } from "@/lib/active-profile-id";
 import { getSession, subscribeSession } from "./session";
 import type { MalListStatus } from "./types";
-import { safeFetch } from "@/lib/safe-fetch";
 
 // Share list-status reads across the details button, overflow menu and
 // episode-progress hooks. Failed reads are never cached.
@@ -45,41 +44,20 @@ function leadingInt(value: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-async function anilistToMal(anilistId: number): Promise<number | null> {
-  try {
-    const res = await safeFetch("https://graphql.anilist.co", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({
-        query: "query ($id: Int) { Media(id: $id, type: ANIME) { idMal } }",
-        variables: { id: anilistId },
-      }),
-    });
-    if (!res.ok) return null;
-    const json: unknown = await res.json();
-    return (json as { data?: { Media?: { idMal: number | null } } })?.data?.Media?.idMal ?? null;
-  } catch {
-    return null;
-  }
-}
-
 export async function resolveMalMediaId(harborId: string): Promise<number | null> {
   if (harborId.startsWith("mal:")) return leadingInt(harborId.slice(4));
   if (harborId.startsWith("anilist:")) {
     const id = leadingInt(harborId.slice(8));
     if (id == null) return null;
-    const { anilistToMal: mappedAnilistToMal } = await import("@/lib/providers/anime-mapping");
-    const viaMap = await mappedAnilistToMal(id).catch(() => null);
-    return viaMap ?? anilistToMal(id);
+    // The mapping asks ARM and AniZip before AniList, through the shared rate-limited client.
+    const { anilistToMal } = await import("@/lib/providers/anime-mapping");
+    return anilistToMal(id).catch(() => null);
   }
   if (harborId.startsWith("kitsu:")) {
     const id = leadingInt(harborId.slice(6));
     if (id == null) return null;
-    const { kitsuToMal, kitsuToAnilist } = await import("@/lib/providers/anime-mapping");
-    const direct = await kitsuToMal(id).catch(() => null);
-    if (direct != null) return direct;
-    const anilistId = await kitsuToAnilist(id).catch(() => null);
-    return anilistId != null ? anilistToMal(anilistId) : null;
+    const { kitsuToMal } = await import("@/lib/providers/anime-mapping");
+    return kitsuToMal(id).catch(() => null);
   }
   return null;
 }

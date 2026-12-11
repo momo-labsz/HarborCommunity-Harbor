@@ -40,7 +40,7 @@ const ARM = "https://relations.yuna.moe/api/ids";
 const ANIME_LIST_URL =
   "https://raw.githubusercontent.com/Anime-Lists/anime-lists/master/anime-list-master.xml";
 
-const ARM_KITSU_KEY = "harbor.armkitsucache.v3";
+const ARM_KITSU_KEY = "harbor.armkitsucache.v4";
 const ANIDB_TVDB_KEY = "harbor.anidbtvdbcache.v2";
 const ARM_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 // A missing mapping is common right after a new cour is announced: the external
@@ -51,6 +51,9 @@ const ARM_NEG_TTL_MS = 6 * 60 * 60 * 1000;
 const XML_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 type ArmKitsuEntry = { mal?: number; anidb?: number; anilist?: number; t: number };
+// ARM names the MyAnimeList id `myanimelist`; `mal` is read too in case it is ever sent.
+type ArmIds = { myanimelist?: number; mal?: number; anidb?: number; anilist?: number };
+const armMal = (j: ArmIds | null | undefined) => j?.myanimelist ?? j?.mal;
 
 type AnidbMapCache = {
   tvdb: Record<string, number>;
@@ -75,7 +78,8 @@ const armKitsuCache = mappingStore<ArmKitsuEntry>(ARM_KITSU_KEY);
 async function armFromKitsu(kitsuId: number): Promise<ArmKitsuEntry | null> {
   await armKitsuCache.ready;
   const hit = armKitsuCache.get(String(kitsuId));
-  if (hit && Date.now() - hit.t < ARM_TTL_MS) return hit;
+  const known = hit && (hit.anilist != null || hit.anidb != null || hit.mal != null);
+  if (hit && Date.now() - hit.t < (known ? ARM_TTL_MS : ARM_NEG_TTL_MS)) return hit;
   const existing = inflightArm.get(kitsuId);
   if (existing) return existing;
   const p = (async () => {
@@ -84,9 +88,9 @@ async function armFromKitsu(kitsuId: number): Promise<ArmKitsuEntry | null> {
         signal: AbortSignal.timeout(8_000),
       });
       if (!r.ok) return null;
-      const j = (await r.json()) as { mal?: number; anidb?: number; anilist?: number };
+      const j = (await r.json()) as ArmIds | null;
       const entry: ArmKitsuEntry = {
-        mal: j?.mal,
+        mal: armMal(j),
         anidb: j?.anidb,
         anilist: j?.anilist,
         t: Date.now(),
@@ -489,7 +493,7 @@ export async function kitsuToMal(kitsuId: number, maxAge?: number): Promise<numb
   return anilistToMal(anilistId).catch(() => null);
 }
 
-const ARM_SRC_KEY = "harbor.armsrcmalcache.v2";
+const ARM_SRC_KEY = "harbor.armsrcmalcache.v3";
 const inflightArmSrc = new Map<string, Promise<number | null>>();
 const armSrcCache = mappingStore<{ mal: number | null; t: number }>(ARM_SRC_KEY);
 
@@ -497,7 +501,7 @@ async function armSourceToMal(source: "anilist" | "anidb", id: number): Promise<
   await armSrcCache.ready;
   const key = `${source}:${id}`;
   const hit = armSrcCache.get(key);
-  if (hit && Date.now() - hit.t < ARM_TTL_MS) return hit.mal;
+  if (hit && Date.now() - hit.t < (hit.mal == null ? ARM_NEG_TTL_MS : ARM_TTL_MS)) return hit.mal;
   const existing = inflightArmSrc.get(key);
   if (existing) return existing;
   const p = (async () => {
@@ -506,9 +510,8 @@ async function armSourceToMal(source: "anilist" | "anidb", id: number): Promise<
         signal: AbortSignal.timeout(8_000),
       });
       if (!r.ok) return null;
-      const j = (await r.json()) as { mal?: number };
-      const mal = j?.mal ?? null;
-      if (mal != null) armSrcCache.set(key, { mal, t: Date.now() });
+      const mal = armMal((await r.json()) as ArmIds | null) ?? null;
+      armSrcCache.set(key, { mal, t: Date.now() });
       return mal;
     } catch {
       return null;
