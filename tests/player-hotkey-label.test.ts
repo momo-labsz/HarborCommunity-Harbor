@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 import * as hotkeys from "../src/lib/hotkeys.ts";
 
-function loadLabel(overrides: Record<string, string>) {
+function loadLabel(overrides: Record<string, string>, settings: Record<string, unknown> = {}) {
   const compiled = ts.transpileModule(
     readFileSync("src/components/player/transport/hotkey-label.tsx", "utf8"),
     {
@@ -22,7 +22,16 @@ function loadLabel(overrides: Record<string, string>) {
     react: React,
     "react/jsx-runtime": jsxRuntime,
     "@/lib/hotkeys": hotkeys,
-    "@/lib/settings": { useSettings: () => ({ settings: { hotkeys: overrides } }) },
+    "@/lib/settings": {
+      useSettings: () => ({
+        settings: {
+          hotkeys: overrides,
+          playerHotkeyTooltipsEnabled: true,
+          playerHotkeyTooltipHidden: [],
+          ...settings,
+        },
+      }),
+    },
   };
   const exports = {} as typeof import("../src/components/player/transport/hotkey-label");
   new Function("require", "exports", compiled)((name: string) => {
@@ -57,4 +66,22 @@ test("an action without a key shows the plain label", () => {
     React.createElement(React.Fragment, null, withHotkey("Half speed", "playerHalfSpeed")),
   );
   assert.equal(html, "Half speed");
+});
+
+test("a tooltip hides the shortcut when that hotkey is hidden", () => {
+  const withHotkey = loadLabel({}, { playerHotkeyTooltipHidden: ["playerScreenshot"] });
+  const html = renderToStaticMarkup(
+    React.createElement(React.Fragment, null, withHotkey("Screenshot", "playerScreenshot")),
+  );
+  assert.equal(text(html), "Screenshot");
+  assert.doesNotMatch(html, /<kbd/);
+});
+
+test("a tooltip hides shortcuts when player tooltips are disabled", () => {
+  const withHotkey = loadLabel({}, { playerHotkeyTooltipsEnabled: false });
+  const html = renderToStaticMarkup(
+    React.createElement(React.Fragment, null, withHotkey("Screenshot", "playerScreenshot")),
+  );
+  assert.equal(text(html), "Screenshot");
+  assert.doesNotMatch(html, /<kbd/);
 });

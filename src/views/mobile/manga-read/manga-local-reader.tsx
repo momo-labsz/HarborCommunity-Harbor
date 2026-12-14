@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ShieldCheck } from "lucide-react";
+import { Moon, ShieldCheck, X } from "lucide-react";
+import { useNightReading } from "@/lib/manga/use-night-reading";
+import { NightReadingSettings } from "@/views/manga/manga-reader/night-reading-settings";
 import { readingScope, canReplayReadingPosition } from "@/lib/remote/manga-devices";
 import { viewportReadingPosition } from "@/lib/manga/reading-position";
 import { useT } from "@/lib/i18n";
@@ -47,6 +49,8 @@ export function MangaLocalReader({ onExit }: { onExit: () => void }) {
     m ? mapDesktopMode(m.mode) : loadLocalMode("strip"),
   );
   const [chromeHidden, setChromeHidden] = useState(false);
+  const night = useNightReading("harbor.localreader.nightReading.v1");
+  const [nightOpen, setNightOpen] = useState(false);
   const { fullscreen, toggleFullscreen, exitFullscreen } = useReaderFullscreen(
     Boolean(m?.open),
     setChromeHidden,
@@ -360,6 +364,7 @@ export function MangaLocalReader({ onExit }: { onExit: () => void }) {
   return (
     <div
       ref={rootRef}
+      style={night.style}
       onPointerDownCapture={(e) => {
         if (mode === "book" && (e.target as Element).closest(".harbor-flipbook")) {
           bookIntent.current = true;
@@ -523,10 +528,50 @@ export function MangaLocalReader({ onExit }: { onExit: () => void }) {
               )}
             </>
           }
-          options={<RemoteUpscaleControl compact />}
+          options={
+            <div className="flex items-center justify-center gap-2">
+              <RemoteUpscaleControl compact />
+              <button
+                type="button"
+                aria-label={t("Night reading")}
+                aria-expanded={nightOpen}
+                onClick={() => setNightOpen((v) => !v)}
+                className={`grid h-10 w-10 shrink-0 place-items-center rounded-full bg-elevated/80 ring-1 ring-edge-soft ${night.active ? "text-accent" : "text-ink-muted"}`}
+              >
+                <Moon size={19} />
+              </button>
+            </div>
+          }
         />
       </div>
 
+      {nightOpen && !chromeHidden && (
+        <div
+          className="absolute inset-0 z-40 flex items-end justify-center bg-black/40 p-4"
+          onClick={() => setNightOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-label={t("Night reading")}
+            aria-modal="true"
+            className="w-full max-w-md max-h-[85%] overflow-y-auto rounded-3xl border border-edge-soft bg-raised p-5 shadow-xl"
+            style={{ marginBottom: "env(safe-area-inset-bottom, 0px)" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-2 flex justify-end">
+              <button
+                type="button"
+                aria-label={t("Close")}
+                onClick={() => setNightOpen(false)}
+                className="grid h-9 w-9 place-items-center rounded-full bg-elevated text-ink-muted"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <NightReadingSettings night={night} />
+          </div>
+        </div>
+      )}
       {(!chromeHidden || autoScroll.state.running) && !waiting && (
         <div
           className="absolute start-4 z-30"

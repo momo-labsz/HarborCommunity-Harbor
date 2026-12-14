@@ -73,6 +73,7 @@ import gameCompanion from "./hi/game-companion";
 import gameWow from "./hi/game-wow";
 import gameSearch from "./hi/game-search";
 import mediaStart from "./hi/media-start";
+import christmas from "./hi/christmas";
 import spooktober from "./hi/spooktober";
 import listenTogether from "./hi/listen-together";
 import music from "./hi/music";
@@ -272,6 +273,7 @@ const hi: Record<string, string> = {
   "games.cache.price": "मौजूदा कीमत देखने के लिए Steam खोलें।",
   ...mediaStart,
   ...spooktober,
+  ...christmas,
   ...videoCast,
   ...castStudio,
   ...externalAudio,

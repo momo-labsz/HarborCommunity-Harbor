@@ -1,4 +1,11 @@
 const settingsRefinements: Record<string, string> = {
+  "Lock controls": "قفل عناصر التحكم",
+  "Change these in Settings.": "يمكنك تغيير ذلك من الإعدادات.",
+  "Hide shortcut in tooltip": "إخفاء الاختصار في التلميح",
+  "Show shortcut in tooltip": "إظهار الاختصار في التلميح",
+  "Show player shortcuts in tooltips": "إظهار اختصارات مشغل الفيديو في التلميحات",
+  "Display player shortcuts in tooltips throughout the player.":
+    "اعرض اختصارات مشغل الفيديو في التلميحات في جميع أنحاء مشغل الفيديو.",
   "Prefer IMDb IDs for anime": "تفضيل معرّفات IMDb للأنمي",
   "Use IMDb IDs for anime stream searches when a verified mapping is available. Otherwise, use the usual anime IDs.":
     "استخدم معرّفات IMDb للبحث عن بث الأنمي عند توفر ربط موثّق. وإلا، استخدم معرّفات الأنمي المعتادة.",

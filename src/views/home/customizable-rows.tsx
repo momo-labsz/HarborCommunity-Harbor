@@ -23,6 +23,7 @@ type Translate = (key: string, vars?: Record<string, string | number>) => string
 
 const BUILT_IN_HOME_ROW_TITLES: Readonly<Record<string, string>> = {
   "library-groups": "My Groups",
+  "christmas-picks": "Christmas Picks",
   "tmdb-trending-movies": "Trending This Week",
   "tmdb-now-playing": "In Theaters Now",
   "tmdb-popular-movies": "Popular Movies",

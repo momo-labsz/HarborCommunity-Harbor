@@ -74,6 +74,7 @@ import gameCompanion from "./ja/game-companion";
 import gameWow from "./ja/game-wow";
 import gameSearch from "./ja/game-search";
 import mediaStart from "./ja/media-start";
+import christmas from "./ja/christmas";
 import spooktober from "./ja/spooktober";
 import listenTogether from "./ja/listen-together";
 import music from "./ja/music";
@@ -302,6 +303,7 @@ const ja: Record<string, string> = {
   "games.cache.price": "現在の価格はSteamで確認してください。",
   ...mediaStart,
   ...spooktober,
+  ...christmas,
   ...videoCast,
   ...castStudio,
   ...externalAudio,

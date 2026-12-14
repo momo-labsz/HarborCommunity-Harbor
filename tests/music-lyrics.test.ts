@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
 import * as yaml from "yaml";
+import { alignNativeLyrics } from "../src/lib/music/native-lyric-alignment";
 
 type Lyrics = typeof import("../src/lib/music/lyrics.ts");
 
@@ -49,6 +50,7 @@ function build(
   new Function("require", "module", "exports", output)(
     (name: string) => {
       if (name === "yaml") return yaml;
+      if (name === "./native-lyric-alignment") return { alignNativeLyrics };
       if (name === "./source-version")
         return {
           backingTrackVersion: (track: { title: string; version?: string }) =>
@@ -1057,6 +1059,110 @@ test("explicit bilingual titles and artist credits work in either script", async
   }
 });
 
+test("bilingual video titles discover the original recording even when apostrophes were lost", async () => {
+  const title = "\uccb4\ud3ec\ud558\uaca0\uc5b4 (You re Under Arrest)";
+  const requested = track({ title, artist: "ILLIT", durationSeconds: 190, mediaKind: "video" });
+  const row = {
+    trackName: "You're Under Arrest",
+    artistName: "ILLIT",
+    albumName: "You're Under Arrest",
+    duration: 189,
+    syncedLyrics: "[00:04]Correct recording",
+  };
+  const { lyrics, calls } = build(async (url) => {
+    const q = new URL(url).searchParams;
+    if (q.get("track_name") === "You re Under Arrest") {
+      return ok([
+        {
+          ...row,
+          trackName: "you re under arrest",
+          albumName: "Remixes",
+          duration: 181,
+          syncedLyrics: "[00:04]Wrong remix",
+        },
+      ]);
+    }
+    if (q.get("q")?.toLowerCase() === "illit under arrest") {
+      return ok([
+        {
+          ...row,
+          trackName: "You're Under Arrest (Hyper Remix)",
+          duration: 190,
+          syncedLyrics: "[00:04]Wrong remix",
+        },
+        {
+          ...row,
+          artistName: "Another artist",
+          duration: 190,
+          syncedLyrics: "[00:04]Wrong artist",
+        },
+        {
+          ...row,
+          trackName: "You're Under Arrest (Live)",
+          duration: 190,
+          syncedLyrics: "[00:04]Wrong live version",
+        },
+        { ...row, duration: 182, syncedLyrics: "[00:04]Wrong duration" },
+        { ...row, duration: 190, syncedLyrics: null, plainLyrics: "Unsynced recording" },
+        row,
+      ]);
+    }
+    return ok([]);
+  });
+  assert.deepEqual(await lyrics.loadTrackLyrics(requested), [{ at: 4, text: "Correct recording" }]);
+  assert.ok(
+    calls.some((url) => new URL(url).searchParams.get("q")?.toLowerCase() === "illit under arrest"),
+  );
+  assert.ok(calls.filter((url) => new URL(url).searchParams.has("q")).length <= 2);
+  assert.equal(requested.title, title);
+});
+
+test("bilingual broad discovery still rejects wrong recordings", async () => {
+  const { lyrics } = build(async (url) =>
+    ok(
+      new URL(url).searchParams.has("q")
+        ? [
+            {
+              trackName: "You're Under Arrest (Remix)",
+              artistName: "ILLIT",
+              duration: 190,
+              syncedLyrics: "[00:04]Wrong remix",
+            },
+            {
+              trackName: "You're Under Arrest",
+              artistName: "ILLIT",
+              duration: 181,
+              syncedLyrics: "[00:04]Wrong duration",
+            },
+            {
+              trackName: "You're Under Arrest",
+              artistName: "Other Artist",
+              duration: 190,
+              syncedLyrics: "[00:04]Wrong artist",
+            },
+            {
+              trackName: "Under Arrest",
+              artistName: "ILLIT",
+              duration: 190,
+              syncedLyrics: "[00:04]Different song",
+            },
+          ]
+        : [],
+    ),
+  );
+  assert.equal(
+    await lyrics.loadTrackLyrics(
+      track({
+        title: "\uccb4\ud3ec\ud558\uaca0\uc5b4 (You re Under Arrest)",
+        artist: "ILLIT",
+        durationSeconds: 190,
+        mediaKind: "video",
+      }),
+    ),
+    null,
+  );
+});
+
 test("Arabic romanized title and artist require independently matching album", async () => {
   const title = "\u0628\u0634\u0631\u0629 \u062e\u064a\u0631",
     artist = "\u062d\u0633\u064a\u0646 \u0627\u0644\u062c\u0633\u0645\u064a";
@@ -1593,4 +1699,176 @@ test("disabling NetEase cancels an outstanding fallback and prevents stale resul
   assert.equal(await result, null);
   assert.ok(observed?.aborted);
   assert.equal(await lyrics.loadTrackLyrics(track()), null);
+});
+
+test("native translation source aligns words instead of changing the selected recording timing", async () => {
+  const source = [
+    { at: 3, text: "annyeonghaseyo", words: [{ at: 3, text: "annyeonghaseyo" }] },
+    { at: 8, text: "oneul nalssi joayo" },
+    { at: 10, text: "" },
+    { at: 12, text: "Hello my friend" },
+    { at: 15, text: "hamkke georeoyo" },
+    { at: 19, text: "dasi mannayo" },
+  ];
+  const native = [
+    "[00:01]\uc548\ub155\ud558\uc138\uc694",
+    "[00:02]\uc624\ub298 \ub0a0\uc528 \uc88b\uc544\uc694",
+    "[00:03]Hello my friend",
+    "[00:04]\ud568\uaed8 \uac78\uc5b4\uc694",
+    "[00:05]\ub2e4\uc2dc \ub9cc\ub098\uc694",
+  ].join("\n");
+  const { lyrics, calls } = build(async () =>
+    ok([
+      {
+        trackName: "Example Song (Remix)",
+        artistName: "Artist",
+        duration: 190,
+        syncedLyrics: native,
+      },
+      { trackName: "Example Song", artistName: "Other", duration: 190, syncedLyrics: native },
+      { trackName: "Example Song", artistName: "Artist", duration: 180, syncedLyrics: native },
+    ]),
+  );
+  const prepared = await lyrics.prepareLyricTranslation(
+    track({ title: "Example Song", artist: "Artist", durationSeconds: 190 }),
+    source,
+  );
+  assert.equal(calls.length, 1);
+  assert.deepEqual(
+    prepared.map((line) => line.at),
+    source.map((line) => line.at),
+  );
+  assert.deepEqual(prepared[0]?.words, source[0]?.words);
+  assert.equal(prepared[0]?.text, "\uc548\ub155\ud558\uc138\uc694");
+  assert.equal(prepared[2]?.text, "");
+  assert.equal(prepared[3]?.text, "Hello my friend");
+  assert.equal(prepared[5]?.text, "\ub2e4\uc2dc \ub9cc\ub098\uc694");
+  assert.equal(source[0]?.text, "annyeonghaseyo");
+});
+
+test("native translation discovery rejects wrong tracks and preserves the original when unavailable", async () => {
+  const source = [
+    { at: 0, text: "annyeonghaseyo" },
+    { at: 2, text: "dasi mannayo" },
+    { at: 4, text: "hamkke georeoyo" },
+  ];
+  const native =
+    "[00:01]\uc548\ub155\ud558\uc138\uc694\n[00:02]\ub2e4\uc2dc \ub9cc\ub098\uc694\n[00:04]\ud568\uaed8 \uac78\uc5b4\uc694";
+  const requested = track({ title: "Example Song", artist: "Artist", durationSeconds: 190 });
+  const { lyrics, calls } = build(async () =>
+    ok([
+      {
+        trackName: "Example Song (Remix)",
+        artistName: "Artist",
+        duration: 190,
+        syncedLyrics: native,
+      },
+      { trackName: "Example Song", artistName: "Other", duration: 190, syncedLyrics: native },
+      { trackName: "Example Song", artistName: "Artist", duration: 150, syncedLyrics: native },
+    ]),
+  );
+  assert.equal(await lyrics.prepareLyricTranslation(requested, source), source);
+  const originalNative = [{ at: 0, text: "\uc548\ub155" }];
+  assert.equal(await lyrics.prepareLyricTranslation(requested, originalNative), originalNative);
+  assert.equal(calls.length, 1);
+  const offline = build(async () => ({ ok: false, status: 403 }));
+  assert.equal(await offline.lyrics.prepareLyricTranslation(requested, source), source);
+});
+
+test("native alignment rejects unrelated lines and permits an explicitly merged line", () => {
+  const source = [
+    { text: "annyeonghaseyo" },
+    { text: "oneul nalssi joayo" },
+    { text: "dasi mannayo" },
+  ];
+  const native = [
+    { text: "\uc548\ub155\ud558\uc138\uc694" },
+    { text: "\uc624\ub298 \ub0a0\uc528" },
+    { text: "\uc88b\uc544\uc694" },
+    { text: "\ub2e4\uc2dc \ub9cc\ub098\uc694" },
+  ];
+  assert.deepEqual(alignNativeLyrics(source, native), [
+    "\uc548\ub155\ud558\uc138\uc694",
+    "\uc624\ub298 \ub0a0\uc528 \uc88b\uc544\uc694",
+    "\ub2e4\uc2dc \ub9cc\ub098\uc694",
+  ]);
+  assert.equal(
+    alignNativeLyrics(
+      [{ text: "A different song" }, { text: "Nothing alike" }, { text: "Good evening" }],
+      native,
+    ),
+    null,
+  );
+});
+
+test("parallel original and romanized Japanese rows collapse at identical timestamps", () => {
+  const { lyrics } = build(async () => ok(null));
+  const pairs = [
+    ["\u671d\u306e\u5149", "asa no hikari"],
+    ["\u7a93\u3092\u958b\u304f", "mado o hiraku"],
+    ["\u4e00\u7dd2\u306b\u884c\u3053\u3046", "issho ni ikou"],
+    ["\u307e\u305f\u660e\u65e5", "mata ashita"],
+  ];
+  const input = pairs
+    .flatMap(([native, roman], i) => [`[00:0${i + 1}]${native}`, `[00:0${i + 1}]${roman}`])
+    .join("\n");
+  assert.deepEqual(
+    lyrics.parseLrc(input),
+    pairs.map(([text], i) => ({ at: i + 1, text })),
+  );
+  const isolated = "[00:01]\u671d\u306e\u5149\n[00:01]Hello\n[00:02]World";
+  assert.equal(lyrics.parseLrc(isolated).length, 3);
+});
+
+test("Hindi alignment splits merged native lyrics without altering source timestamps", async () => {
+  const source = [
+    { at: 2, text: "mera dil yahan hai" },
+    { at: 4, text: "tum mere dost ho" },
+    { at: 6, text: "aaj hum ghar chale" },
+    { at: 9, text: "phir milenge kal" },
+  ];
+  const native = [
+    "\u092e\u0947\u0930\u093e \u0926\u093f\u0932 \u092f\u0939\u093e\u0901 \u0939\u0948",
+    "\u0924\u0941\u092e \u092e\u0947\u0930\u0947 \u0926\u094b\u0938\u094d\u0924 \u0939\u094b",
+    "\u0906\u091c \u0939\u092e \u0918\u0930 \u091a\u0932\u0947",
+    "\u092b\u093f\u0930 \u092e\u093f\u0932\u0947\u0902\u0917\u0947 \u0915\u0932",
+  ];
+  const merged = [{ text: native[0] + " " + native[1] }, { text: native[2] }, { text: native[3] }];
+  assert.deepEqual(alignNativeLyrics(source, merged), native);
+  const { lyrics, calls } = build(async (url) =>
+    ok(
+      new URL(url).searchParams.get("q") === "Example Song"
+        ? [
+            {
+              trackName: "Example Song",
+              artistName: "Wrong Artist",
+              duration: 190,
+              plainLyrics: merged.map((x) => x.text).join("\n"),
+            },
+            {
+              trackName: "Example Song",
+              artistName: "Artist",
+              duration: 190,
+              plainLyrics: merged.map((x) => x.text).join("\n"),
+            },
+          ]
+        : [],
+    ),
+  );
+  const prepared = await lyrics.prepareLyricTranslation(
+    track({ title: "Example Song", artist: "Artist", durationSeconds: 190 }),
+    source,
+  );
+  assert.deepEqual(
+    prepared,
+    source.map((line, i) => ({ ...line, text: native[i] })),
+  );
+  assert.equal(calls.length, 2);
+  assert.equal(
+    alignNativeLyrics(
+      [{ text: "we see the stars" }, { text: "walking down the road" }, { text: "morning sky" }],
+      merged,
+    ),
+    null,
+  );
 });

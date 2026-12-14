@@ -15,10 +15,10 @@ import { planChapterBestHeight, type ChapterSample } from "@/lib/manga/upscale/c
 import { shouldUpscale, MAX_GPU_PAGE_PIXELS } from "@/lib/manga/upscale/eligibility";
 import { classifyMangaBitmap } from "@/lib/manga/upscale/page-color";
 import { PreparedChapters } from "@/lib/manga/prepared-chapters";
-import { detectWebtoon, measureSpreadAspects } from "./reader-utils";
+import { knownPageAspect, measureSpreadAspects } from "./reader-utils";
 import type { MangaPage } from "@/lib/manga/plugins/adapter";
 
-type PreparedChapter = { pages: MangaPage[]; autoLong: boolean; aspects?: number[] };
+type PreparedChapter = { pages: MangaPage[]; autoLong?: boolean; aspects?: number[] };
 const preparedChapters = new PreparedChapters<PreparedChapter>();
 const preparedKey = (profile: string, manga: string, chapter: string) =>
   JSON.stringify([profile, manga, chapter]);
@@ -29,8 +29,8 @@ export function takePreparedReaderChapter(
   chapter: string,
 ): PreparedChapter | undefined {
   const prepared = preparedChapters.take(preparedKey(profile, manga, chapter));
-  const first = prepared?.pages[0];
-  return first && cachedChapterImage(first.url, first.headers) ? prepared : undefined;
+  // Page descriptors remain useful even if a warm image failed or was evicted.
+  return prepared;
 }
 
 /** Warm compressed original bytes sequentially, always leaving slots for
@@ -48,6 +48,7 @@ export async function warmReaderPages(
       const blob = await chapterImageBlob(page.url, page.headers, {
         priority: "near",
         timeoutMs: 15_000,
+        valid,
       });
       bytes += blob.size;
       warmed.push(page.url);
@@ -84,36 +85,42 @@ export async function preloadReaderChapter(options: PreloadOptions) {
   if (!valid()) return;
   const urls = await loadReaderChapterUrls(chapterId);
   const first = urls.slice(0, Math.min(12, Math.max(1, options.pageBudget)));
-  await warmReaderPages(
-    first.map((url) => ({ url, headers: pageHeadersFor(url) })),
-    options.maxBytes,
+  const pages = urls.map((url) => {
+    const headers = pageHeadersFor(url);
+    return headers ? { url, headers } : { url };
+  });
+  // Publish as soon as the first image is ready, rather than waiting for the
+  // entire adaptive window or a remote midpoint just to classify the layout.
+  if (!valid() || !first[0]) return;
+  const preparedId = preparedKey(options.profileId, mangaId, chapterId);
+  preparedChapters.put(preparedId, { pages });
+  const warmedFirst = await warmReaderPages(pages.slice(0, 1), options.maxBytes, valid);
+  if (!valid()) return;
+  const firstBlob = cachedChapterImage(first[0], pageHeadersFor(first[0]));
+  const warmedRest = await warmReaderPages(
+    pages.slice(1, first.length),
+    Math.max(0, options.maxBytes - (firstBlob?.size ?? 0)),
     valid,
   );
-  // Keep the first image hot if the later images have approached the budget.
-  if (first[0]) cachedChapterImage(first[0], pageHeadersFor(first[0]));
-  if (!valid() || !first[0]) return;
-  // Resolve chapter metadata and reading layout before navigation. Keep this
-  // independent of inference so slow model preparation cannot block opening.
-  if (cachedChapterImage(first[0], pageHeadersFor(first[0]))) {
-    const pages = urls.map((url) => {
-      const headers = pageHeadersFor(url);
-      return headers ? { url, headers } : { url };
-    });
-    void detectWebtoon(urls)
-      .then((autoLong) => {
-        if (!valid()) return;
-        const key = preparedKey(options.profileId, mangaId, chapterId);
-        preparedChapters.put(key, { pages, autoLong });
-        if (!autoLong && options.prepareSpreads) {
-          void measureSpreadAspects(urls, valid)
-            .then((aspects) => {
-              if (valid()) preparedChapters.put(key, { pages, autoLong, aspects });
-            })
-            .catch(() => {});
-        }
-      })
-      .catch(() => {});
+  if (!valid()) return;
+  // Only measure images already fetched within the preload budget. The active
+  // reader will progressively classify the rest, prioritizing the visible page.
+  if (options.prepareSpreads) {
+    const warmed = new Set([...warmedFirst, ...warmedRest]);
+    await measureSpreadAspects(
+      first.filter((url) => warmed.has(url)),
+      valid,
+    ).catch(() => []);
+    if (valid()) {
+      const aspects = urls.map(knownPageAspect);
+      preparedChapters.put(preparedId, {
+        pages,
+        autoLong: aspects[0]! >= 2.2 ? true : undefined,
+        aspects,
+      });
+    }
   }
+  if (first[0]) cachedChapterImage(first[0], pageHeadersFor(first[0]));
   if (!options.upscale || !isMangaUpscalerActive()) return;
 
   const chapterKey = `${mangaId}:${chapterId}`;

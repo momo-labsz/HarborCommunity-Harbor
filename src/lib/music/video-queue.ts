@@ -203,3 +203,15 @@ export function musicWatchQueue(
   const video = musicVideoQueueEntries([track])[0];
   return musicVideoQueueEntries(live.queue).map((item, at) => (at === index ? video : item));
 }
+
+// Discovery results are source choices, not a deliberately created playlist.
+// Long-form concerts and interviews keep their existing browsing queue.
+export function musicVideoRecommendationSeed(track: MusicTrack): boolean {
+  return (
+    track.durationSeconds > 0 &&
+    track.durationSeconds <= 900 &&
+    !/\b(?:interview|full concert|full set|documentary|reaction|reacts|behind the scenes|trailer)\b/i.test(
+      track.title,
+    )
+  );
+}

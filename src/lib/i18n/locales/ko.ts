@@ -73,6 +73,7 @@ import gameCompanion from "./ko/game-companion";
 import gameWow from "./ko/game-wow";
 import gameSearch from "./ko/game-search";
 import mediaStart from "./ko/media-start";
+import christmas from "./ko/christmas";
 import spooktober from "./ko/spooktober";
 import listenTogether from "./ko/listen-together";
 import music from "./ko/music";
@@ -279,6 +280,7 @@ const ko: Record<string, string> = {
   "games.cache.price": "현재 가격은 Steam에서 확인하세요.",
   ...mediaStart,
   ...spooktober,
+  ...christmas,
   ...videoCast,
   ...castStudio,
   ...externalAudio,

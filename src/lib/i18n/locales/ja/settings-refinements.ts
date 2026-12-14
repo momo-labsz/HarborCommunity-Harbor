@@ -1,4 +1,11 @@
 const settingsRefinements: Record<string, string> = {
+  "Lock controls": "コントロールをロック",
+  "Change these in Settings.": "設定で変更できます。",
+  "Hide shortcut in tooltip": "ツールチップでショートカットを非表示",
+  "Show shortcut in tooltip": "ツールチップでショートカットを表示",
+  "Show player shortcuts in tooltips": "プレーヤーのツールチップにショートカットを表示",
+  "Display player shortcuts in tooltips throughout the player.":
+    "プレーヤー内のすべてのツールチップにショートカットを表示します。",
   "Prefer IMDb IDs for anime": "アニメでIMDb IDを優先する",
   "Use IMDb IDs for anime stream searches when a verified mapping is available. Otherwise, use the usual anime IDs.":
     "確認済みの対応情報がある場合、アニメのストリーム検索にIMDb IDを使用します。それ以外は通常のアニメIDを使用します。",

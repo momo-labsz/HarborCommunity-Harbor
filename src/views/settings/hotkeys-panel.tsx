@@ -1,10 +1,10 @@
 import { useSubTabs } from "./sub-tabs";
-import { Keyboard, RotateCcw } from "./icons";
+import { Eye, EyeOff, Keyboard, RotateCcw, X } from "./icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   HOTKEYS,
   HOTKEY_MAP,
-  DIGIT_GROUP_OFF,
+  HOTKEY_OFF,
   bindingsOverlap,
   digitGroup,
   digitModifier,
@@ -207,6 +207,14 @@ export function HotkeysPanel() {
                       : t("Anywhere in Harbor.")
                 }
               >
+                {scope === "Player" && (
+                  <ToggleRow
+                    label={t("Show player shortcuts in tooltips")}
+                    sub={t("Display player shortcuts in tooltips throughout the player.")}
+                    value={settings.playerHotkeyTooltipsEnabled}
+                    onChange={(value) => update({ playerHotkeyTooltipsEnabled: value })}
+                  />
+                )}
                 {Array.from(subgroups.entries()).map(([groupName, items]) => (
                   <SSection key={groupName} label={t(groupName)}>
                     {items.map((def) => (
@@ -215,6 +223,8 @@ export function HotkeysPanel() {
                         def={def}
                         binding={effectiveBinding(def.id, overrides)}
                         isCustom={def.id in overrides}
+                        isTooltipHidden={settings.playerHotkeyTooltipHidden.includes(def.id)}
+                        playerTooltipsEnabled={settings.playerHotkeyTooltipsEnabled}
                         isCapturing={capturing === def.id}
                         conflict={
                           conflict?.target === def.id
@@ -227,6 +237,15 @@ export function HotkeysPanel() {
                         onStartCapture={() => {
                           setConflict(null);
                           setCapturing(def.id);
+                        }}
+                        onRemove={() => setBinding(def.id, HOTKEY_OFF)}
+                        onToggleTooltip={() => {
+                          const hidden = settings.playerHotkeyTooltipHidden;
+                          update({
+                            playerHotkeyTooltipHidden: hidden.includes(def.id)
+                              ? hidden.filter((id) => id !== def.id)
+                              : [...hidden, def.id],
+                          });
                         }}
                         onReset={() => setBinding(def.id, null)}
                         onCancel={() => {
@@ -569,18 +588,26 @@ function HotkeyRow({
   def,
   binding,
   isCustom,
+  isTooltipHidden,
+  playerTooltipsEnabled,
   isCapturing,
   conflict,
   onStartCapture,
+  onRemove,
+  onToggleTooltip,
   onReset,
   onCancel,
 }: {
   def: HotkeyDef;
   binding: string;
   isCustom: boolean;
+  isTooltipHidden: boolean;
+  playerTooltipsEnabled: boolean;
   isCapturing: boolean;
   conflict?: string;
   onStartCapture: () => void;
+  onRemove: () => void;
+  onToggleTooltip: () => void;
   onReset: () => void;
   onCancel: () => void;
 }) {
@@ -625,12 +652,32 @@ function HotkeyRow({
             <Keyboard size={18} strokeWidth={2.2} />
             {digitGroup(def.id) ? t("Press a modifier + digit…") : t("Press a key…")}
           </>
-        ) : digitGroup(def.id) && binding === DIGIT_GROUP_OFF ? (
+        ) : binding === HOTKEY_OFF ? (
           t("Off")
         ) : (
           formatHotkeyBinding(def.id, binding)
         )}
       </button>
+      {def.scope === "Player" && playerTooltipsEnabled && binding && binding !== HOTKEY_OFF && (
+        <button
+          type="button"
+          onClick={onToggleTooltip}
+          aria-label={t(isTooltipHidden ? "Show shortcut in tooltip" : "Hide shortcut in tooltip")}
+          title={t(isTooltipHidden ? "Show shortcut in tooltip" : "Hide shortcut in tooltip")}
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[8px] text-ink-muted transition-colors hover:bg-raised hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          {isTooltipHidden ? (
+            <EyeOff size={18} strokeWidth={2.2} />
+          ) : (
+            <Eye size={18} strokeWidth={2.2} />
+          )}
+        </button>
+      )}
+      {!isCapturing && binding !== HOTKEY_OFF && (
+        <button type="button" onClick={onRemove} aria-label={t("Remove")} className={QUIET_ACTION}>
+          <X size={17} strokeWidth={2.2} />
+        </button>
+      )}
     </SettingRow>
   );
 }

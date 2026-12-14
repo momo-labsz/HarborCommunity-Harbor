@@ -18,12 +18,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useT } from "@/lib/i18n";
-import {
-  DIGIT_GROUP_OFF,
-  effectiveBinding,
-  formatHotkeyBinding,
-  type HotkeyId,
-} from "@/lib/hotkeys";
+import { HOTKEY_OFF, effectiveBinding, formatHotkeyBinding, type HotkeyId } from "@/lib/hotkeys";
 import { CLIP_LENGTH_PRESETS, nudgeStep, sanitizeClipLength } from "@/lib/seek-step";
 import { DEFAULT } from "@/lib/settings/defaults";
 import { jumpTargets, setJumpMarksPinned } from "@/lib/player/jump-marks";
@@ -517,7 +512,7 @@ function JumpDigits({ ctx }: { ctx: ExtraControlCtx }) {
   }, [showMarks]);
   const binding = effectiveBinding("playerJumpDigits", settings.hotkeys ?? {});
   const range =
-    binding && binding !== DIGIT_GROUP_OFF ? formatHotkeyBinding("playerJumpDigits", binding) : "";
+    binding && binding !== HOTKEY_OFF ? formatHotkeyBinding("playerJumpDigits", binding) : "";
   const keyFor = (d: number) => (range ? range.replace("0-9", String(d)) : String(d));
   const { Button, iconSize } = ctx;
   return (

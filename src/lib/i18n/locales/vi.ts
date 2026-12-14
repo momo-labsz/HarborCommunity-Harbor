@@ -73,6 +73,7 @@ import gameCompanion from "./vi/game-companion";
 import gameWow from "./vi/game-wow";
 import gameSearch from "./vi/game-search";
 import mediaStart from "./vi/media-start";
+import christmas from "./vi/christmas";
 import spooktober from "./vi/spooktober";
 import listenTogether from "./vi/listen-together";
 import music from "./vi/music";
@@ -300,6 +301,7 @@ const vi: Record<string, string> = {
   "games.cache.price": "Mở Steam để xem giá hiện tại.",
   ...mediaStart,
   ...spooktober,
+  ...christmas,
   ...videoCast,
   ...castStudio,
   ...externalAudio,

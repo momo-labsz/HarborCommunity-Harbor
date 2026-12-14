@@ -49,7 +49,8 @@ async function withGoogleSlot<T>(task: () => Promise<T>): Promise<T> {
     else googleActive--;
   }
 }
-const cacheKey = (text: string, to: UiLanguage) => `${to}\u0000${text}`;
+const cacheKey = (text: string, to: UiLanguage, source = "auto") =>
+  `${source}\u0000${to}\u0000${text}`;
 
 // Review APIs occasionally return unpaired UTF-16 surrogates. encodeURIComponent throws on
 // them, which used to reject the whole translation batch instead of one review.
@@ -57,8 +58,12 @@ const wellFormed = (text: string): string =>
   (text as string & { toWellFormed?: () => string }).toWellFormed?.() ??
   text.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "\uFFFD");
 
-export function cachedReviewTranslation(text: string, to: UiLanguage): string | null {
-  const key = cacheKey(text, to);
+export function cachedReviewTranslation(
+  text: string,
+  to: UiLanguage,
+  source = "auto",
+): string | null {
+  const key = cacheKey(text, to, source);
   const hit = cache.get(key);
   if (hit == null) return null;
   cache.delete(key);
@@ -66,8 +71,8 @@ export function cachedReviewTranslation(text: string, to: UiLanguage): string | 
   return hit;
 }
 
-function remember(text: string, to: UiLanguage, translated: string): void {
-  const key = cacheKey(text, to);
+function remember(text: string, to: UiLanguage, translated: string, source: string): void {
+  const key = cacheKey(text, to, source);
   cache.delete(key);
   cache.set(key, translated);
   while (cache.size > CACHE_LIMIT) cache.delete(cache.keys().next().value!);
@@ -163,10 +168,10 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 
 type GoogleResult = { ok: true; text: string } | { ok: false; tooLong: boolean };
 
-async function googleRequest(text: string, target: string): Promise<GoogleResult> {
+async function googleRequest(text: string, target: string, source: string): Promise<GoogleResult> {
   const params = new URLSearchParams({
     client: "dict-chrome-ex",
-    sl: "auto",
+    sl: source,
     tl: target,
     q: text,
   });
@@ -175,6 +180,8 @@ async function googleRequest(text: string, target: string): Promise<GoogleResult
     if (res?.ok) {
       const data = (await res.json().catch(() => null)) as unknown;
       const first = Array.isArray(data) ? data[0] : null;
+      // With an explicit source language, Chrome returns a flat array of strings.
+      if (typeof first === "string") return { ok: true, text: first };
       if (!Array.isArray(first)) return { ok: false, tooLong: false };
       // [ "translated", "detected" ] from translate_a/t; older translate_a/single replies with
       // an array of [translated, original, ...] segments.
@@ -197,7 +204,11 @@ async function googleRequest(text: string, target: string): Promise<GoogleResult
   }
 }
 
-async function googleTranslate(text: string, to: UiLanguage): Promise<string | null> {
+async function googleTranslate(
+  text: string,
+  to: UiLanguage,
+  sourceLanguage: string,
+): Promise<string | null> {
   // Google names Simplified Chinese "zh-CN".
   const target = to === "zh" ? "zh-CN" : to;
   const source = wellFormed(text);
@@ -206,7 +217,7 @@ async function googleTranslate(text: string, to: UiLanguage): Promise<string | n
     budget: number,
     splits: number,
   ): Promise<string | null> => {
-    const result = await googleRequest(chunk, target);
+    const result = await googleRequest(chunk, target, sourceLanguage);
     if (result.ok) return result.text;
     if (!result.tooLong || splits >= MAX_SPLITS) return null;
     // Rejected as too long after all: send it again in smaller pieces.
@@ -299,6 +310,7 @@ async function translateUncached(
   texts: string[],
   to: UiLanguage,
   ai: ReviewTranslationAi | null,
+  source: string,
 ): Promise<(string | null)[]> {
   const result: (string | null)[] = texts.map(() => null);
   if (ai?.key.trim()) {
@@ -312,7 +324,7 @@ async function translateUncached(
   const left = texts.map((_, i) => i).filter((i) => result[i] == null);
   await pool(left, GOOGLE_CONCURRENCY, async (i) => {
     // One malformed review must not take the rest of the batch down with it.
-    result[i] = await googleTranslate(texts[i]!, to).catch(() => null);
+    result[i] = await googleTranslate(texts[i]!, to, source).catch(() => null);
   });
   return result;
 }
@@ -322,8 +334,11 @@ export async function translateReviews(
   texts: string[],
   to: UiLanguage,
   ai: ReviewTranslationAi | null,
+  source = "auto",
 ): Promise<(string | null)[]> {
-  const result = texts.map((text) => (text.trim() ? cachedReviewTranslation(text, to) : null));
+  const result = texts.map((text) =>
+    text.trim() ? cachedReviewTranslation(text, to, source) : null,
+  );
   // A review already being translated (an overlapping "Translate all", say) is awaited, not
   // requested again.
   const waiting: Promise<void>[] = [];
@@ -331,7 +346,7 @@ export async function translateReviews(
   const freshIndexes: number[][] = [];
   texts.forEach((text, i) => {
     if (result[i] != null || !text.trim()) return;
-    const pending = inFlight.get(cacheKey(text, to));
+    const pending = inFlight.get(cacheKey(text, to, source));
     if (pending) {
       waiting.push(pending.then((translated) => void (result[i] = translated)));
       return;
@@ -344,14 +359,14 @@ export async function translateReviews(
     }
   });
   if (fresh.length) {
-    const batch = translateUncached(fresh, to, ai);
+    const batch = translateUncached(fresh, to, ai, source);
     fresh.forEach((text, n) => {
       const one = batch.then((all) => all[n] ?? null);
-      inFlight.set(cacheKey(text, to), one);
+      inFlight.set(cacheKey(text, to, source), one);
       waiting.push(
         one.then((translated) => {
-          inFlight.delete(cacheKey(text, to));
-          if (translated) remember(text, to, translated);
+          inFlight.delete(cacheKey(text, to, source));
+          if (translated) remember(text, to, translated, source);
           for (const i of freshIndexes[n]!) result[i] = translated;
         }),
       );

@@ -1,4 +1,11 @@
 const settingsRefinements: Record<string, string> = {
+  "Lock controls": "नियंत्रण लॉक करें",
+  "Change these in Settings.": "इसे सेटिंग में बदलें।",
+  "Hide shortcut in tooltip": "टूलटिप में शॉर्टकट छिपाएँ",
+  "Show shortcut in tooltip": "टूलटिप में शॉर्टकट दिखाएँ",
+  "Show player shortcuts in tooltips": "प्लेयर के टूलटिप में शॉर्टकट दिखाएँ",
+  "Display player shortcuts in tooltips throughout the player.":
+    "पूरे प्लेयर में टूलटिप के अंदर शॉर्टकट दिखाएँ।",
   "Prefer IMDb IDs for anime": "एनीमे के लिए IMDb आईडी को प्राथमिकता दें",
   "Use IMDb IDs for anime stream searches when a verified mapping is available. Otherwise, use the usual anime IDs.":
     "सत्यापित मैपिंग उपलब्ध होने पर एनीमे स्ट्रीम खोज के लिए IMDb आईडी का उपयोग करें। अन्यथा, सामान्य एनीमे आईडी का उपयोग करें।",

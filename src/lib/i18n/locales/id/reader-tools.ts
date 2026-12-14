@@ -1,4 +1,7 @@
 const readerTools: Record<string, string> = {
+  "manga.reader.rateLimited": "Terlalu banyak permintaan. Tunggu sebelum mencoba lagi.",
+  "manga.reader.invalidImage": "Server mengembalikan gambar yang tidak valid.",
+  "manga.reader.decodeFailed": "Harbor tidak dapat mendekode gambar.",
   "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
     "Meningkatkan halaman yang sesuai secara lokal dan menyimpan hasilnya dalam cache. Warna halaman dideteksi secara otomatis.",
   "Adaptive enhancement": "Peningkatan adaptif",
@@ -64,6 +67,15 @@ const readerTools: Record<string, string> = {
   "Previous track": "Trek sebelumnya",
   "Next track": "Trek berikutnya",
   "Music volume": "Volume musik",
+  "Night reading": "Baca malam",
+  "Page brightness": "Kecerahan halaman",
+  "Color warmth": "Kehangatan warna",
+  "Invert colors": "Balik warna",
+  "Start time": "Waktu mulai",
+  "End time": "Waktu selesai",
+  "Only the displayed pages change. Downloads and cached images stay original.":
+    "Hanya halaman yang ditampilkan yang berubah. Unduhan dan gambar cache tetap asli.",
+  "Toggle night reading while reading manga.": "Alihkan mode baca malam saat membaca manga.",
 };
 
 export default readerTools;

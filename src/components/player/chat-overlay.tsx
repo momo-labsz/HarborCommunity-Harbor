@@ -13,6 +13,7 @@ import {
   effectiveBinding,
   eventToBinding,
   formatBindingForDisplay,
+  isBindingSet,
   isTypingTarget,
 } from "@/lib/hotkeys";
 
@@ -54,6 +55,7 @@ export function ChatOverlay({
   const [draft, setDraft] = useState("");
   const { settings } = useSettings();
   const composeKey = effectiveBinding("playerChatCompose", settings.hotkeys ?? {});
+  const canComposeWithKey = isBindingSet(composeKey);
   const keepHistoryOpen = settings.togetherChatHistoryOpen;
   const [historyOpen, setHistoryOpen] = useState(keepHistoryOpen);
   const [tickNow, setTickNow] = useState(() => Date.now());
@@ -72,7 +74,12 @@ export function ChatOverlay({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (composeKey && eventToBinding(e) === composeKey && !composing && !isTypingTarget(e)) {
+      if (
+        canComposeWithKey &&
+        eventToBinding(e) === composeKey &&
+        !composing &&
+        !isTypingTarget(e)
+      ) {
         e.preventDefault();
         setComposing(true);
         setTimeout(() => inputRef.current?.focus(), 30);
@@ -84,7 +91,7 @@ export function ChatOverlay({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [composing, composeKey]);
+  }, [composing, composeKey, canComposeWithKey]);
 
   useEffect(() => {
     setHistoryOpen(keepHistoryOpen);
@@ -227,7 +234,7 @@ export function ChatOverlay({
             className="inline-flex w-fit items-center gap-1.5 rounded-full border border-white/12 bg-black/45 px-3 py-1.5 text-[11.5px] font-semibold uppercase tracking-[0.18em] text-white/65 backdrop-blur-md transition-colors hover:bg-black/65 hover:text-white"
           >
             <MessageCircle size={11} strokeWidth={2.4} />
-            {composeKey
+            {canComposeWithKey
               ? t("Press {key}", { key: formatBindingForDisplay(composeKey) })
               : t("Chat")}
           </button>

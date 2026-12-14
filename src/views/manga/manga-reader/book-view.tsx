@@ -636,7 +636,7 @@ export function BookFlip({
         className="h-full w-full"
         style={{ transformOrigin: "center center", willChange: "transform" }}
       >
-        <div ref={ref} className="harbor-flipbook h-full w-full" />
+        <div ref={ref} data-manga-night-book className="harbor-flipbook h-full w-full" />
       </div>
     </div>
   );

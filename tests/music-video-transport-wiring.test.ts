@@ -241,10 +241,10 @@ test("taking the picture hands the song over so the engine and the elements neve
   const handover = calls.filter((call) => call.command === "music_engine_pause");
   assert.equal(handover.length, 1, `expected one engine pause, saw ${handover.length}`);
   assert.deepEqual(handover[0].args, { paused: true });
-  assert.equal(api.getMusicState().phase, "resolving");
+  assert.equal(api.getMusicState().phase, "paused");
 });
 
-test("the elements report playback, so the phase leaves resolving and the scrubber moves", async () => {
+test("the elements report playback, so the phase becomes playing and the scrubber moves", async () => {
   const { api } = await activeVideo();
   api.reportMusicVideoPlayback({ phase: "playing", currentTime: 3.5, duration: 201 });
   const state = api.getMusicState();
@@ -364,4 +364,14 @@ test("the fullscreen overlay stopped chasing a rectangle and stopped poking a na
   for (const value of banned) {
     assert.equal(overlay.includes(value), false, `${value} still positions the music overlay`);
   }
+});
+
+test("starting a video does not pause the audio before its picture owns playback", () => {
+  const source = readFileSync(new URL("../src/lib/music/player.ts", import.meta.url), "utf8");
+  const start = source.indexOf(
+    'await invoke("music_play_track", { track, volume: state.volume });',
+  );
+  assert.ok(start >= 0);
+  const beforePrimed = source.slice(start, source.indexOf("enginePrimed = true;", start));
+  assert.doesNotMatch(beforePrimed, /music_engine_pause/);
 });

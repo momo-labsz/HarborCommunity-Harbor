@@ -2630,12 +2630,7 @@ const uiFallback: Record<string, string> = {
   "Support Stremio, or give to any charity below, and the badge lands on your profile.":
     "Support Stremio, or give to any charity below, and the badge lands on your profile.",
   Halloween: "Halloween",
-  "Temporary seasonal settings for Spooktober.": "Temporary seasonal settings for Spooktober.",
   "Spooktober banner": "Spooktober banner",
-  "Hide the banner, keep it small in the top-right corner of the hero, or show the full banner below the hero.":
-    "Hide the banner, keep it small in the top-right corner of the hero, or show the full banner below the hero.",
-  "Small - Top Right": "Small - Top Right",
-  "Below hero": "Below hero",
   "Resize row headings, titles under poster cards, and the player title independently. You can also lead the player title with the series name instead of the episode.":
     "Resize row headings, titles under poster cards, and the player title independently. You can also lead the player title with the series name instead of the episode.",
   "Card title size": "Card title size",
@@ -3680,6 +3675,11 @@ const uiFallback: Record<string, string> = {
   "Your avatar, banner, and how the whole profile is styled.":
     "Your avatar, banner, and how the whole profile is styled.",
   Remove: "Remove",
+  "Hide shortcut in tooltip": "Hide shortcut in tooltip",
+  "Show shortcut in tooltip": "Show shortcut in tooltip",
+  "Show player shortcuts in tooltips": "Show player shortcuts in tooltips",
+  "Display player shortcuts in tooltips throughout the player.":
+    "Display player shortcuts in tooltips throughout the player.",
   "Customize profile": "Customize profile",
   "Custom font, page background, and a freeform HTML/CSS canvas":
     "Custom font, page background, and a freeform HTML/CSS canvas",

@@ -1,4 +1,11 @@
 const settingsRefinements: Record<string, string> = {
+  "Lock controls": "Blocca controlli",
+  "Change these in Settings.": "Puoi cambiarlo nelle Impostazioni.",
+  "Hide shortcut in tooltip": "Nascondi la scorciatoia nel suggerimento",
+  "Show shortcut in tooltip": "Mostra la scorciatoia nel suggerimento",
+  "Show player shortcuts in tooltips": "Mostra le scorciatoie del lettore nei suggerimenti",
+  "Display player shortcuts in tooltips throughout the player.":
+    "Mostra le scorciatoie del lettore in tutti i suggerimenti del lettore.",
   "Prefer IMDb IDs for anime": "Preferisci gli ID IMDb per gli anime",
   "Use IMDb IDs for anime stream searches when a verified mapping is available. Otherwise, use the usual anime IDs.":
     "Usa gli ID IMDb per cercare fonti anime quando è disponibile una corrispondenza verificata. Altrimenti, usa i consueti ID anime.",

@@ -308,6 +308,6 @@ test("the contextual search request flows from Music view through the video play
   assert.match(view, /videoSelectionTarget\.current = getMusicState\(\)\.queue\.some\(/);
   assert.match(view, /queueTarget=\{watch\.queueTarget\}/);
   assert.match(watch, /musicVideoQueueSelection\(track, queueTarget, current\)/);
-  assert.match(watch, /selected\?\.queue \?\? musicWatchQueue\(/);
+  assert.match(watch, /selected\?\.queue \?\?\s+musicWatchQueue\(/);
   assert.match(watch, /const sourceSwitch = !!selected \|\| musicVideoSourceSwitch\(/);
 });

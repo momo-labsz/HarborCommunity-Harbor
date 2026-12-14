@@ -3,7 +3,7 @@ import { Camera, FolderOpen, Loader2, Repeat, X } from "lucide-react";
 import type { AbLoopState } from "@/views/player/hooks/use-ab-loop";
 import type { FrameGrabToast } from "@/views/player/hooks/use-frame-grab";
 import { useT } from "@/lib/i18n";
-import { effectiveBinding, formatBindingForDisplay } from "@/lib/hotkeys";
+import { effectiveBinding, formatBindingForDisplay, isBindingSet } from "@/lib/hotkeys";
 import { useSettings } from "@/lib/settings";
 
 function formatTime(sec: number): string {
@@ -58,7 +58,7 @@ function AbLoopChip({ ab, visible }: { ab: AbLoopState; visible: boolean }) {
           <span className="mx-1 text-white/40">→</span>
           {ab.b != null ? formatTime(ab.b) : "—"}
         </span>
-        {!ab.active && nextKey && (
+        {!ab.active && isBindingSet(nextKey) && (
           <span className="rounded-full bg-white/10 px-1.5 py-0.5 text-[10px] uppercase tracking-[0.14em] text-white/70">
             {formatBindingForDisplay(nextKey)}
           </span>

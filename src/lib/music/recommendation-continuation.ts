@@ -22,6 +22,7 @@ type Dependencies = {
   apply: (queue: MusicTrack[]) => void;
   canApply?: () => boolean;
   batchSize?: number;
+  allowVideo?: () => boolean;
   now?: () => number;
   onInvalidated?: () => void;
 };
@@ -72,6 +73,7 @@ export class RecommendationContinuation {
     return freshContinuationTracks(
       this.excludeSeen(this.api.filter(candidates)),
       this.api.snapshot().queue,
+      this.api.allowVideo?.() ?? false,
     ).slice(0, this.api.batchSize ?? RECOMMENDATION_BATCH_SIZE);
   }
 
@@ -123,7 +125,7 @@ export class RecommendationContinuation {
     if (
       !state.enabled ||
       !seed ||
-      seed.mediaKind === "video" ||
+      (seed.mediaKind === "video" && !this.api.allowVideo?.()) ||
       !state.queue.some((track) => queueTrackKey(track) === queueTrackKey(seed)) ||
       state.phase === "error" ||
       state.phase === "idle"
@@ -152,7 +154,7 @@ export class RecommendationContinuation {
           !latest.enabled ||
           this.api.canApply?.() === false ||
           !latest.current ||
-          latest.current.mediaKind === "video" ||
+          (latest.current.mediaKind === "video" && !this.api.allowVideo?.()) ||
           latest.phase === "error" ||
           latest.phase === "idle" ||
           !this.matchesQueue(latest.queue) ||

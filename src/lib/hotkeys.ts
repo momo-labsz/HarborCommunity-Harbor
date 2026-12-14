@@ -77,7 +77,8 @@ export type HotkeyId =
   | "playerChatCompose"
   | "playerJumpDigits"
   | "mangaFullscreen"
-  | "mangaMatch";
+  | "mangaMatch"
+  | "mangaNightReading";
 
 export type HotkeyDef = {
   id: HotkeyId;
@@ -716,6 +717,14 @@ export const HOTKEYS: HotkeyDef[] = [
     defaultBinding: "f",
   },
   {
+    id: "mangaNightReading",
+    scope: "Manga",
+    group: "Reader",
+    label: "Night reading",
+    description: "Toggle night reading while reading manga.",
+    defaultBinding: "n",
+  },
+  {
     id: "mangaMatch",
     scope: "Manga",
     group: "Reader",
@@ -786,7 +795,7 @@ function bindingOverride(id: HotkeyId, overrides: Record<string, string>): strin
 
 // Digit groups store only their modifier ("none", "ctrl", "ctrl+shift" or "off"); the digit comes from the key press.
 const DIGIT_GROUPS = new Set<HotkeyId>(["playerJumpDigits", "globalRoomDigits"]);
-export const DIGIT_GROUP_OFF = "off";
+export const HOTKEY_OFF = "off";
 const NO_MODIFIER = "none";
 
 export function digitGroup(id: HotkeyId): boolean {
@@ -804,13 +813,13 @@ export function digitModifier(e: KeyboardEvent): string | null {
     });
     return binding === "0" ? NO_MODIFIER : binding.slice(0, -2);
   }
-  if (e.key === "Delete" || e.key === "Backspace") return DIGIT_GROUP_OFF;
+  if (e.key === "Delete" || e.key === "Backspace") return HOTKEY_OFF;
   return null;
 }
 
 /** The digit 0-9 a press triggers for a digit group bound to `modifier`, or null. */
 export function digitFromEvent(e: KeyboardEvent, modifier: string): number | null {
-  if (!modifier || modifier === DIGIT_GROUP_OFF) return null;
+  if (!modifier || modifier === HOTKEY_OFF) return null;
   const match = /^Digit([0-9])$/.exec(e.code ?? "") ?? /^([0-9])$/.exec(e.key);
   if (!match) return null;
   const binding = bindingForKey(match[1], {
@@ -824,7 +833,7 @@ export function digitFromEvent(e: KeyboardEvent, modifier: string): number | nul
 }
 
 function expand(id: HotkeyId, binding: string): string[] {
-  if (!binding || binding === DIGIT_GROUP_OFF) return [];
+  if (!binding || binding === HOTKEY_OFF) return [];
   if (!digitGroup(id)) return [binding];
   const digits = id === "globalRoomDigits" ? "123456789" : "0123456789";
   return [...digits].map((d) => (binding === NO_MODIFIER ? d : `${binding}+${d}`));
@@ -886,16 +895,20 @@ export function effectiveBinding(id: HotkeyId, overrides: Record<string, string>
   return claimed ? "" : def.defaultBinding;
 }
 
+export function isBindingSet(binding: string | undefined | null): binding is string {
+  return !!binding && binding !== HOTKEY_OFF;
+}
+
 export function formatHotkeyBinding(id: HotkeyId, binding: string): string {
+  if (!isBindingSet(binding)) return formatBindingForDisplay("");
   if (!digitGroup(id)) return formatBindingForDisplay(binding);
-  if (!binding || binding === DIGIT_GROUP_OFF) return formatBindingForDisplay("");
   const range = id === "globalRoomDigits" ? "1-9" : "0-9";
   return binding === NO_MODIFIER ? range : `${formatBindingForDisplay(binding)} + ${range}`;
 }
 
 export function formatBindingForDisplay(binding: string): string {
-  // A shortcut with no key (such as a new action left unbound by default).
-  if (!binding) return "—";
+  // A shortcut with no key (such as a new action left unbound by default) or one removed by the user.
+  if (!binding || binding === HOTKEY_OFF) return "—";
   return binding
     .split("+")
     .map((p) => {

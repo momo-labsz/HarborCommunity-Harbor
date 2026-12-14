@@ -1,4 +1,7 @@
 const readerTools: Record<string, string> = {
+  "manga.reader.rateLimited": "बहुत अधिक अनुरोध। दोबारा प्रयास करने से पहले प्रतीक्षा करें।",
+  "manga.reader.invalidImage": "सर्वर ने एक अमान्य छवि लौटाई।",
+  "manga.reader.decodeFailed": "Harbor छवि को डिकोड नहीं कर सका।",
   "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
     "उपयुक्त पृष्ठों को स्थानीय रूप से बेहतर बनाता है और परिणाम कैश करता है। पृष्ठ के रंग की पहचान अपने आप होती है।",
   "Adaptive enhancement": "अनुकूली सुधार",
@@ -63,6 +66,15 @@ const readerTools: Record<string, string> = {
   "Previous track": "पिछला ट्रैक",
   "Next track": "अगला ट्रैक",
   "Music volume": "संगीत की आवाज़",
+  "Night reading": "रात्रि पठन",
+  "Page brightness": "पृष्ठ की चमक",
+  "Color warmth": "रंगों की गर्माहट",
+  "Invert colors": "रंग उलटें",
+  "Start time": "शुरू होने का समय",
+  "End time": "समाप्ति का समय",
+  "Only the displayed pages change. Downloads and cached images stay original.":
+    "केवल प्रदर्शित पृष्ठ बदलते हैं। डाउनलोड और कैश की गई छवियाँ मूल रूप में रहती हैं।",
+  "Toggle night reading while reading manga.": "मंगा पढ़ते समय रात्रि पठन चालू या बंद करें।",
 };
 
 export default readerTools;

@@ -29,6 +29,7 @@ function build(
   const lyrics = load("../src/lib/music/lyrics.ts", {
     "@/lib/safe-fetch": safeFetch,
     yaml,
+    "./native-lyric-alignment": load("../src/lib/music/native-lyric-alignment.ts", {}),
     "./source-version": load("../src/lib/music/source-version.ts", {}),
     "./lyrics-provider-settings": {
       neteaseLyricsEnabled: () => false,

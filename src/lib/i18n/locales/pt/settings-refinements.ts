@@ -1,4 +1,11 @@
 const settingsRefinements: Record<string, string> = {
+  "Lock controls": "Bloquear controles",
+  "Change these in Settings.": "Pode alterar isto nas Definições.",
+  "Hide shortcut in tooltip": "Ocultar atalho na dica",
+  "Show shortcut in tooltip": "Mostrar atalho na dica",
+  "Show player shortcuts in tooltips": "Mostrar atalhos do reprodutor nas dicas",
+  "Display player shortcuts in tooltips throughout the player.":
+    "Mostrar atalhos do reprodutor em todas as dicas do reprodutor.",
   "Prefer IMDb IDs for anime": "Preferir IDs do IMDb para anime",
   "Use IMDb IDs for anime stream searches when a verified mapping is available. Otherwise, use the usual anime IDs.":
     "Usa IDs do IMDb na busca de fontes de anime quando houver um mapeamento verificado. Caso contrário, usa os IDs de anime habituais.",

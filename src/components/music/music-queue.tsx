@@ -272,10 +272,12 @@ function QueueTrack({
 
 export function MusicQueue({
   open,
+  lyricsMode,
   onClose,
   onArtist,
 }: {
   open: boolean;
+  lyricsMode?: "karaoke" | "compact" | null;
   onClose: () => void;
   onArtist?: (track: MusicTrack) => void;
 }) {
@@ -418,6 +420,7 @@ export function MusicQueue({
     <div
       ref={panel}
       data-music-queue
+      data-lyrics-mode={lyricsMode ?? undefined}
       role="dialog"
       aria-labelledby="music-queue-title"
       className="music-queue-panel"

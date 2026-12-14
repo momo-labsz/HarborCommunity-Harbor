@@ -1,4 +1,11 @@
 const settingsRefinements: Record<string, string> = {
+  "Lock controls": "Kunci kontrol",
+  "Change these in Settings.": "Ubah ini di Pengaturan.",
+  "Hide shortcut in tooltip": "Sembunyikan pintasan di tooltip",
+  "Show shortcut in tooltip": "Tampilkan pintasan di tooltip",
+  "Show player shortcuts in tooltips": "Tampilkan pintasan pemutar di tooltip",
+  "Display player shortcuts in tooltips throughout the player.":
+    "Tampilkan pintasan pemutar di semua tooltip dalam pemutar.",
   "Prefer IMDb IDs for anime": "Utamakan ID IMDb untuk anime",
   "Use IMDb IDs for anime stream searches when a verified mapping is available. Otherwise, use the usual anime IDs.":
     "Gunakan ID IMDb untuk mencari streaming anime jika pemetaan terverifikasi tersedia. Jika tidak, gunakan ID anime biasanya.",

@@ -3,7 +3,8 @@ import { useEffect, useState, type ReactNode } from "react";
 export type ReaderSettingsCategory<T extends string> = {
   id: T;
   label: string;
-  icon: string;
+  icon?: string;
+  glyph?: ReactNode;
 };
 
 export function ReaderSettingsFrame<T extends string>({
@@ -71,11 +72,17 @@ export function ReaderSettingsFrame<T extends string>({
                 aria-pressed={category === item.id}
                 className={`flex min-w-[68px] flex-1 flex-col items-center gap-1 rounded-2xl px-2 py-2 transition duration-150 active:scale-[0.94] ${category === item.id ? "bg-accent/15" : "hover:bg-elevated/70"}`}
               >
-                <img
-                  src={`/reader-icons/${item.icon}.png`}
-                  alt=""
-                  className={`h-[26px] w-[26px] object-contain transition ${category === item.id ? "opacity-100" : "opacity-65"}`}
-                />
+                <span
+                  className={`grid h-[26px] w-[26px] place-items-center transition ${category === item.id ? "opacity-100" : "opacity-65"}`}
+                >
+                  {item.glyph ?? (
+                    <img
+                      src={`/reader-icons/${item.icon}.png`}
+                      alt=""
+                      className="h-full w-full object-contain"
+                    />
+                  )}
+                </span>
                 <span
                   className={`text-[10.5px] font-medium ${category === item.id ? "text-accent" : "text-ink-muted"}`}
                 >

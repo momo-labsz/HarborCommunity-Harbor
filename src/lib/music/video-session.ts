@@ -11,7 +11,13 @@ import {
   prefetchMusicVideoStreams,
   setMusicVideoTargetResolver,
 } from "./video";
-import { primeMusicVideoHostPosition, releaseMusicVideoHostSource } from "./video-host";
+import {
+  primeMusicVideoHostPosition,
+  releaseMusicVideoHostSource,
+  setMusicVideoHostSource,
+  waitForMusicVideoHostReady,
+  startMusicVideoHostPlayback,
+} from "./video-host";
 import { createMusicVideoSurfaces, type HoldVideo } from "./video-surfaces";
 import { searchMusicVideoPage } from "./video-pages";
 import { clearMusicVideoSessionQuality } from "./video-quality";
@@ -31,7 +37,10 @@ setMusicVideoTargetResolver(async (track) => {
   const page = await searchMusicVideoPage(
     `${track.artist} ${track.title} music video`,
     false,
-  ).catch(() => null);
+  ).catch((error: unknown) => {
+    if (track.videoSearch === true) throw error;
+    return null;
+  });
   // Only the stream resolver receives YouTube's upload identity. The player
   // keeps the original queue entry (ID, credits and playlist association).
   return queuedVideoStreamTrack(track, page?.tracks ?? []);
@@ -77,12 +86,16 @@ function warmMusicVideoStream(track: MusicTrack | null | undefined): void {
   void musicVideoStream(track).catch(() => {});
 }
 
-/** Warm the videos behind the next songs while the current one plays. */
+/** Warm the next entry once per listening position rather than on every clock tick. */
+let warmedNextKey = "";
 function warmQueuedVideos(): void {
   const state = getMusicState();
   const next = state.queue
     .slice(state.queueIndex + 1, state.queueIndex + 2)
     .filter((track) => track.mediaKind === "video");
+  const key = next[0] ? musicVideoStreamKey(next[0]) : "";
+  if (key === warmedNextKey) return;
+  warmedNextKey = key;
   if (next.length > 0) prefetchMusicVideoStreams(next, next.length);
 }
 
@@ -91,6 +104,7 @@ subscribeMusic(() => {
   const key = state.current ? `${state.current.connectorId}:${state.current.id}` : "";
   if (key !== warmedTrackKey) {
     warmedTrackKey = key;
+    warmedNextKey = "";
     // A quality chosen for one video lasts only for that video.
     clearMusicVideoSessionQuality();
   }
@@ -101,30 +115,50 @@ subscribeMusic(() => {
   }
 });
 
-export const musicVideoSurfaces = createMusicVideoSurfaces(async (track, signal) => {
-  let controls: Awaited<ReturnType<typeof activateMusicVideo>> | undefined;
+// A retry of the same song must wait for the old session to hand native
+// audio back before acquiring it again.
+let closingSession: Promise<void> = Promise.resolve();
+export const musicVideoSurfaces = createMusicVideoSurfaces(async (track, signal, failed) => {
+  let activation: ReturnType<typeof activateMusicVideo> | undefined;
   let closing: Promise<void> | undefined;
+  let assigned = false;
   const close = () => {
-    closing ??= (async () => {
-      releaseMusicVideoHostSource(musicVideoStreamKey(track));
+    if (closing) return closing;
+    if (assigned) releaseMusicVideoHostSource(musicVideoStreamKey(track));
+    closing = (async () => {
+      const controls = await activation;
       await controls?.release();
-    })();
+    })().catch(() => {});
+    closingSession = closing;
     return closing;
   };
+  const previous = closingSession;
   signal.addEventListener("abort", close, { once: true });
-  if (signal.aborted) {
-    await close();
-    return;
-  }
   try {
+    await previous;
+    if (signal.aborted) return;
     const primed = waitForMusicAudioReady(track);
-    await musicVideoStream(track);
+    const stream = await musicVideoStream(track);
     if (signal.aborted) return;
     if (!(await primed)) throw new Error("Music source did not become ready");
     if (signal.aborted) return;
-    controls = await activateMusicVideo(track.id);
+    assigned = true;
+    if (!setMusicVideoHostSource(musicVideoStreamKey(track), stream, failed))
+      throw new Error("music.video.unavailable");
+    await waitForMusicVideoHostReady(musicVideoStreamKey(track), signal);
+    if (signal.aborted) return;
+    if (!(await waitForMusicAudioReady(track))) throw new Error("Music source changed");
+    if (signal.aborted) return;
+    activation = activateMusicVideo(track.id);
+    const controls = await activation;
+    if (signal.aborted) return;
     primeMusicVideoHostPosition(musicVideoStreamKey(track), controls.position);
-    if (signal.aborted) await close();
+    await startMusicVideoHostPlayback(
+      musicVideoStreamKey(track),
+      controls.paused,
+      controls.volume,
+      signal,
+    );
   } catch (error) {
     await close();
     throw error;

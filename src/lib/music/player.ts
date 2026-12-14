@@ -990,7 +990,11 @@ export async function activateMusicVideo(trackId: string) {
   const volume = state.volume;
   if (activation === videoActivation) {
     videoTarget = { token, trackId };
-    if (ownsMusicVideo()) publish({ phase: "resolving", currentTime: audio.currentTime });
+    if (ownsMusicVideo())
+      publish({
+        phase: audio.phase === "paused" ? "paused" : "resolving",
+        currentTime: audio.currentTime,
+      });
   }
   await invoke("music_engine_pause", { paused: true }).catch(() => {});
   return {
@@ -1107,8 +1111,17 @@ function startRecommendationQueue(track: MusicTrack, playlist?: MusicTrack[]): v
     if (recommendationContinuation === controller) recommendationContinuation = null;
     pendingRecommendationEnd = null;
   });
-  const filter = (tracks: MusicTrack[]) =>
-    filterBlockedTracks(filterBlockedTracks(tracks, "show"), "play");
+  const videoMode = () => !playlist && state.current?.mediaKind === "video";
+  const filter = (tracks: MusicTrack[]) => {
+    const allowed = filterBlockedTracks(filterBlockedTracks(tracks, "show"), "play");
+    // Keep song identities and resolve a matching picture lazily, just like
+    // switching an audio queue into video mode. Never extract every recommendation.
+    return videoMode()
+      ? allowed.map((item): MusicTrack =>
+          item.mediaKind === "video" ? item : { ...item, mediaKind: "video", videoSearch: true },
+        )
+      : allowed;
+  };
   let round = 0;
   type PreparedBatch = {
     promise: Promise<MusicTrack[]>;
@@ -1144,7 +1157,7 @@ function startRecommendationQueue(track: MusicTrack, playlist?: MusicTrack[]): v
         enabled:
           ownsMusicQueueAutomation(owner) &&
           !followingListenHost &&
-          !ownsMusicVideo() &&
+          (!ownsMusicVideo() || videoMode()) &&
           getMusicTransport().repeat === "off" &&
           (!playlist ||
             playlistAutoplayEligible(
@@ -1157,6 +1170,7 @@ function startRecommendationQueue(track: MusicTrack, playlist?: MusicTrack[]): v
       recommendations,
       filter,
       batchSize: playlist ? PLAYLIST_AUTOPLAY_BATCH_SIZE : undefined,
+      allowVideo: videoMode,
       canApply: playlist
         ? () =>
             pendingRecommendationEnd === playRequest &&
@@ -1270,11 +1284,14 @@ function startRecommendationQueue(track: MusicTrack, playlist?: MusicTrack[]): v
     return;
   }
   void fillSingleSongQueue(track, {
+    allowVideo: videoMode(),
     snapshot: () => ({
       ...state,
       revision: playRequest,
       phase:
-        ownsMusicQueueAutomation(owner) && !followingListenHost && !ownsMusicVideo()
+        ownsMusicQueueAutomation(owner) &&
+        !followingListenHost &&
+        (!ownsMusicVideo() || videoMode())
           ? state.phase
           : "idle",
     }),
@@ -1579,11 +1596,9 @@ export async function playMusic(
         if (target && !returningToComputer) await loadMusicOnSpeaker(track, target);
         else {
           await invoke("music_play_track", { track, volume: state.volume });
-          // The music-video host owns the audible track once its surface takes over.
-          // Pause the native engine once the video owns the picture. A queued song in video
-          // mode keeps playing until its video actually starts, so a failed lookup is audible.
-          if (track.mediaKind === "video" && !track.videoSearch)
-            await invoke("music_engine_pause", { paused: true }).catch(() => {});
+          // The audio engine keeps playing until activateMusicVideo takes ownership.
+          // Pausing here races file-loaded and makes a newly opened video inherit a
+          // paused state; a failed video resolution would also leave the song silent.
         }
         break;
       } catch (error) {

@@ -26,7 +26,7 @@ const song = (id: string, artist = "Artist"): MusicTrack => ({
   durationSeconds: 180,
   durationLabel: "3:00",
 });
-function fixture() {
+function fixture(allowVideo = false) {
   const queue = Array.from({ length: 41 }, (_, i) => song(String(i)));
   let state = { current: queue[0] as MusicTrack | null, queue, phase: "playing", enabled: true };
   let now = 0,
@@ -37,6 +37,7 @@ function fixture() {
   const c = new RecommendationContinuation({
     snapshot: () => state,
     remaining: () => remaining,
+    allowVideo: () => allowVideo,
     recommendations: () => {
       count++;
       return new Promise((yes, no) => {
@@ -485,4 +486,25 @@ test("actual player individual edits preserve generated ownership and Clear Queu
   assert.equal(await lateRefill, false);
   assert.equal(controller.request(true), null);
   assert.deepEqual(state.queue, [seed, next]);
+});
+
+test("video radio continues with unique video requests, respecting cancellation and repeat", async () => {
+  const f = fixture(true);
+  f.at(36);
+  const current = { ...f.get().current!, mediaKind: "video" as const };
+  f.update({ current, queue: f.get().queue.map((t) => (t.id === current.id ? current : t)) });
+  const work = f.c.request()!;
+  assert.ok(work);
+  await tick();
+  const next = { ...song("new-video"), mediaKind: "video" as const, videoSearch: true };
+  f.resolve([current, next, next]);
+  assert.equal(await work, true);
+  assert.equal(f.get().queue.at(-1), next);
+  f.at(f.get().queue.length - 1);
+  f.update({ enabled: false });
+  assert.equal(f.c.request(true), null);
+  const normal = fixture();
+  normal.at(40);
+  normal.update({ current: { ...normal.get().current!, mediaKind: "video" } });
+  assert.equal(normal.c.request(), null);
 });

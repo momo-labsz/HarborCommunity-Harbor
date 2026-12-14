@@ -63,7 +63,7 @@ export function MusicDockLyricsButton({
           onMenuOpenChange(true);
         }}
       >
-        <MusicGlyph name="lyrics" size={18} aria-hidden="true" />
+        <MusicGlyph name="microphone" size={18} aria-hidden="true" />
       </button>
       <button
         ref={anchor}

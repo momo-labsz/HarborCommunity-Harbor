@@ -1,4 +1,11 @@
 const settingsRefinements: Record<string, string> = {
+  "Lock controls": "Khóa điều khiển",
+  "Change these in Settings.": "Bạn có thể thay đổi điều này trong Cài đặt.",
+  "Hide shortcut in tooltip": "Ẩn phím tắt trong chú giải",
+  "Show shortcut in tooltip": "Hiện phím tắt trong chú giải",
+  "Show player shortcuts in tooltips": "Hiện phím tắt của trình phát trong chú giải",
+  "Display player shortcuts in tooltips throughout the player.":
+    "Hiện phím tắt trong các chú giải trên toàn bộ trình phát.",
   "Prefer IMDb IDs for anime": "Ưu tiên ID IMDb cho anime",
   "Use IMDb IDs for anime stream searches when a verified mapping is available. Otherwise, use the usual anime IDs.":
     "Sử dụng ID IMDb để tìm luồng anime khi có ánh xạ đã xác minh. Nếu không, sử dụng ID anime thông thường.",

@@ -74,6 +74,7 @@ import gameCompanion from "./pt/game-companion";
 import gameWow from "./pt/game-wow";
 import gameSearch from "./pt/game-search";
 import mediaStart from "./pt/media-start";
+import christmas from "./pt/christmas";
 import spooktober from "./pt/spooktober";
 import listenTogether from "./pt/listen-together";
 import music from "./pt/music";
@@ -306,6 +307,7 @@ const pt: Record<string, string> = {
   "games.cache.price": "Abra o Steam para conferir o preço atual.",
   ...mediaStart,
   ...spooktober,
+  ...christmas,
   ...videoCast,
   ...castStudio,
   ...externalAudio,

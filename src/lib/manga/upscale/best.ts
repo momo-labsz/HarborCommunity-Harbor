@@ -102,7 +102,7 @@ function storage(): CacheStorage | null {
 }
 
 function bestPageKey(key: string): string {
-  return `https://harbor.local/manga-upscale/best-mono-v3?page=${encodeURIComponent(key)}`;
+  return `https://harbor.local/manga-upscale/best-mono-v4-tone?page=${encodeURIComponent(key)}`;
 }
 
 export function bestPageKeyFor(key: string): string {

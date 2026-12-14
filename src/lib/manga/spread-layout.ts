@@ -6,9 +6,11 @@ export function buildSpreads(
   cover = false,
 ): number[][] {
   const groups: number[][] = [];
-  const wide = (i: number) => smart && aspects[i] > 0 && aspects[i] <= 0.95;
+  // Unknown or failed measurements are not evidence that an image is portrait.
+  // Only pair two pages whose original dimensions have actually been measured.
+  const solo = (i: number) => smart && !(aspects[i] > 0.95 && Number.isFinite(aspects[i]));
   for (let i = 0; i < count;) {
-    if ((cover && i === 0) || wide(i) || i + 1 >= count || wide(i + 1)) {
+    if ((cover && i === 0) || solo(i) || i + 1 >= count || solo(i + 1)) {
       groups.push([i++]);
     } else {
       groups.push([i, i + 1]);

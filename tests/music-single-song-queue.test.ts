@@ -128,3 +128,24 @@ test("a source-resolved metadata update retains the original queue identity", as
   await work;
   assert.deepEqual(f.state().queue, [resolved, f.a]);
 });
+
+test("video radio is opt-in and populates a standalone video without replacing its identity", async () => {
+  const f = fixture();
+  const video: MusicTrack = { ...f.seed, mediaKind: "video" };
+  f.update({ current: video, queue: [video] });
+  await fillSingleSongQueue(video, f.api);
+  assert.equal(f.calls(), 0);
+  const work = fillSingleSongQueue(video, {
+    ...f.api,
+    allowVideo: true,
+    filter: (tracks) => tracks.map((t) => ({ ...t, mediaKind: "video", videoSearch: true })),
+  });
+  f.finish([f.seed, f.a, f.a, f.b]);
+  await work;
+  assert.equal(f.calls(), 1);
+  assert.equal(f.state().queue[0], video);
+  assert.deepEqual(
+    f.state().queue.slice(1),
+    [f.a, f.b].map((t) => ({ ...t, mediaKind: "video", videoSearch: true })),
+  );
+});

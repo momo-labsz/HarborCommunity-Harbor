@@ -34,6 +34,7 @@ import {
   gqlCategories,
   gqlCategoryManga,
   gqlChapters,
+  gqlChapterIdForIndex,
   gqlLibrary,
   gqlManga,
   gqlPageUrls,
@@ -376,10 +377,10 @@ export function makeSuwayomiProvider(
   async function pageUrls(chapterId: string): Promise<string[]> {
     const parsed = decodeChapterId(chapterId);
     if (!parsed) return [];
-    const urls = await withTransportFallback(client, (t) =>
+    const urls = await withTransportFallback(client, async (t) =>
       t === "rest"
         ? restPageUrls(client, parsed.mangaId, parsed.key)
-        : gqlPageUrls(client, parsed.key),
+        : gqlPageUrls(client, await gqlChapterIdForIndex(client, parsed.mangaId, parsed.key)),
     );
     registerPageAuth(urls);
     return urls;

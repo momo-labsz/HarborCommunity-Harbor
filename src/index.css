@@ -8135,3 +8135,9 @@ button.hset-rail-me:hover,
     0 1px 2px rgb(0 0 0 / 0.85),
     0 0 14px rgb(0 0 0 / 0.55);
 }
+
+/* Reader-local display adjustment. Never apply to exported or cached pixels. */
+[data-manga-night-artwork],
+[data-manga-night-book] canvas {
+  filter: var(--manga-night-filter, none);
+}

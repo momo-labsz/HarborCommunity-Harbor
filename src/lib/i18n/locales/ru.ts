@@ -73,6 +73,7 @@ import gameCompanion from "./ru/game-companion";
 import gameWow from "./ru/game-wow";
 import gameSearch from "./ru/game-search";
 import mediaStart from "./ru/media-start";
+import christmas from "./ru/christmas";
 import spooktober from "./ru/spooktober";
 import listenTogether from "./ru/listen-together";
 import music from "./ru/music";
@@ -307,6 +308,7 @@ const ru: Record<string, string> = {
   "games.cache.price": "Откройте Steam, чтобы узнать текущую цену.",
   ...mediaStart,
   ...spooktober,
+  ...christmas,
   ...videoCast,
   ...castStudio,
   ...externalAudio,

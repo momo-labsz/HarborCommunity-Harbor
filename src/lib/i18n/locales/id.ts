@@ -73,6 +73,7 @@ import gameCompanion from "./id/game-companion";
 import gameWow from "./id/game-wow";
 import gameSearch from "./id/game-search";
 import mediaStart from "./id/media-start";
+import christmas from "./id/christmas";
 import spooktober from "./id/spooktober";
 import listenTogether from "./id/listen-together";
 import music from "./id/music";
@@ -282,6 +283,7 @@ const id: Record<string, string> = {
   "games.cache.price": "Buka Steam untuk melihat harga saat ini.",
   ...mediaStart,
   ...spooktober,
+  ...christmas,
   ...videoCast,
   ...castStudio,
   ...externalAudio,

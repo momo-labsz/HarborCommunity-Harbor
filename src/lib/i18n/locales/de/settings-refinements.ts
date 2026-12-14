@@ -1,4 +1,11 @@
 const settingsRefinements: Record<string, string> = {
+  "Lock controls": "Steuerung sperren",
+  "Change these in Settings.": "Du kannst das in den Einstellungen ändern.",
+  "Hide shortcut in tooltip": "Tastenkürzel im Tooltip ausblenden",
+  "Show shortcut in tooltip": "Tastenkürzel im Tooltip anzeigen",
+  "Show player shortcuts in tooltips": "Player-Tastenkürzel in Tooltips anzeigen",
+  "Display player shortcuts in tooltips throughout the player.":
+    "Player-Tastenkürzel in allen Tooltips des Players anzeigen.",
   "Prefer IMDb IDs for anime": "IMDb-IDs für Anime bevorzugen",
   "Use IMDb IDs for anime stream searches when a verified mapping is available. Otherwise, use the usual anime IDs.":
     "IMDb-IDs für die Suche nach Anime-Streams verwenden, wenn eine bestätigte Zuordnung vorliegt. Andernfalls werden die üblichen Anime-IDs verwendet.",

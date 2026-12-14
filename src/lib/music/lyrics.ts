@@ -1,6 +1,7 @@
 import { safeFetch } from "@/lib/safe-fetch";
 import { parse as parseYaml } from "yaml";
 import type { MusicTrack } from "./types";
+import { alignNativeLyrics } from "./native-lyric-alignment";
 import { backingTrackVersion } from "./source-version";
 import { neteaseLyricsEnabled, subscribeLyricsProviders } from "./lyrics-provider-settings";
 
@@ -82,7 +83,33 @@ export function parseLrc(lrc: string): LyricLine[] {
     for (const at of stamps) lines.push({ at, text: body });
   }
   lines.sort((a, b) => a.at - b.at);
-  return lines;
+  return collapseParallelLyrics(lines);
+}
+
+// Some LRC uploads place an entire romanization or translated layer at exactly
+// the original line's timestamp. Only strip it when the pattern is systematic;
+// an isolated simultaneous backing vocal is not evidence of parallel lyrics.
+function collapseParallelLyrics(lines: LyricLine[]): LyricLine[] {
+  const groups: LyricLine[][] = [];
+  for (const line of lines) {
+    const group = groups.at(-1);
+    if (group?.[0]?.at === line.at) {
+      if (!group.some((other) => other.text === line.text)) group.push(line);
+    } else groups.push([line]);
+  }
+  const native =
+    /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Devanagari}\p{Script=Arabic}]/u;
+  const paired = groups.filter(
+    (group) =>
+      group.some((line) => native.test(line.text)) &&
+      group.some((line) => line.text.trim() && !native.test(line.text)),
+  ).length;
+  const sung = groups.filter((group) => group.some((line) => line.text.trim())).length;
+  if (paired < 4 || paired < sung * 0.55) return groups.flat();
+  return groups.flatMap((group) => {
+    const originals = group.filter((line) => native.test(line.text));
+    return originals.length === 1 ? originals : group;
+  });
 }
 
 export function lyricIndexAt(lines: LyricLine[], seconds: number): number {
@@ -1094,11 +1121,25 @@ async function fetchLrclibLyrics(
           "&duration=" +
           Math.round(duration)
         : "";
+    const primaryQueries = broadQueries(title, artist, album);
+    // A video title may explicitly include a Latin reading whose punctuation
+    // was lost by the source (e.g. "You re"). Search by distinctive words from
+    // that alias, but still require the full original title, credit and duration
+    // in chooseFallbackLyrics. Keep the existing two-query discovery budget.
+    const aliasWords =
+      bilingualTitle && normalizeMatch(bilingualTitle) !== normalizeMatch(title)
+        ? normalizeMatch(bilingualTitle)
+            .split(" ")
+            .filter((word) => word.length >= 3)
+        : [];
+    const aliasQuery = aliasWords.length
+      ? [normalizeMatch(bilingualArtist ?? artist), ...aliasWords.slice(-2)].join(" ")
+      : "";
     const broadAttempts = unique([
       joinedQuery,
-      ...broadQueries(title, artist, album).map(
-        (query) => API + "/search?q=" + encodeURIComponent(query),
-      ),
+      ...unique([aliasQuery, ...primaryQueries])
+        .slice(0, 2)
+        .map((query) => API + "/search?q=" + encodeURIComponent(query)),
     ]);
     for (const url of broadAttempts) {
       try {
@@ -1187,6 +1228,102 @@ async function fetchLyrics(
   }
   if (primaryError && !primary) throw primaryError;
   return primary;
+}
+
+/** Only used on explicit translation requests. Discover a native-script version
+ * of the same song and align its words to the current timed recording. Never
+ * substitute the other recording's timestamps or change the visible lyrics. */
+export async function prepareLyricTranslation(
+  track: MusicTrack,
+  lines: LyricLine[],
+): Promise<LyricLine[]> {
+  const duration = seconds(track.durationSeconds);
+  if (
+    !duration ||
+    !lines.length ||
+    lines.some((line) => NATIVE_SCRIPT.test(line.text)) ||
+    backingTrackVersion(track)
+  )
+    return lines;
+  const origin = track.collectionOrigin;
+  const artist = text(origin?.artist || track.artist).trim();
+  const originalTitle = text(origin?.title || track.title);
+  const title = lyricTitle(originalTitle, artist);
+  const titles = unique([title, ...aliases(originalTitle), ...aliases(track.title)]);
+  const artists = unique([...aliases(artist), ...aliases(track.artist)]);
+  if (!title || !artist) return lines;
+  const latinTitle = bilingualAliases(originalTitle).find(
+    (part) => LATIN_SCRIPT.test(part) && !NATIVE_SCRIPT.test(part),
+  );
+  const words = normalizeMatch(latinTitle ?? title)
+    .split(" ")
+    .filter((word) => word.length >= 3);
+  const query = words.length
+    ? [normalizeMatch(artist), ...words.slice(-2)].join(" ")
+    : title + " " + artist;
+  try {
+    const rows = rowsOf(
+      await json(API + "/search?q=" + encodeURIComponent(query), AbortSignal.timeout(6000)),
+    );
+    const candidates = (rows: LrcRow[]) =>
+      rows
+        .filter((row) => {
+          const name = text(row.trackName ?? row.name);
+          const credit = text(row.artistName);
+          const time = seconds(row.duration);
+          return (
+            !row.instrumental &&
+            !!name &&
+            !!credit &&
+            !!time &&
+            Math.abs(time - duration) <= Math.min(12, Math.max(6, duration * 0.06)) &&
+            titleMatchRank(name, titles, false) >= 2 &&
+            artists.some((alias) => normalizeMatch(alias) === normalizeMatch(credit))
+          );
+        })
+        .sort(
+          (a, b) =>
+            Math.abs(seconds(a.duration) - duration) - Math.abs(seconds(b.duration) - duration),
+        );
+    let best: (string | null)[] | null = null;
+    let coverage = 0;
+    const inspect = (matching: LrcRow[]) => {
+      for (const row of matching.slice(0, 12)) {
+        for (const candidate of [
+          parseLrc(text(row.syncedLyrics)),
+          plainLines(text(row.plainLyrics)),
+        ]) {
+          const aligned = alignNativeLyrics(lines, candidate);
+          const count = aligned?.filter(Boolean).length ?? 0;
+          if (aligned && count > coverage) {
+            best = aligned;
+            coverage = count;
+          }
+        }
+      }
+    };
+    inspect(candidates(rows));
+    // The artist-qualified search can be dominated by romanized uploads.
+    // A title-only search is discovery, not permission to accept a loose match.
+    if (
+      !best &&
+      /\b(?:tum|tere|tera|meri|mera|hum|nahi|hai|hoon|dil|pyaar|mujhe|tujhe)\b/i.test(
+        lines.map((line) => line.text).join(" "),
+      )
+    ) {
+      const extra = rowsOf(
+        await json(API + "/search?q=" + encodeURIComponent(title), AbortSignal.timeout(6000)),
+      );
+      inspect(candidates(extra));
+    }
+    const native = best as (string | null)[] | null;
+    return native
+      ? lines.map((line, index) => (native[index] ? { ...line, text: native[index]! } : line))
+      : lines;
+  } catch {
+    // Native text discovery is optional. A provider outage must not break translation.
+    return lines;
+  }
 }
 
 export function loadTrackLyrics(

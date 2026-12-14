@@ -188,8 +188,9 @@ fn video_args(video_id: &str, cap: u32, cookies: &Option<CookieFile>) -> Vec<Str
     let mut args = vec![
         "--js-runtimes".to_string(),
         "node".to_string(),
-        "--extractor-args".to_string(),
-        "youtube:player_client=tv_embedded".to_string(),
+        // Like audio extraction, only use supported default clients and
+        // reject formats the CDN cannot actually serve.
+        "--check-formats".to_string(),
         "--no-playlist".to_string(),
         "-f".to_string(),
         video_format(cap),
@@ -206,10 +207,17 @@ async fn extract_video(
     cap: u32,
     cookies: &Option<CookieFile>,
 ) -> Result<MusicVideoStream, String> {
-    let output =
-        crate::ytdlp_update::run(app, video_args(video_id, cap, cookies), TIMEOUT, "music video")
-            .await?;
-    parse_video(&String::from_utf8_lossy(&output.stdout))
+    crate::ytdlp_update::run_validated(
+        app,
+        video_args(video_id, cap, cookies),
+        TIMEOUT,
+        "music video",
+        |output| async move {
+            let stream = parse_video(&String::from_utf8_lossy(&output.stdout))?;
+            super::super::super::stream_probe::validate_video_stream(stream).await
+        },
+    )
+    .await
 }
 
 /// The music video behind a track, for the YouTube Music style video pane.
@@ -398,6 +406,16 @@ mod tests {
         assert!(!args.iter().any(|arg| arg == "--no-check-formats"));
         let at = args.iter().position(|arg| arg == "-f").unwrap();
         assert_eq!(args[at + 1], FORMAT);
+    }
+
+    #[test]
+    fn video_extraction_checks_formats_and_uses_supported_default_clients() {
+        let args = video_args("dQw4w9WgXcQ", 1080, &None);
+        assert!(args.iter().any(|arg| arg == "--check-formats"));
+        assert!(!args.iter().any(|arg| arg == "--extractor-args"));
+        assert!(!args.iter().any(|arg| arg == "--no-check-formats"));
+        let at = args.iter().position(|arg| arg == "-f").unwrap();
+        assert_eq!(args[at + 1], video_format(1080));
     }
 
     #[test]

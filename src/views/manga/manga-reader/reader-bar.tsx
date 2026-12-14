@@ -7,6 +7,7 @@ import {
   Info,
   Maximize2,
   Minimize2,
+  Moon,
   Settings2,
   ShieldCheck,
   Volume2,
@@ -62,6 +63,8 @@ export function ReaderBar({
   onToggleFlipSound,
   privateReading,
   onTogglePrivateReading,
+  nightReading,
+  onToggleNightReading,
 }: {
   visible: boolean;
   chapters: MangaChapter[];
@@ -76,6 +79,8 @@ export function ReaderBar({
   onToggleFlipSound?: () => void;
   privateReading?: boolean;
   onTogglePrivateReading?: () => void;
+  nightReading: boolean;
+  onToggleNightReading: () => void;
 }) {
   const t = useT();
   return (
@@ -147,6 +152,18 @@ export function ReaderBar({
           </button>
         </Tooltip>
       )}
+      <Tooltip label={t("Night reading")} side="bottom">
+        <button
+          type="button"
+          aria-label={t("Night reading")}
+          aria-pressed={nightReading}
+          onClick={onToggleNightReading}
+          onMouseDown={(e) => e.preventDefault()}
+          className={ICON_BTN + (nightReading ? " bg-accent/15 !text-accent" : "")}
+        >
+          <Moon size={19} />
+        </button>
+      </Tooltip>
       <PhoneRemoteButton />
       <Tooltip label={fullscreen ? t("Exit fullscreen") : t("Fullscreen")} side="bottom">
         <button

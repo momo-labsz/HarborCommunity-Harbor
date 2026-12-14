@@ -25,9 +25,7 @@ import {
   AudioLines,
   BarChart3,
   ChevronUp,
-  Globe2,
   Heart,
-  Loader2,
   Maximize,
   Palette,
   Search,
@@ -54,11 +52,7 @@ import {
 import { MusicNowSearch } from "./music-now-search";
 import { musicUpcoming } from "./music-queue";
 import { CastIcon } from "@/components/player/cast-icon";
-import { getUiLanguage, LANGUAGES, useT, type UiLanguage } from "@/lib/i18n";
-import { useSettings } from "@/lib/settings";
-import { aiIsGroq, aiKey } from "@/lib/ai-models";
-import { translateLyrics } from "@/lib/music/lyrics-translation";
-import { Dropdown } from "@/components/dropdown";
+import { useT, type UiLanguage } from "@/lib/i18n";
 import { pushBackHandler } from "@/lib/back-intercept";
 import { getMusicState, seekMusic, toggleMusicLiked, isMusicVideoActive } from "@/lib/music/player";
 import { useMusicClock, useMusicPlayback } from "@/lib/music/use-music-playback";
@@ -76,6 +70,8 @@ import { useLyricSync } from "@/lib/music/use-lyric-sync";
 import { useLyricAutoFollow } from "@/lib/music/use-lyric-auto-follow";
 import { karaokeScrollTop } from "@/lib/music/karaoke-scroll";
 import { MusicKaraoke } from "./music-karaoke";
+import { MusicLyricTranslationControls } from "./music-lyric-translation-controls";
+import { useLyricTranslation, lyricTranslationTrackKey } from "@/lib/music/use-lyric-translation";
 import { loadMusicAudioDevices, useMusicAudioSettings } from "@/lib/music/audio-settings";
 import type { MusicAudioSettingsValue } from "@/lib/music/audio-settings";
 import type { SyncPoint } from "@/lib/subtitles/text-sync";
@@ -91,28 +87,6 @@ import { musicTrackQuality } from "@/lib/music/quality";
 import "./music-now-playing.css";
 
 const NOW_LIKE_SPOKES = [0, 45, 90, 135, 180, 225, 270, 315];
-const LYRIC_TARGET_KEY = "harbor.lyrics.translate-to.v1";
-
-function savedLyricTarget(): UiLanguage {
-  try {
-    const saved = localStorage.getItem(LYRIC_TARGET_KEY);
-    if (LANGUAGES.some(({ code }) => code === saved)) return saved as UiLanguage;
-  } catch {
-    /* Storage can be unavailable; the app language is the default. */
-  }
-  return getUiLanguage();
-}
-
-// LRCLib exposes a single lyric version, so the original stays visible and the translation sits
-// underneath it; lines that already match the selected language are left alone.
-type LyricTranslation = { language: UiLanguage; lines: (string | null)[] };
-
-const lyricTranslationDiffers = (lines: (string | null)[], source: LyricLine[]): boolean =>
-  lines.some((text, index) => {
-    const original = source[index]?.text.trim();
-    return !!text && !!original && text.trim() !== original;
-  });
-
 /**
  * The meter store publishes on every poll, so the widget that reads it owns its own subscription.
  * Keeping it out of the panel is what stops a live reading from re-rendering the queue beside it.
@@ -215,7 +189,7 @@ function NowPlayingLyricList({
       anchor: 0.5,
     });
     list.scrollTo({ top, behavior: calm ? "auto" : "smooth" });
-  }, [active, lines.length, plain, follow.paused, follow.canFollow]);
+  }, [active, lines.length, plain, translation, follow.paused, follow.canFollow]);
   return (
     <>
       {follow.paused && (
@@ -353,7 +327,6 @@ export const MusicNowPlaying = memo(function MusicNowPlaying({
   onQueue: () => void;
 }) {
   const t = useT();
-  const { settings } = useSettings();
   // The catalog state without the clock: a position tick must not redraw the whole window.
   const { followingQueue } = useListenTogether();
   const player = useMusicPlayback();
@@ -390,12 +363,7 @@ export const MusicNowPlaying = memo(function MusicNowPlaying({
   const [lyrics, setLyrics] = useState<LyricLine[]>([]);
   const [lyricsState, setLyricsState] = useState<"loading" | "ready" | "empty">("loading");
   const [hasLyrics, setHasLyrics] = useState<boolean | null>(null);
-  const [lyricTarget, setLyricTarget] = useState<UiLanguage>(savedLyricTarget);
-  const [lyricTranslation, setLyricTranslation] = useState<LyricTranslation | null>(null);
-  const [lyricTranslationOn, setLyricTranslationOn] = useState(false);
-  const [lyricTranslating, setLyricTranslating] = useState(false);
-  const [lyricTranslationFailed, setLyricTranslationFailed] = useState(false);
-  const lyricTranslationRun = useRef(0);
+  const [lyricsLoadedTrack, setLyricsLoadedTrack] = useState("");
   const [outputs, setOutputs] = useState<Array<{ name: string; description: string }>>([]);
   const current = player.current;
   const { profile: recording, display } = useRecordingProfile(current);
@@ -540,44 +508,11 @@ export const MusicNowPlaying = memo(function MusicNowPlaying({
     setLiveSync(false);
     setSyncPick(null);
   }, [current?.id]);
-  useEffect(() => {
-    lyricTranslationRun.current += 1;
-    setLyricTranslation(null);
-    setLyricTranslationOn(false);
-    setLyricTranslating(false);
-    setLyricTranslationFailed(false);
-  }, [current?.id, lyricTarget]);
-  const toggleLyricTranslation = useCallback(async () => {
-    if (lyricTranslationOn) {
-      setLyricTranslationOn(false);
-      return;
-    }
-    if (lyricTranslation?.language === lyricTarget) {
-      setLyricTranslationOn(lyricTranslationDiffers(lyricTranslation.lines, lyrics));
-      return;
-    }
-    if (lyricTranslating || lyrics.length === 0) return;
-    const run = ++lyricTranslationRun.current;
-    setLyricTranslating(true);
-    setLyricTranslationFailed(false);
-    try {
-      const key = aiKey(settings).trim();
-      const result = await translateLyrics(
-        lyrics,
-        lyricTarget,
-        key ? { key, model: settings.aiSearchModel, groq: aiIsGroq(settings) } : null,
-      );
-      if (run !== lyricTranslationRun.current) return;
-      setLyricTranslation({ language: lyricTarget, lines: result });
-      const translated = lyricTranslationDiffers(result, lyrics);
-      setLyricTranslationOn(translated);
-      setLyricTranslationFailed(!translated && !result.some(Boolean));
-    } catch {
-      if (run === lyricTranslationRun.current) setLyricTranslationFailed(true);
-    } finally {
-      if (run === lyricTranslationRun.current) setLyricTranslating(false);
-    }
-  }, [lyricTarget, lyricTranslation, lyricTranslationOn, lyricTranslating, lyrics, settings]);
+  const lyricTranslation = useLyricTranslation(
+    current,
+    lyrics,
+    lyricsState === "ready" && lyricsLoadedTrack === lyricTranslationTrackKey(current),
+  );
   const timedLyrics = applyLyricSync(lyrics, syncPoints);
   const plainLyrics = lyrics[0]?.unsynced === true;
   const seekLyric = useCallback(
@@ -632,6 +567,7 @@ export const MusicNowPlaying = memo(function MusicNowPlaying({
     void loadTrackLyrics(current, controller.signal).then((lines) => {
       if (!alive) return;
       window.clearTimeout(giveUp);
+      setLyricsLoadedTrack(lyricTranslationTrackKey(current));
       setLyrics(lines ?? []);
       setLyricsState(lines && lines.length > 0 ? "ready" : "empty");
     });
@@ -996,54 +932,11 @@ export const MusicNowPlaying = memo(function MusicNowPlaying({
                       onArtist={(artist) => onExplore("artist", artist)}
                     />
                   ) : panel === "lyrics" ? (
-                    lyricsState === "ready" ? (
+                    lyricsState === "ready" &&
+                    lyricsLoadedTrack === lyricTranslationTrackKey(current) ? (
                       <>
                         <div className="music-now-lyric-tools">
-                          <Dropdown
-                            value={lyricTarget}
-                            onChange={(value) => {
-                              const next = value as UiLanguage;
-                              setLyricTarget(next);
-                              try {
-                                localStorage.setItem(LYRIC_TARGET_KEY, next);
-                              } catch {
-                                /* The choice still applies for this session. */
-                              }
-                            }}
-                            ariaLabel={t("Translate lyrics to")}
-                            size="sm"
-                            options={LANGUAGES.map(({ code, nativeLabel }) => ({
-                              value: code,
-                              label: nativeLabel,
-                              dir: "auto",
-                            }))}
-                            className="w-[8.5rem] [&>button]:h-7 [&>button]:rounded-full [&>button]:bg-white/[0.06] [&>button]:px-2.5 [&>button]:text-[12px]"
-                          />
-                          <button
-                            type="button"
-                            className="music-now-lyric-translate"
-                            data-on={lyricTranslationOn ? "1" : undefined}
-                            data-failed={lyricTranslationFailed ? "1" : undefined}
-                            aria-pressed={lyricTranslationOn}
-                            disabled={lyricTranslating}
-                            onClick={() => void toggleLyricTranslation()}
-                            title={lyricTranslationOn ? t("Show original") : t("Translate")}
-                          >
-                            {lyricTranslating ? (
-                              <Loader2 size={14} className="animate-spin" />
-                            ) : (
-                              <Globe2 size={14} />
-                            )}
-                            <span>
-                              {lyricTranslating
-                                ? `${t("Translate")}…`
-                                : lyricTranslationFailed
-                                  ? t("Try again")
-                                  : lyricTranslationOn
-                                    ? t("Show original")
-                                    : t("Translate")}
-                            </span>
-                          </button>
+                          <MusicLyricTranslationControls translation={lyricTranslation} />
                           <button
                             type="button"
                             className="music-now-lyric-live"
@@ -1134,12 +1027,8 @@ export const MusicNowPlaying = memo(function MusicNowPlaying({
                           lines={timedLyrics}
                           key={`${current.connectorId ?? ""}:${current.id}`}
                           lyricOffset={lyricOffset}
-                          translation={
-                            lyricTranslationOn && lyricTranslation?.language === lyricTarget
-                              ? lyricTranslation.lines
-                              : null
-                          }
-                          target={lyricTarget}
+                          translation={lyricTranslation.lines}
+                          target={lyricTranslation.target}
                           syncPoints={syncPoints}
                           liveSync={liveSync && !plainLyrics}
                           syncPick={syncPick}

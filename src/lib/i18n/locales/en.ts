@@ -67,6 +67,7 @@ import gameCompanion from "./en/game-companion";
 import gameWow from "./en/game-wow";
 import gameSearch from "./en/game-search";
 import mediaStart from "./en/media-start";
+import christmas from "./en/christmas";
 import spooktober from "./en/spooktober";
 import music from "./en/music";
 import games from "./en/games";
@@ -128,6 +129,7 @@ const en: Record<string, string> = {
   "games.download.later": "Move {name} later",
   ...mediaStart,
   ...spooktober,
+  ...christmas,
   ...videoCast,
   ...music,
   ...games,

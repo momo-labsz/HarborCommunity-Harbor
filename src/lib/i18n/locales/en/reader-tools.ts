@@ -1,4 +1,7 @@
 const readerTools: Record<string, string> = {
+  "manga.reader.rateLimited": "Too many requests. Wait before trying again.",
+  "manga.reader.invalidImage": "The server returned an invalid image.",
+  "manga.reader.decodeFailed": "Harbor could not decode the image.",
   "Color pages and smoothly shaded monochrome pages use Fast to preserve their artwork.":
     "Color pages and smoothly shaded monochrome pages use Fast to preserve their artwork.",
   "Sample artwork": "Sample artwork",
@@ -75,6 +78,16 @@ const readerTools: Record<string, string> = {
   "Previous track": "Previous track",
   "Next track": "Next track",
   "Music volume": "Music volume",
+  "Night reading": "Night reading",
+  "Page brightness": "Page brightness",
+  "Color warmth": "Color warmth",
+  "Invert colors": "Invert colors",
+  Scheduled: "Scheduled",
+  "Start time": "Start time",
+  "End time": "End time",
+  "Only the displayed pages change. Downloads and cached images stay original.":
+    "Only the displayed pages change. Downloads and cached images stay original.",
+  "Toggle night reading while reading manga.": "Toggle night reading while reading manga.",
 };
 
 export default readerTools;

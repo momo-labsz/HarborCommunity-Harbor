@@ -461,3 +461,12 @@
     display: none;
   }
 }
+
+@media (max-width: 879px) {
+  .music-queue-panel[data-lyrics-mode="compact"] {
+    bottom: calc(
+      var(--harbor-dock-gap, 76px) + 28px +
+        min(420px, (100dvh - var(--harbor-dock-gap, 76px) - 100px) / 2)
+    );
+  }
+}

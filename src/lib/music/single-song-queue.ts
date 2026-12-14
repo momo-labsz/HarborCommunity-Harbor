@@ -16,6 +16,7 @@ export type SingleSongQueueDependencies = {
   apply: (queue: MusicTrack[]) => void;
   /** The generated-session owner may explicitly adopt individual edits during the lookup. */
   acceptsQueue?: (queue: MusicTrack[]) => boolean;
+  allowVideo?: boolean;
 };
 
 /** Populate a newly started standalone song, not a collection or an edited queue. */
@@ -28,8 +29,7 @@ export async function fillSingleSongQueue(
   const seed = initial.current;
   if (
     !seed ||
-    seed.mediaKind === "video" ||
-    selected.mediaKind === "video" ||
+    (!api.allowVideo && (seed.mediaKind === "video" || selected.mediaKind === "video")) ||
     queueTrackKey(seed) !== key ||
     initial.queue.length !== 1 ||
     queueTrackKey(initial.queue[0]) !== key ||
@@ -58,7 +58,10 @@ export async function fillSingleSongQueue(
     const found = await api.recommendations(seed);
     const queue = currentQueue();
     if (!queue) return;
-    const following = freshContinuationTracks(api.filter(found), queue).slice(0, 40);
+    const following = freshContinuationTracks(api.filter(found), queue, api.allowVideo).slice(
+      0,
+      40,
+    );
     if (following.length) api.apply([...queue, ...following]);
   } catch {
     // Recommendations are optional. A failed lookup never interrupts the requested song.

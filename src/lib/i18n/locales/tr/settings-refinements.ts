@@ -1,4 +1,11 @@
 const settingsRefinements: Record<string, string> = {
+  "Lock controls": "Kontrolleri kilitle",
+  "Change these in Settings.": "Bunu Ayarlar'dan değiştirebilirsiniz.",
+  "Hide shortcut in tooltip": "Kısayolu araç ipucunda gizle",
+  "Show shortcut in tooltip": "Kısayolu araç ipucunda göster",
+  "Show player shortcuts in tooltips": "Oynatıcı kısayollarını araç ipuçlarında göster",
+  "Display player shortcuts in tooltips throughout the player.":
+    "Oynatıcının tüm araç ipuçlarında kısayolları göster.",
   "Prefer IMDb IDs for anime": "Anime için IMDb kimliklerini tercih et",
   "Use IMDb IDs for anime stream searches when a verified mapping is available. Otherwise, use the usual anime IDs.":
     "Doğrulanmış bir eşleme mevcutsa anime yayın aramalarında IMDb kimliklerini kullan. Aksi takdirde normal anime kimliklerini kullan.",

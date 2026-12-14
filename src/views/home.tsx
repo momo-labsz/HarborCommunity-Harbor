@@ -18,20 +18,11 @@ import { CollectionsRow } from "@/components/collections-row";
 import { TmdbNudge } from "@/components/nudge";
 import { Row, ScrollRootContext } from "@/components/row";
 import {
-  addListRow,
   applyHomeRowCustomization,
   effectiveOrder,
   homeRowAddonLabel,
-  moveRow,
-  renameRow,
+  leadWithUnplacedRows,
   resetHomeRows,
-  toggleAddonNames,
-  toggleCwTop,
-  toggleHeroSource,
-  togglePlayButtonSquare,
-  toggleRowHidden,
-  toggleRowNumerals,
-  toggleSecondaryMoreInfo,
   type HomeRowCustomization,
 } from "@/lib/home-customization";
 import { useCustomLists } from "@/lib/custom-lists";
@@ -155,6 +146,7 @@ import { NewEpisodesSection } from "./home/new-episodes-section";
 import { useNewEpisodes } from "./home/hooks/use-new-episodes";
 import { useCwAdvance } from "./home/hooks/use-cw-advance";
 import { usePinnedRows } from "./home/hooks/use-pinned-rows";
+import { useHomeRowEdits } from "./home/hooks/use-home-row-edits";
 import {
   buildAnimeHomeRows,
   buildCinemetaRows,
@@ -167,7 +159,7 @@ import type { HomeRow } from "./home/home-types";
 import { mergeLoadedHomeRows } from "./home/merge-loaded-rows";
 import { RowSkeleton } from "./home/row-skeleton";
 import { AddSourceModal } from "@/components/add-source-modal";
-import { updateSourceFolder, type SourceRow } from "@/lib/custom-sources";
+import type { SourceRow } from "@/lib/custom-sources";
 
 function baseCwId(id: string): string {
   return id.replace(/^(series|movie|tmdb):/, "").trim();
@@ -194,16 +186,21 @@ function unrepresentedCwItems(manual: LibraryItem[], pool: LibraryItem[]): Libra
   return out;
 }
 
+const NO_SEASONAL_ROWS: HomeRow[] = [];
+
 export function Home({
   active = true,
   onReady,
   seasonalInvitation,
   seasonalInvitationPlacement = "small",
+  seasonalRows = NO_SEASONAL_ROWS,
 }: {
   active?: boolean;
   onReady?: () => void;
   seasonalInvitation?: ReactNode;
   seasonalInvitationPlacement?: "small" | "below-hero";
+  /** Rows a seasonal event adds to Home; they can be moved and hidden like any other row. */
+  seasonalRows?: HomeRow[];
 }) {
   const selfStarted = isProfilerRunning() ? performance.now() : null;
   const { authKey, user } = useAuth();
@@ -1236,6 +1233,7 @@ export function Home({
     const key = settings.homeRows.heroSource;
     if (!key) return null;
     const all = [
+      ...seasonalRows,
       ...personalRows,
       ...traktRows,
       ...simklRows,
@@ -1247,6 +1245,7 @@ export function Home({
     return hit && hit.metas.some((m) => m.background || m.poster) ? hit : null;
   }, [
     settings.homeRows.heroSource,
+    seasonalRows,
     personalRows,
     traktRows,
     simklRows,
@@ -1399,7 +1398,10 @@ export function Home({
     ? t(top10Source)
     : t("Top 10 {name}", { name: t(top10Source) });
 
-  const homeRowsCustom = settings.homeRows;
+  const homeRowsCustom = useMemo(
+    () => leadWithUnplacedRows(settings.homeRows, seasonalRows),
+    [settings.homeRows, seasonalRows],
+  );
   const newEpisodesHidden = homeRowsCustom.hidden.includes("new-episodes");
   const {
     episodes: newEpisodes,
@@ -1483,6 +1485,7 @@ export function Home({
   const pinnedRows = usePinnedRows();
   const filterableRows = useMemo(
     () => [
+      ...seasonalRows,
       ...listHomeRows,
       ...collectionHomeRows,
       ...pinnedRows,
@@ -1496,6 +1499,7 @@ export function Home({
       ...animeRows,
     ],
     [
+      seasonalRows,
       listHomeRows,
       collectionHomeRows,
       pinnedRows,
@@ -1544,94 +1548,21 @@ export function Home({
     (next: HomeRowCustomization) => update({ homeRows: next }),
     [update],
   );
-  const handleMove = useCallback(
-    (key: string, delta: -1 | 1) => mutateHomeRows(moveRow(homeRowsCustom, editRows, key, delta)),
-    [homeRowsCustom, editRows, mutateHomeRows],
-  );
-  const handleToggleHidden = useCallback(
-    (key: string) => mutateHomeRows(toggleRowHidden(homeRowsCustom, key)),
-    [homeRowsCustom, mutateHomeRows],
-  );
-  const handleRename = useCallback(
-    (key: string, label: string) => mutateHomeRows(renameRow(homeRowsCustom, key, label)),
-    [homeRowsCustom, mutateHomeRows],
-  );
-  const handleToggleNumerals = useCallback(
-    (key: string) => mutateHomeRows(toggleRowNumerals(homeRowsCustom, key)),
-    [homeRowsCustom, mutateHomeRows],
-  );
-  const handleToggleHero = useCallback(
-    (key: string) => mutateHomeRows(toggleHeroSource(homeRowsCustom, key)),
-    [homeRowsCustom, mutateHomeRows],
-  );
-  const handleAddListRow = useCallback(
-    (listId: string) => mutateHomeRows(addListRow(homeRowsCustom, listId)),
-    [homeRowsCustom, mutateHomeRows],
-  );
-  const handleTogglePlaySquare = useCallback(
-    () => mutateHomeRows(togglePlayButtonSquare(homeRowsCustom)),
-    [homeRowsCustom, mutateHomeRows],
-  );
-  const handleToggleMoreInfo = useCallback(
-    () => mutateHomeRows(toggleSecondaryMoreInfo(homeRowsCustom)),
-    [homeRowsCustom, mutateHomeRows],
-  );
-  const handleToggleCwTop = useCallback(
-    () => mutateHomeRows(toggleCwTop(homeRowsCustom)),
-    [homeRowsCustom, mutateHomeRows],
-  );
-  const handleToggleAddonNames = useCallback(
-    () => mutateHomeRows(toggleAddonNames(homeRowsCustom)),
-    [homeRowsCustom, mutateHomeRows],
-  );
-
-  const handleSaveCustomSources = useCallback(
-    (newSources: SourceRow[]) => {
-      const existing = homeRowsCustom.customSources || [];
-      const next = [...existing];
-      for (const ns of newSources) {
-        const idx = next.findIndex((s) => s.id === ns.id);
-        if (idx >= 0) {
-          next[idx] = ns;
-        } else {
-          next.push(ns);
-        }
-      }
-      mutateHomeRows({ ...homeRowsCustom, customSources: next });
-    },
-    [homeRowsCustom, mutateHomeRows],
-  );
-
-  const handleDeleteCustomSource = useCallback(
-    (key: string) => {
-      const id = key.replace(/^source-/, "");
-      mutateHomeRows({
-        ...homeRowsCustom,
-        customSources: (homeRowsCustom.customSources || []).filter((sr) => sr.id !== id),
-      });
-    },
-    [homeRowsCustom, mutateHomeRows],
-  );
-
-  const handleEditFolderImages = useCallback(
-    (
-      sourceId: string,
-      folderId: string,
-      coverImageUrl: string,
-      focusGifUrl: string,
-      layout?: "CLASSIC" | "GRID",
-    ) => {
-      mutateHomeRows({
-        ...homeRowsCustom,
-        customSources: updateSourceFolder(homeRowsCustom.customSources || [], sourceId, folderId, {
-          coverImageUrl: coverImageUrl || null,
-          focusGifUrl: focusGifUrl || null,
-          layout,
-        }),
-      });
-    },
-    [homeRowsCustom, mutateHomeRows],
-  );
+  const {
+    handleMove,
+    handleToggleHidden,
+    handleRename,
+    handleToggleNumerals,
+    handleToggleHero,
+    handleAddListRow,
+    handleTogglePlaySquare,
+    handleToggleMoreInfo,
+    handleToggleCwTop,
+    handleToggleAddonNames,
+    handleSaveCustomSources,
+    handleDeleteCustomSource,
+    handleEditFolderImages,
+  } = useHomeRowEdits({ leadRows: seasonalRows, rows: editRows });
 
   const enabledServices = useMemo(
     () =>

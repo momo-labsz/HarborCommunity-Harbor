@@ -142,6 +142,11 @@ function fixture() {
     "@/lib/music/use-lyric-auto-follow": load(compile("src/lib/music/use-lyric-auto-follow.ts"), {
       react: React,
     }),
+    "@/lib/music/use-lyric-translation": {
+      useLyricTranslation: () => ({ target: "en", lines: null }),
+      visibleLyricTranslation: () => null,
+    },
+    "./music-lyric-translation-controls": { MusicLyricTranslationControls: () => null },
     "./music-karaoke.css": {},
   }).MusicKaraoke;
   const root = createRoot(document.getElementById("root")!);
@@ -409,7 +414,12 @@ test("manual scrolling holds position across timed lyrics and resumes only when 
     f.setTime(55);
     await f.render(false);
     assert.equal(view.scrollTop, 65);
-    assert.ok(f.button("Follow lyrics"));
+    assert.ok(f.button("Follow lyrics")?.closest(".music-karaoke-follow-footer"));
+    await f.render(true);
+    assert.ok(f.button("Follow lyrics")?.closest(".music-karaoke-actions"));
+    assert.equal(f.panel()?.querySelector(".music-karaoke-follow-footer"), null);
+    await f.render(false);
+    assert.ok(f.button("Follow lyrics")?.closest(".music-karaoke-follow-footer"));
     f.setTrack("new");
     await f.render(false);
     await f.resolve(1, [
@@ -531,4 +541,76 @@ test("Now Playing lyrics tab keeps manual scroll through line transitions and re
     Object.assign(globalThis, prior);
     win.close();
   }
+});
+
+test("queue and lyrics open independently without discarding the lyrics mode", () => {
+  const dock = readFileSync("src/components/music/music-dock.tsx", "utf8");
+  const openQueue = dock.slice(
+    dock.indexOf("const openQueue = useCallback"),
+    dock.indexOf("if (!visible || !current || !display)"),
+  );
+  const toggleLyrics = dock.slice(
+    dock.indexOf("const toggleLyrics = useCallback"),
+    dock.indexOf("const toggleLyricSize"),
+  );
+  assert.match(openQueue, /setQueueOpen\(\(open\) => !open\)/);
+  assert.doesNotMatch(openQueue, /setLyricsMode/);
+  assert.doesNotMatch(toggleLyrics, /setQueueOpen/);
+  assert.match(dock, /if \(queueOpen\) setQueueOpen\(false\);\s*else closeLyrics\(\)/);
+  assert.match(dock, /<MusicKaraoke[\s\S]*?queueOpen=\{queueOpen\}/);
+  assert.match(dock, /<MusicQueue[\s\S]*?lyricsMode=\{lyricsMode\}/);
+});
+
+test("returning manually to the active karaoke anchor resumes follow only after scrolling settles", async () => {
+  const f = fixture();
+  try {
+    await f.render(false);
+    await f.resolve(
+      0,
+      Array.from({ length: 12 }, (_, i) => ({ at: 10 + i * 10, text: "Fixture " + i })),
+    );
+    const view = f.panel()!.querySelector<HTMLElement>(".music-karaoke-scroll")!;
+    Object.defineProperties(view, { clientHeight: { value: 180 }, scrollHeight: { value: 1000 } });
+    for (const [i, line] of [...view.querySelectorAll("li")].entries()) {
+      Object.defineProperties(line, { offsetTop: { value: i * 70 }, offsetHeight: { value: 70 } });
+    }
+    f.setTime(35);
+    await f.render(false);
+    const anchor = view.scrollTop;
+    const scrollTo = async (top: number, deltaY: number) => {
+      await React.act(async () => {
+        view.dispatchEvent(new window.WheelEvent("wheel", { deltaY, bubbles: true }));
+        view.scrollTop = top;
+        view.dispatchEvent(new window.Event("scroll", { bubbles: true }));
+      });
+    };
+    const settle = () =>
+      React.act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 230));
+      });
+    await scrollTo(450, 240);
+    await settle();
+    assert.ok(f.button("Follow lyrics"));
+    assert.equal(view.scrollTop, 450);
+    await scrollTo(anchor, -240);
+    assert.ok(f.button("Follow lyrics"), "do not resume in the middle of scrolling");
+    await settle();
+    assert.equal(f.button("Follow lyrics"), undefined);
+    assert.equal(view.scrollTop, anchor);
+    f.setTime(55);
+    await f.render(false);
+    assert.ok(view.scrollTop > anchor, "follow advances with the next lyric");
+  } finally {
+    await f.dispose();
+  }
+});
+
+test("lyrics use a microphone immediately before the listening queue", () => {
+  const split = readFileSync("src/components/music/music-dock-lyrics-button.tsx", "utf8");
+  assert.match(split, /<MusicGlyph name="microphone"/);
+  const dock = readFileSync("src/components/music/music-dock.tsx", "utf8");
+  assert.match(
+    dock,
+    /<MusicDockLyricsButton[\s\S]*?\)\}\s*<button\s+type="button"\s+onClick=\{openQueue\}/,
+  );
 });

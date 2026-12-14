@@ -73,6 +73,7 @@ import gameCompanion from "./zh/game-companion";
 import gameWow from "./zh/game-wow";
 import gameSearch from "./zh/game-search";
 import mediaStart from "./zh/media-start";
+import christmas from "./zh/christmas";
 import spooktober from "./zh/spooktober";
 import listenTogether from "./zh/listen-together";
 import music from "./zh/music";
@@ -272,6 +273,7 @@ const zh: Record<string, string> = {
   "games.cache.price": "打开 Steam 查看当前价格。",
   ...mediaStart,
   ...spooktober,
+  ...christmas,
   ...videoCast,
   ...castStudio,
   ...externalAudio,

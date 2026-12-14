@@ -40,6 +40,16 @@ export function applyHomeRowCustomization(
   return ordered;
 }
 
+/** Rows on Home for a while lead a saved order that does not name them, for display only. */
+export function leadWithUnplacedRows(
+  custom: HomeRowCustomization,
+  rows: HomeRow[],
+): HomeRowCustomization {
+  if (custom.order.length === 0) return custom;
+  const unplaced = rows.map((row) => row.key).filter((key) => !custom.order.includes(key));
+  return unplaced.length > 0 ? { ...custom, order: [...unplaced, ...custom.order] } : custom;
+}
+
 export function isRowHidden(custom: HomeRowCustomization, key: string): boolean {
   return custom.hidden.includes(key);
 }
@@ -72,6 +82,24 @@ export function moveRow(
   const next = order.slice();
   [next[idx], next[target]] = [next[target], next[idx]];
   return { ...custom, order: next };
+}
+
+/** Moves a row as Home shows it; a leading row is saved only once a move reaches it. */
+export function moveShownRow(
+  saved: HomeRowCustomization,
+  leadRows: HomeRow[],
+  rows: HomeRow[],
+  key: string,
+  delta: -1 | 1,
+): HomeRowCustomization {
+  const shown = leadWithUnplacedRows(saved, leadRows);
+  const moved = moveRow(shown, rows, key, delta);
+  if (moved === shown) return saved;
+  const neighbour = moved.order[moved.order.indexOf(key) - delta];
+  const leading = shown.order.filter(
+    (k) => !saved.order.includes(k) && k !== key && k !== neighbour,
+  );
+  return { ...saved, order: moved.order.filter((k) => !leading.includes(k)) };
 }
 
 export function toggleRowHidden(custom: HomeRowCustomization, key: string): HomeRowCustomization {

@@ -73,6 +73,7 @@ import gameCompanion from "./tr/game-companion";
 import gameWow from "./tr/game-wow";
 import gameSearch from "./tr/game-search";
 import mediaStart from "./tr/media-start";
+import christmas from "./tr/christmas";
 import spooktober from "./tr/spooktober";
 import listenTogether from "./tr/listen-together";
 import music from "./tr/music";
@@ -281,6 +282,7 @@ const tr: Record<string, string> = {
   "games.cache.price": "Güncel fiyatı görmek için Steam’i açın.",
   ...mediaStart,
   ...spooktober,
+  ...christmas,
   ...videoCast,
   ...castStudio,
   ...externalAudio,

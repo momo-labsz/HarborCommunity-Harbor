@@ -45,8 +45,14 @@ import { malMangaAuthed } from "@/lib/manga/tracking-mal";
 import type { MangaTracker } from "@/lib/manga/sync";
 import { activeMangaSourceId, listMangaSources } from "@/lib/manga/sources";
 import { useProfiles } from "@/lib/profiles";
-import { effectiveBinding, findHotkeyMatch, formatBindingForDisplay } from "@/lib/hotkeys";
+import {
+  effectiveBinding,
+  findHotkeyMatch,
+  formatBindingForDisplay,
+  isBindingSet,
+} from "@/lib/hotkeys";
 import { useSettings } from "@/lib/settings";
+import { useNightReading } from "@/lib/manga/use-night-reading";
 import {
   toggleWindowFullscreen,
   enterWindowFullscreen,
@@ -164,6 +170,7 @@ export function MangaReader({
   const [failed, setFailed] = useState(false);
   const [reloadTick, setReloadTick] = useState(0);
   const [prefs, setPrefs] = useState<ReaderPrefs>(() => loadPrefs(prefsKey));
+  const night = useNightReading(prefsKey + ".nightReading");
   const privateReading = usePrivateReading(prefsKey);
   const persistenceDisabled = disableMangaPersistence || privateReading;
   const privateRef = useRef(privateReading);
@@ -282,7 +289,11 @@ export function MangaReader({
   const paged = effMode === "paged" || double || book;
   const rtl = prefs.rtl;
   const autoNext = prefs.autoNextChapter;
-  const aspects = useSpreadAspects(
+  const {
+    aspects,
+    ready: spreadLayoutReady,
+    reportAspect,
+  } = useSpreadAspects(
     pageUrls,
     (double || book) && prefs.smartSpreads,
     loadedChapterKey === chapterKey ? preparedAspects : undefined,
@@ -292,16 +303,14 @@ export function MangaReader({
     [total, aspects, prefs.smartSpreads, prefs.singleCover],
   );
   const smartBook = book && (prefs.smartSpreads || prefs.singleCover || prefs.cropBorders);
-  const bookLayoutReady = !prefs.smartSpreads || aspects.length === total;
+  const bookLayoutReady = !prefs.smartSpreads || spreadLayoutReady;
   const widePages = useMemo(
     () => (prefs.smartSpreads ? aspects.flatMap((a, i) => (a > 0 && a <= 0.95 ? [i] : [])) : []),
     [aspects, prefs.smartSpreads],
   );
   const BookComponent = smartBook ? SmartBookFlip : BookFlip;
   const lastStart = double ? (spreads.at(-1)?.[0] ?? 0) : total - 1;
-  useEffect(() => {
-    if (double && total > 0) setCurrentPage((p) => (p >= total ? p : spreadAt(spreads, p)[0]));
-  }, [double, total, spreads]);
+  // Keep the source-page anchor when late dimensions refine a spread.
   const complete = paged && currentPage >= total && total > 0;
   const bookSpreadLast =
     book && bookSpread
@@ -394,10 +403,9 @@ export function MangaReader({
           }),
       );
       setLoading(false);
-      if (prepared) {
-        setAutoLong(prepared.autoLong);
-        setPreparedAspects(prepared.aspects);
-      } else
+      if (prepared) setPreparedAspects(prepared.aspects);
+      if (prepared?.autoLong !== undefined) setAutoLong(prepared.autoLong);
+      else
         void detectWebtoon(urls).then((w) => {
           if (!cancelled) setAutoLong(w);
         });
@@ -825,6 +833,11 @@ export function MangaReader({
         const action = findHotkeyMatch(e, settings.hotkeys, "Manga");
         if (action === "mangaFullscreen") {
           toggleFullscreen();
+        } else if (action === "mangaNightReading") {
+          if (!e.repeat && !settingsOpen && !bookmarksOpen && !pickBookmark && !matchQueue.length) {
+            e.preventDefault();
+            night.toggle();
+          }
         } else if (action === "mangaMatch") {
           e.preventDefault();
           if (manga.title && !privateRef.current) enqueueMatchWith(connectedTrackers());
@@ -1836,6 +1849,7 @@ export function MangaReader({
   return createPortal(
     <div
       data-harbor-manga-reader
+      style={night.style}
       data-reader-keyboard-active={
         !settingsOpen && !bookmarksOpen && !pickBookmark && matchQueue.length === 0
           ? "true"
@@ -1940,8 +1954,9 @@ export function MangaReader({
             ) : double ? (
               orderedSpread.map((i, slot) => (
                 <PageImage
-                  key={i}
+                  key={pageCacheKey(i)}
                   cropBorders={prefs.cropBorders}
+                  onAspect={(value) => reportAspect(i, value)}
                   inline
                   spreadSide={
                     orderedSpread.length === 2 ? (slot === 0 ? "left" : "right") : undefined
@@ -1955,6 +1970,7 @@ export function MangaReader({
               ))
             ) : (
               <PageImage
+                key={pageCacheKey(displayPage)}
                 cropBorders={prefs.cropBorders}
                 url={pages[displayPage]?.url ?? ""}
                 headers={pages[displayPage]?.headers}
@@ -2102,6 +2118,8 @@ export function MangaReader({
           onToggleFlipSound={() => patchPrefs({ flipSound: !prefs.flipSound })}
           privateReading={privateReading}
           onTogglePrivateReading={() => patchPrefs({ privateReading: !privateReading })}
+          nightReading={night.active}
+          onToggleNightReading={night.toggle}
         />
       </div>
 
@@ -2113,6 +2131,7 @@ export function MangaReader({
             patchPrefs(patch);
           }}
           onClose={() => setSettingsOpen(false)}
+          night={night}
           backgroundControls={readerBackground.controls}
           backgroundError={readerBackground.error}
         />
@@ -2167,7 +2186,7 @@ export function MangaReader({
           title={matchQueue[0].title}
           pid={pid}
           trackers={matchQueue.map((r) => r.tracker)}
-          shortcut={formatBindingForDisplay(matchBinding)}
+          shortcut={isBindingSet(matchBinding) ? formatBindingForDisplay(matchBinding) : undefined}
           onClose={() => setMatchQueue([])}
         />
       )}

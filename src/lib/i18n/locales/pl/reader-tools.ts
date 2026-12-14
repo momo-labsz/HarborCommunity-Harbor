@@ -1,4 +1,7 @@
 const readerTools: Record<string, string> = {
+  "manga.reader.rateLimited": "Zbyt wiele żądań. Poczekaj przed ponowną próbą.",
+  "manga.reader.invalidImage": "Serwer zwrócił nieprawidłowy obraz.",
+  "manga.reader.decodeFailed": "Harbor nie mógł zdekodować obrazu.",
   "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
     "Ulepsza obsługiwane strony lokalnie i zapisuje wynik w pamięci podręcznej. Kolor strony jest wykrywany automatycznie.",
   "Adaptive enhancement": "Adaptacyjne ulepszanie",
@@ -64,6 +67,15 @@ const readerTools: Record<string, string> = {
   "Previous track": "Poprzedni utwór",
   "Next track": "Następny utwór",
   "Music volume": "Głośność muzyki",
+  "Night reading": "Czytanie nocne",
+  "Page brightness": "Jasność strony",
+  "Color warmth": "Ciepło kolorów",
+  "Invert colors": "Odwróć kolory",
+  "Start time": "Godzina rozpoczęcia",
+  "End time": "Godzina zakończenia",
+  "Only the displayed pages change. Downloads and cached images stay original.":
+    "Zmieniają się tylko wyświetlane strony. Pobrane i zapisane w pamięci podręcznej obrazy pozostają bez zmian.",
+  "Toggle night reading while reading manga.": "Przełącz czytanie nocne podczas czytania mangi.",
 };
 
 export default readerTools;

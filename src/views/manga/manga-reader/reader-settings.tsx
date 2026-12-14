@@ -1,24 +1,27 @@
 import { useEffect, useState } from "react";
-import { Check, Maximize, Minus, Plus, RotateCcw } from "lucide-react";
+import { Check, Maximize, Minus, Moon, Plus, RotateCcw } from "lucide-react";
 import type { ReactNode } from "react";
 import { useT } from "@/lib/i18n";
 import { useSettings } from "@/lib/settings";
 import { mangaUpscaleStatus } from "@/lib/manga/upscale";
 import { bestModelStatus } from "@/lib/manga/upscale/best";
 import type { ReaderNavPos, ReaderPrefs } from "./reader-types";
-import { ReaderSettingsFrame } from "./reader-settings-frame";
+import { ReaderSettingsFrame, type ReaderSettingsCategory } from "./reader-settings-frame";
+import { NightReadingSettings } from "./night-reading-settings";
+import type { NightReadingState } from "@/lib/manga/use-night-reading";
 
 const ICON = "/reader-icons";
 
-type Cat = "mode" | "direction" | "fit" | "nav" | "background" | "zoom";
+type Cat = "mode" | "direction" | "fit" | "nav" | "background" | "zoom" | "night";
 
-const CATS: Array<{ id: Cat; label: string; icon: string }> = [
+const CATS: ReaderSettingsCategory<Cat>[] = [
   { id: "mode", label: "Reading mode", icon: "reading-mode" },
   { id: "direction", label: "Direction", icon: "flip-direction" },
   { id: "fit", label: "Fit", icon: "image-position" },
   { id: "nav", label: "Arrows", icon: "arrows" },
   { id: "background", label: "Background", icon: "brightness" },
   { id: "zoom", label: "Zoom & sharpness", icon: "zoom" },
+  { id: "night", label: "Night reading", glyph: <Moon size={24} /> },
 ];
 
 const NAV_POS: Array<{ v: ReaderNavPos; label: string }> = [
@@ -59,12 +62,14 @@ export function ReaderSettings({
   onClose,
   backgroundControls,
   backgroundError,
+  night,
 }: {
   prefs: ReaderPrefs;
   onChange: (patch: Partial<ReaderPrefs>) => void;
   onClose: () => void;
   backgroundControls?: ReactNode;
   backgroundError?: ReactNode;
+  night: NightReadingState;
 }) {
   const t = useT();
   const { settings, update } = useSettings();
@@ -256,6 +261,7 @@ export function ReaderSettings({
           </div>
         </div>
       )}
+      {cat === "night" && <NightReadingSettings night={night} />}
       {cat === "zoom" && (
         <div className="flex w-full flex-col gap-4 py-1">
           <div className="flex items-center justify-between">

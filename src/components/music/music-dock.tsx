@@ -238,7 +238,6 @@ export function MusicDock() {
   const dockParts = useMusicDockLayout();
   const toggleLyrics = useCallback((mode: "karaoke" | "compact") => {
     setLyricsMenuOpen(false);
-    setQueueOpen(false);
     setSourceOpen(false);
     setExpanded(false);
     setLyricsMode((open) => (open === mode ? null : mode));
@@ -261,17 +260,20 @@ export function MusicDock() {
     obscured.forEach((node) => {
       node.inert = true;
     });
-    const removeBack = pushBackHandler(() => {
-      closeLyrics();
-      return true;
-    });
     return () => {
-      removeBack();
       obscured.forEach((node, index) => {
         node.inert = wasInert[index];
       });
     };
-  }, [lyricsMode, closeLyrics]);
+  }, [lyricsMode]);
+  useEffect(() => {
+    if (!queueOpen && lyricsMode !== "karaoke") return;
+    return pushBackHandler(() => {
+      if (queueOpen) setQueueOpen(false);
+      else closeLyrics();
+      return true;
+    });
+  }, [queueOpen, lyricsMode, closeLyrics]);
   // Global Back/Escape is intercepted before a portal menu receives its key event.
   // The most recently opened menu must dismiss before the full karaoke surface.
   useEffect(() => {
@@ -312,7 +314,7 @@ export function MusicDock() {
       out.push({
         id: "lyrics",
         label: t("Lyrics"),
-        icon: <MusicGlyph name="lyrics" size={17} />,
+        icon: <MusicGlyph name="microphone" size={17} />,
         run: () => toggleLyrics("compact"),
         active: lyricsMode === "compact",
       });
@@ -581,7 +583,8 @@ export function MusicDock() {
     requestMusicPanel("__audio");
   }, [setView]);
   const openQueue = useCallback(() => {
-    setLyricsMode(null);
+    setLyricsMenuOpen(false);
+    setSourceOpen(false);
     setExpanded(false);
     setQueueOpen((open) => !open);
   }, []);
@@ -731,6 +734,7 @@ export function MusicDock() {
         data-auto-hidden={autoHidden || undefined}
         data-expanded={expanded || undefined}
         data-lyrics-open={lyricsMode !== null || undefined}
+        data-queue-open={queueOpen || undefined}
         data-lyrics-shortcuts={dockParts.lyrics || undefined}
         data-entering={!dockEntered || undefined}
         onAnimationEnd={(event) => {
@@ -796,6 +800,7 @@ export function MusicDock() {
           <MusicKaraoke
             open
             compact={lyricsMode === "compact"}
+            queueOpen={queueOpen}
             inset={inset}
             onClose={closeLyrics}
             onToggleSize={toggleLyricSize}
@@ -1023,7 +1028,7 @@ export function MusicDock() {
               aria-expanded={queueOpen}
               aria-label={t("music.transport.openQueue")}
               data-music-tooltip=""
-              className={`${speaker.active ? "hidden @[700px]:grid" : ""} @[1050px]:hidden ${queueOpen ? ICON_BUTTON_ON : ICON_BUTTON}`}
+              className={`${speaker.active ? "hidden" : ""} @[700px]:hidden ${queueOpen ? ICON_BUTTON_ON : ICON_BUTTON}`}
             >
               <MusicGlyph name="queue" size={18} aria-hidden="true" />
             </button>
@@ -1068,14 +1073,6 @@ export function MusicDock() {
                   />
                 </button>
               )}
-              {dockParts.lyrics && (
-                <MusicDockLyricsButton
-                  mode={lyricsMode}
-                  menuOpen={lyricsMenuOpen}
-                  onMenuOpenChange={setLyricsMenuOpen}
-                  onSelect={toggleLyrics}
-                />
-              )}
               {dockParts.time && (
                 <span
                   style={MUSIC_TIME_FONT}
@@ -1086,13 +1083,21 @@ export function MusicDock() {
                   <span className="text-ink-subtle">{timeLabel(duration)}</span>
                 </span>
               )}
+              {dockParts.lyrics && (
+                <MusicDockLyricsButton
+                  mode={lyricsMode}
+                  menuOpen={lyricsMenuOpen}
+                  onMenuOpenChange={setLyricsMenuOpen}
+                  onSelect={toggleLyrics}
+                />
+              )}
               <button
                 type="button"
                 onClick={openQueue}
                 aria-expanded={queueOpen}
                 aria-label={t("music.transport.openQueue")}
                 data-music-tooltip=""
-                className={`${dockParts.queue ? "hidden @[1050px]:grid" : "hidden"} ${queueOpen ? ICON_BUTTON_ON : ICON_BUTTON}`}
+                className={`${dockParts.queue ? "hidden @[700px]:grid" : "hidden"} ${queueOpen ? ICON_BUTTON_ON : ICON_BUTTON}`}
               >
                 <MusicGlyph name="queue" size={18} aria-hidden="true" />
               </button>
@@ -1290,6 +1295,7 @@ export function MusicDock() {
         <MusicDockTooltip dockRef={dockRef} />
         <MusicQueue
           open={queueOpen}
+          lyricsMode={lyricsMode}
           onClose={() => setQueueOpen(false)}
           onArtist={(track) => {
             setExpanded(false);

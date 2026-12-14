@@ -94,6 +94,17 @@ test("persistent page cache applies a shared LRU budget without evicting models"
       fast: 1,
       best: 2,
     });
+    const stale = "https://harbor.local/manga-upscale/best-mono-v3?page=tone";
+    const corrected = "https://harbor.local/manga-upscale/best-mono-v4-tone?page=tone";
+    const unrelated = "https://harbor.local/manga-upscale/best-mono-v3?page=other";
+    await storeUpscaledPage(BEST_PAGE_CACHE, stale, new Blob(["old"]));
+    await storeUpscaledPage(BEST_PAGE_CACHE, unrelated, new Blob(["unrelated"]));
+    assert.equal(await readUpscaledPage(BEST_PAGE_CACHE, corrected), null);
+    await storeUpscaledPage(BEST_PAGE_CACHE, corrected, new Blob(["corrected"]));
+    assert.equal(await readUpscaledPage(BEST_PAGE_CACHE, stale), null);
+    assert.equal(await (await readUpscaledPage(BEST_PAGE_CACHE, corrected))?.text(), "corrected");
+    assert.equal(await (await readUpscaledPage(BEST_PAGE_CACHE, unrelated))?.text(), "unrelated");
+    assert.equal(bucket(BEST_MODEL_CACHE).size, 1);
     await clearUpscaledPages();
     assert.deepEqual(await upscaleCacheUsage(), { bytes: 0, fast: 0, best: 0 });
     assert.equal(bucket(MODEL_CACHE).size, 1);

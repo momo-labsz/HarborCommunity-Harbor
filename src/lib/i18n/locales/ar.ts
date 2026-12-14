@@ -81,6 +81,7 @@ import gameCompanion from "./ar/game-companion";
 import gameWow from "./ar/game-wow";
 import gameSearch from "./ar/game-search";
 import mediaStart from "./ar/media-start";
+import christmas from "./ar/christmas";
 import spooktober from "./ar/spooktober";
 import listenTogether from "./ar/listen-together";
 import music from "./ar/music";
@@ -307,6 +308,7 @@ const ar: Record<string, string> = {
   "games.cache.price": "افتح Steam للتحقق من السعر الحالي.",
   ...mediaStart,
   ...spooktober,
+  ...christmas,
   ...videoCast,
   ...castStudio,
   ...externalAudio,

@@ -1,4 +1,7 @@
 const readerTools: Record<string, string> = {
+  "manga.reader.rateLimited": "请求过多，请稍后重试。",
+  "manga.reader.invalidImage": "服务器返回了无效的图像。",
+  "manga.reader.decodeFailed": "Harbor 无法解码图像。",
   "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
     "在本地增强符合条件的页面并缓存结果。自动检测页面颜色。",
   "Adaptive enhancement": "自适应增强",
@@ -62,6 +65,15 @@ const readerTools: Record<string, string> = {
   "Previous track": "上一首",
   "Next track": "下一首",
   "Music volume": "音乐音量",
+  "Night reading": "夜间阅读",
+  "Page brightness": "页面亮度",
+  "Color warmth": "色彩暖度",
+  "Invert colors": "反转颜色",
+  "Start time": "开始时间",
+  "End time": "结束时间",
+  "Only the displayed pages change. Downloads and cached images stay original.":
+    "仅显示的页面会改变。下载和缓存的图像保持原样。",
+  "Toggle night reading while reading manga.": "阅读漫画时切换夜间阅读。",
 };
 
 export default readerTools;

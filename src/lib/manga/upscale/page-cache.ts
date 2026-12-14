@@ -159,6 +159,16 @@ export async function storeUpscaledPage(tier: Tier, url: string, blob: Blob): Pr
       }),
     );
     entries.set(key, { tier, url, bytes: blob.size, at: now });
+    // Replace the stale brightness-shifting result only after storing its corrected
+    // successor; unrelated cached pages and offline downloads are left alone.
+    if (
+      tier === BEST_PAGE_CACHE &&
+      url.startsWith("https://harbor.local/manga-upscale/best-mono-v4-tone?")
+    ) {
+      const previous = url.replace("/best-mono-v4-tone?", "/best-mono-v3?");
+      await (await caches.open(tier)).delete(previous);
+      entries.delete(id(tier, previous));
+    }
     saveAccess();
   }).catch(() => {});
 }

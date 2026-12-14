@@ -118,6 +118,7 @@ export function ProxiedImg({
   return (
     <img
       src={activeCrop?.url ?? displayed}
+      data-manga-night-artwork
       data-manga-cropped={activeCrop ? "1" : undefined}
       alt=""
       loading="lazy"

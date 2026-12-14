@@ -26,7 +26,7 @@ export function ReaderMatchPicker({
   title: string;
   pid: string;
   trackers: MangaTracker[];
-  shortcut: string;
+  shortcut?: string;
   onClose: () => void;
 }) {
   const t = useT();
@@ -271,13 +271,15 @@ export function ReaderMatchPicker({
               </div>
             )}
           </div>
-          <div className="flex items-center justify-center gap-1.5 border-t border-edge-soft px-4 py-2">
-            <span className="text-[11px] text-ink-subtle">{t("Tip: press")}</span>
-            <kbd className="rounded-md bg-elevated px-1.5 py-0.5 text-[10px] font-semibold leading-none text-ink ring-1 ring-edge-soft">
-              {shortcut}
-            </kbd>
-            <span className="text-[11px] text-ink-subtle">{t("to reopen this anytime")}</span>
-          </div>
+          {shortcut && (
+            <div className="flex items-center justify-center gap-1.5 border-t border-edge-soft px-4 py-2">
+              <span className="text-[11px] text-ink-subtle">{t("Tip: press")}</span>
+              <kbd className="rounded-md bg-elevated px-1.5 py-0.5 text-[10px] font-semibold leading-none text-ink ring-1 ring-edge-soft">
+                {shortcut}
+              </kbd>
+              <span className="text-[11px] text-ink-subtle">{t("to reopen this anytime")}</span>
+            </div>
+          )}
         </div>
       </div>
     </>

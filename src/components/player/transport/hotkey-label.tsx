@@ -1,17 +1,18 @@
 import type { ReactNode } from "react";
-import {
-  DIGIT_GROUP_OFF,
-  effectiveBinding,
-  formatHotkeyBinding,
-  type HotkeyId,
-} from "@/lib/hotkeys";
+import { HOTKEY_OFF, effectiveBinding, formatHotkeyBinding, type HotkeyId } from "@/lib/hotkeys";
 import { useSettings } from "@/lib/settings";
 
-function useHotkeyCombos(ids: HotkeyId[]): string[] {
+function useHotkeyCombos(ids: HotkeyId[], omitHiddenTooltips = false): string[] {
   const { settings } = useSettings();
   return ids.flatMap((id) => {
+    if (
+      omitHiddenTooltips &&
+      (!settings.playerHotkeyTooltipsEnabled || settings.playerHotkeyTooltipHidden?.includes(id))
+    ) {
+      return [];
+    }
     const binding = effectiveBinding(id, settings.hotkeys ?? {});
-    return binding && binding !== DIGIT_GROUP_OFF ? [formatHotkeyBinding(id, binding)] : [];
+    return binding && binding !== HOTKEY_OFF ? [formatHotkeyBinding(id, binding)] : [];
   });
 }
 
@@ -51,11 +52,12 @@ export function KeyChips({
 }
 
 function HotkeyTip({ label, ids }: { label: string; ids: HotkeyId[] }) {
-  if (!useHotkeyCombos(ids).length) return <>{label}</>;
+  const combos = useHotkeyCombos(ids, true);
+  if (!combos.length) return <>{label}</>;
   return (
     <span className="inline-flex items-center gap-2">
       <span>{label}</span>
-      <KeyChips ids={ids} tone="tip" />
+      <KeyChips keys={combos} tone="tip" />
     </span>
   );
 }
