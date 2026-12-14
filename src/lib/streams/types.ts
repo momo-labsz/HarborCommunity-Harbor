@@ -126,6 +126,11 @@ export type ParsedStream = Stream & {
   episode: number | null;
   episodeEnd: number | null;
   seasonPack: boolean;
+  /**
+   * A file out of a torrent whose name is not one episode's: for an episode, a batch. The picker
+   * shows it for episodes only; nothing ranks by it.
+   */
+  fromBatch?: boolean;
   discIndex: number | null;
   repackIteration: number;
   proper: boolean;

@@ -17,6 +17,7 @@ import { anyStreamCached, formatSize } from "../picker-utils";
 import { PlayedLastBadge } from "../played-last-badge";
 import {
   hasAtmos,
+  isBatch,
   knownResolution,
   knownSeeders,
   knownSize,
@@ -152,7 +153,7 @@ export const ModernRow = memo(function ModernRow({
           )}
           {playedLast && <PlayedLastBadge />}
           <HostMatchChip match={match} />
-          {isEpisode && hasFile && stream.seasonPack && (
+          {isEpisode && hasFile && isBatch(stream) && (
             <span className="text-[12.5px] font-medium text-ink-muted/85">{t("Batch")}</span>
           )}
           {hasFile && <EditionChip stream={stream} />}

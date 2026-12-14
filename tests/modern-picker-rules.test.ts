@@ -568,6 +568,39 @@ test("a filter leaves only the sources that match it", () => {
   assert.deepEqual(applyModernFilters(list, {}, ctx()), list);
 });
 
+test("a file from a torrent of several episodes is under Batch, like a whole pack", () => {
+  const file = mk({ fromBatch: true });
+  const pack = mk({ seasonPack: true });
+  const single = mk();
+  const list = [file, pack, single];
+  assert.deepEqual(applyModernFilters(list, { release: "batch" }, ctx()), [file, pack]);
+  assert.deepEqual(applyModernFilters(list, { release: "single" }, ctx()), [single]);
+  assert.deepEqual(options(modernGroups(list, {}, ctx()).main, "release"), [
+    { value: "single", count: 1 },
+    { value: "batch", count: 2 },
+  ]);
+  assert.deepEqual(dimValues(file, "release", ctx({ isEpisode: false })), [], "never on a film");
+});
+
+test("the Batch filter takes a file from a batch as the add-on lists it", () => {
+  // Torrentio, Jujutsu Kaisen S3E05, 2026-12-08: the torrent's name, then the file in it.
+  const file = read({
+    name: "Torrentio\n1080p",
+    title:
+      "[Judas] Jujutsu Kaisen (Season 03) [1080p][HEVC x265 10bit][Dual-Audio][Multi-Subs] (Batch)\n[Judas] JUJUTSU KAISEN - S03E05v2.mkv\n👤 152 💾 1.02 GB ⚙️ NyaaSi",
+    infoHash: "a".repeat(40),
+    fileIdx: 4,
+  });
+  const single = read({
+    name: "Torrentio\n1080p",
+    title: "[SubsPlease] Jujutsu Kaisen - 52 (1080p) [70834558].mkv\n👤 313 💾 1.36 GB ⚙️ NyaaSi",
+    infoHash: "b".repeat(40),
+    fileIdx: 0,
+  });
+  assert.deepEqual(dimValues(file, "release", ctx()), ["batch"]);
+  assert.deepEqual(dimValues(single, "release", ctx()), ["single"]);
+});
+
 test("filters of several groups all have to match, down to nothing", () => {
   const list = six();
   assert.deepEqual(applyModernFilters(list, { dub: "sub", resolution: "720p" }, ctx()), [
@@ -973,6 +1006,11 @@ test("an episode says that it is a batch or, where the source says its number, e
     reasons(mk({ url: "u", ...partial }), { episode });
   const exact = [{ kind: "exact-episode" }];
   assert.deepEqual(of({ seasonPack: true, season: 2, episode: 4 }), [{ kind: "batch" }]);
+  assert.deepEqual(
+    of({ fromBatch: true, season: 2, episode: 4, episodeEnd: 4 }),
+    exact,
+    "a file from a batch is still this episode",
+  );
   assert.deepEqual(of({ season: 2, episode: 4, episodeEnd: 4 }), exact);
   assert.deepEqual(of({ season: null, episode: 4 }), exact, "a file without a season");
   assert.deepEqual(of({ season: null, episode: 28 }), exact, "counted through the whole show");

@@ -31,6 +31,11 @@ export function opensPage(s: Pick<ScoredStream, "url" | "infoHash" | "externalUr
   return !s.url && !s.infoHash && !!s.externalUrl;
 }
 
+/** A whole pack, or one file out of a torrent of several episodes. */
+export function isBatch(s: Pick<ScoredStream, "seasonPack" | "fromBatch">): boolean {
+  return s.seasonPack || s.fromBatch === true;
+}
+
 /** A link that its add-on does not call uncached. */
 function isReadyLink(s: ScoredStream): boolean {
   return !!s.url && !s.infoHash && !hasUncachedMarker(s);
@@ -456,7 +461,7 @@ function dimValue(
   switch (key) {
     case "release":
       if (!ctx.isEpisode) return null;
-      return s.seasonPack ? "batch" : "single";
+      return isBatch(s) ? "batch" : "single";
     case "dub":
       return ctx.dubSub(s);
     case "resolution":

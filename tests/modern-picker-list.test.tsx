@@ -1442,6 +1442,30 @@ test("a film's source is never called a batch", async () => {
   }
 });
 
+test("an episode's file from a torrent of several episodes is marked as a batch", async () => {
+  const streams = [
+    film("A.Show.S01E04.1080p.WEB-DL-ALPHA.mkv", { fromBatch: true }),
+    film("A.Show.S01E04.1080p.WEB-DL-BRAVO.mkv"),
+  ];
+  const view = await render({ streams, meta: SHOW, episode: EPISODE });
+  try {
+    const marks = rows().map((row) => row.querySelector("[data-release]")!.textContent!);
+    assert.match(marks[0], /Batch/);
+    assert.doesNotMatch(marks[1], /Batch/);
+  } finally {
+    await view.unmount();
+  }
+});
+
+test("a film's file from a torrent of several is never called a batch", async () => {
+  const view = await render({ streams: [film("A.Film.1080p-ALPHA.mkv", { fromBatch: true })] });
+  try {
+    assert.doesNotMatch(rows()[0].textContent!, /Batch/);
+  } finally {
+    await view.unmount();
+  }
+});
+
 test("played last and the pick are found on fresh objects too", async () => {
   const streams = four();
   const view = await render({ streams, lastPlayedStream: streams[2] });
