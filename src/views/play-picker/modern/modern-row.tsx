@@ -1,7 +1,7 @@
 import { Fragment, memo, useEffect, useRef, type ReactNode } from "react";
 import { Check, Download, ExternalLink, Zap } from "lucide-react";
 import { AddonLogo } from "@/components/addon-logo";
-import { DubSubPill, type DubSub } from "@/components/dub-sub-pill";
+import { DubSubPill, soundOf, type DubSub } from "@/components/dub-sub-pill";
 import { FlagStack } from "@/components/flag";
 import { HostMatchChip } from "@/components/host-match-chip";
 import { Play } from "@/components/icons/play-filled";
@@ -138,7 +138,7 @@ export const ModernRow = memo(function ModernRow({
           </span>
           {dubSub ? (
             <span className={`inline-flex ${AUDIO_MARK}`}>
-              <DubSubPill kind={dubSub} size="md" />
+              <DubSubPill kind={dubSub} size="md" languages={stream.soundLanguages} />
             </span>
           ) : (
             sound && (
@@ -205,7 +205,10 @@ export const ModernRow = memo(function ModernRow({
       <Cell name="audio" faded={failed} className={AUDIO_CELL}>
         {dubSub ? (
           <>
-            <DubSubPill kind={dubSub} size="md" />
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+              <DubSubPill kind={dubSub} size="md" />
+              <SoundFlags languages={soundOf(stream)} onPlay={play} />
+            </div>
             <p className="mt-1 text-[12px] text-ink-muted/85 empty:hidden">{sound}</p>
           </>
         ) : (
@@ -402,10 +405,8 @@ function soundWords(stream: ScoredStream, withAtmos: boolean): string {
 }
 
 function Sound({ stream, onPlay }: { stream: ScoredStream; onPlay: () => void }) {
-  const t = useT();
   const words = soundWords(stream, false);
-  const languages = stream.audioLanguages.filter((l) => l && l.toLowerCase() !== "unknown");
-  const more = languages.length - MOST_FLAGS;
+  const languages = soundOf(stream);
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 empty:hidden">
@@ -414,15 +415,26 @@ function Sound({ stream, onPlay }: { stream: ScoredStream; onPlay: () => void })
       </div>
       {languages.length > 0 && (
         <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1">
-          <WithTooltip onPlay={onPlay}>
-            <FlagStack languages={languages.slice(0, MOST_FLAGS)} max={MOST_FLAGS} size="sm" />
-          </WithTooltip>
-          {more > 0 && (
-            <span className="text-[11px] font-semibold text-ink-muted/85">
-              {t("+{n} more", { n: more })}
-            </span>
-          )}
+          <SoundFlags languages={languages} onPlay={onPlay} />
         </div>
+      )}
+    </>
+  );
+}
+
+function SoundFlags({ languages, onPlay }: { languages: string[]; onPlay: () => void }) {
+  const t = useT();
+  const more = languages.length - MOST_FLAGS;
+  if (languages.length === 0) return null;
+  return (
+    <>
+      <WithTooltip onPlay={onPlay}>
+        <FlagStack languages={languages.slice(0, MOST_FLAGS)} max={MOST_FLAGS} size="sm" />
+      </WithTooltip>
+      {more > 0 && (
+        <span className="text-[11px] font-semibold text-ink-muted/85">
+          {t("+{n} more", { n: more })}
+        </span>
       )}
     </>
   );

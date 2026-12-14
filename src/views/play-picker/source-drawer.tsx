@@ -4,6 +4,7 @@ import { Play } from "@/components/icons/play-filled";
 import { useEffect, useMemo, useState } from "react";
 import { AddonLogo, AddonLogoStack } from "@/components/addon-logo";
 import { CopyLinkButton, resolveStreamLink } from "@/components/player/copy-link-button";
+import { soundOf } from "@/components/dub-sub-pill";
 import { FlagStack } from "@/components/flag";
 import { FormatBadge, RuleBadges } from "@/components/format-badge";
 import { HostMatchChip } from "@/components/host-match-chip";
@@ -214,6 +215,7 @@ function SourceRow({
       : part,
   );
   const link = resolveStreamLink(stream);
+  const languages = soundOf(stream);
   const title = displayTitle(stream, showName, episode, absoluteEpisode);
   const fname = settings.pickerShowFilename ? torrentFilename(stream) : "";
   const contributor =
@@ -263,13 +265,7 @@ function SourceRow({
           <div className="flex items-center gap-3">
             {link && <CopyLinkButton url={link} />}
             <HostMatchChip match={match} />
-            {stream.audioLanguages.filter((l) => l.toLowerCase() !== "unknown").length > 0 && (
-              <FlagStack
-                languages={stream.audioLanguages.filter((l) => l.toLowerCase() !== "unknown")}
-                size="md"
-                max={4}
-              />
-            )}
+            {languages.length > 0 && <FlagStack languages={languages} size="md" max={4} />}
             {libraryDebrids.length > 0 ? (
               <span className="inline-flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.14em] text-accent">
                 <Zap size={12} fill="currentColor" strokeWidth={0} />

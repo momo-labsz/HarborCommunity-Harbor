@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { Play } from "@/components/icons/play-filled";
 import { AddonLogo } from "@/components/addon-logo";
 import { CopyLinkButton, resolveStreamLink } from "@/components/player/copy-link-button";
-import { DubSubPill, streamDubSub } from "@/components/dub-sub-pill";
+import { DubSubPill, sourceDubSub } from "@/components/dub-sub-pill";
 import { FormatBadge, RuleBadges, streamBadges } from "@/components/format-badge";
 import { HostMatchChip } from "@/components/host-match-chip";
 import { useSettings } from "@/lib/settings";
@@ -77,7 +77,7 @@ export function StremioRow({
   const rawDescription = stream.title?.trim() || stream.description?.trim() || "";
   const description = full ? rawDescription : condenseDescription(rawDescription);
   const badges = settings.showQualityBadge ? streamBadges(stream) : [];
-  const dubSub = settings.showDubBadge ? streamDubSub(stream.audioLanguages, isAnime) : null;
+  const dubSub = settings.showDubBadge ? sourceDubSub(stream, isAnime) : null;
   const link = resolveStreamLink(stream);
   const preparing = download && downloadState === "preparing";
   const queued = download && downloadState === "queued";
@@ -116,7 +116,7 @@ export function StremioRow({
         {(badges.length > 0 || match || stream.edition || dubSub) && (
           <div className="flex flex-wrap items-center gap-1.5">
             <HostMatchChip match={match} />
-            {dubSub && <DubSubPill kind={dubSub} size="sm" />}
+            {dubSub && <DubSubPill kind={dubSub} size="sm" languages={stream.soundLanguages} />}
             {badges.map((k) => (
               <FormatBadge key={k} kind={k} size="sm" />
             ))}

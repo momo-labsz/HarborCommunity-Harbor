@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { streamDubSub } from "@/components/dub-sub-pill";
+import { sourceDubSub } from "@/components/dub-sub-pill";
 import { useSettings } from "@/lib/settings";
 import type { ScoredStream } from "@/lib/streams/types";
 import { addonInstanceKey, buildAddonOptions } from "../picker-utils";
@@ -21,7 +21,7 @@ export function useModernContext(
     () => ({
       isEpisode,
       noneCached,
-      dubSub: (s) => (marksDub && !opensPage(s) ? streamDubSub(s.audioLanguages, isAnime) : null),
+      dubSub: (s) => (marksDub && !opensPage(s) ? sourceDubSub(s, isAnime) : null),
       addonOf: (s) => {
         const id = addonInstanceKey(s);
         return { id, name: addonNames.get(id) ?? s.addonName };

@@ -1,7 +1,7 @@
 import { PlayedLastBadge } from "./played-last-badge";
 import { Check, Download, Zap } from "lucide-react";
 import { Flag } from "@/components/flag";
-import { DubSubPill, streamDubSub } from "@/components/dub-sub-pill";
+import { DubSubPill, soundOf, sourceDubSub } from "@/components/dub-sub-pill";
 import { CopyLinkButton, resolveStreamLink } from "@/components/player/copy-link-button";
 import { FormatBadge, RuleBadges, streamBadges } from "@/components/format-badge";
 import { HostMatchChip } from "@/components/host-match-chip";
@@ -70,7 +70,10 @@ export function PrimaryCard({
   const title = displayTitle(stream, meta.name, episode, absoluteEpisode, meta.id);
   const fname = settings.pickerShowFilename ? torrentFilename(stream) : "";
   const badges = settings.showQualityBadge ? streamBadges(stream) : [];
-  const knownLanguages = stream.audioLanguages.filter((l) => l && l.toLowerCase() !== "unknown");
+  const dubSub = settings.showDubBadge
+    ? sourceDubSub(stream, /^(kitsu|mal|anilist|anidb|simkl):/.test(meta.id))
+    : null;
+  const knownLanguages = soundOf(stream);
   const rawTitleConfirmation = !episode ? confirmationLabel(meta, stream) : null;
   const titleConfirmation = rawTitleConfirmation
     ?.split(" · ")
@@ -149,19 +152,12 @@ export function PrimaryCard({
         <div className="flex min-w-0 flex-col justify-between gap-6">
           <div className="flex flex-col gap-4">
             {playedLast && <PlayedLastBadge />}
-            {knownLanguages.length > 0 ? (
+            {knownLanguages.length > 0 || dubSub ? (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 {knownLanguages.slice(0, 6).map((lang) => (
                   <Flag key={lang} language={lang} size="lg" />
                 ))}
-                {settings.showDubBadge &&
-                  (() => {
-                    const d = streamDubSub(
-                      stream.audioLanguages,
-                      /^(kitsu|mal|anilist|anidb|simkl):/.test(meta.id),
-                    );
-                    return d ? <DubSubPill kind={d} size="md" /> : null;
-                  })()}
+                {dubSub && <DubSubPill kind={dubSub} size="md" />}
                 {knownLanguages.length > 6 && (
                   <span className="text-[13px] font-semibold tracking-[0.04em] text-ink-subtle">
                     {t("+{n} more", { n: knownLanguages.length - 6 })}
