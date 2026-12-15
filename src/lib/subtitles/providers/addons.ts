@@ -131,23 +131,20 @@ async function callOne(
       return await fetchAddonSubtitles(url, addon.manifest.name, doFetch);
     }
 
-    const enrichedBudget = Math.min(4_000, Math.max(1_500, Math.floor(timeoutMs / 3)));
-    const enriched = await withSubtitleTimeout(
-      fetchAddonSubtitles(url, addon.manifest.name, doFetch),
-      enrichedBudget,
-      [],
-    );
-    if (enriched.length > 0) return enriched;
+    const hinted = fetchAddonSubtitles(url, addon.manifest.name, doFetch).catch(() => []);
+    const fallbackDelay = Math.min(4_000, Math.max(1_500, Math.floor(timeoutMs / 3)));
+    const early = await withSubtitleTimeout(hinted, Math.min(fallbackDelay, timeoutMs), []);
+    if (early.length > 0 || Date.now() - startedAt >= timeoutMs) return early;
 
-    const elapsed = Date.now() - startedAt;
-    const remaining = Math.max(1_000, timeoutMs - elapsed);
+    // Aggregators can still be matching the file when the fallback starts. Keep
+    // both requests eligible until the shared per-addon deadline in searchAddons.
     const bareUrl = addonResourceUrl(base, `subtitles/${type}/${id}.json`);
     dlog(`[addons] ${addon.manifest.name} retrying without stream hints`);
-    return await withSubtitleTimeout(
-      fetchAddonSubtitles(bareUrl, addon.manifest.name, doFetch),
-      remaining,
-      [],
-    );
+    const bare = fetchAddonSubtitles(bareUrl, addon.manifest.name, doFetch).catch(() => []);
+    return Promise.race([
+      hinted.then((rows) => (rows.length ? rows : bare)),
+      bare.then((rows) => (rows.length ? rows : hinted)),
+    ]);
   } catch {
     dlog(`[addons] ${addon.manifest.name} request failed`);
     return [];

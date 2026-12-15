@@ -247,3 +247,65 @@ test("authentication and invalid-image errors do not retry", async () => {
     assert.equal(calls, 1);
   }
 });
+
+test("responsive Suwayomi connections gain a third slot and failures restore the safe cap", async () => {
+  const gates = new Map();
+  const started = [];
+  let controlled = false;
+  const cache = createChapterImageCache(
+    async (url) => {
+      if (!controlled) return image(1);
+      started.push(url);
+      const gate = deferred();
+      gates.set(url, gate);
+      return gate.promise;
+    },
+    { sourceGroup: () => "server", groupConcurrency: 2, adaptiveGroups: true },
+  );
+  for (let i = 0; i < 4; i++) await cache.fetch("warm" + i, {});
+  await new Promise((resolve) => setImmediate(resolve));
+  controlled = true;
+  const a = cache.fetch("a", {}),
+    b = cache.fetch("b", {}),
+    c = cache.fetch("c", {});
+  await Promise.resolve();
+  assert.deepEqual(started, ["a", "b", "c"]);
+  const rejection = assert.rejects(a);
+  gates.get("a").reject(new ReaderImageError("http", 403));
+  await rejection;
+  const d = cache.fetch("d", {});
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(started.includes("d"), false);
+  gates.get("b").resolve(image(1));
+  await b;
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(started.includes("d"), true);
+  gates.get("c").resolve(image(1));
+  gates.get("d").resolve(image(1));
+  await Promise.all([c, d]);
+});
+
+test("speculation has a short deadline; promotion restores the visible timeout", async () => {
+  const calls = [];
+  const gates = new Map();
+  const cache = createChapterImageCache(
+    async (url, _headers, timeout) => {
+      calls.push([url, timeout]);
+      const gate = deferred();
+      gates.set(url, gate);
+      return gate.promise;
+    },
+    { sourceGroup: () => "server", groupConcurrency: 2, adaptiveGroups: true, retryBaseMs: 1 },
+  );
+  const a = cache.fetch("near", {}, { priority: "near", timeoutMs: 15000 });
+  const b = cache.fetch("later", {}, { priority: "near", timeoutMs: 15000 });
+  assert.equal(cache.fetch("later", {}), b);
+  await Promise.resolve();
+  assert.deepEqual(calls, [
+    ["near", 8000],
+    ["later", 30000],
+  ]);
+  gates.get("near").resolve(image(1));
+  gates.get("later").resolve(image(1));
+  await Promise.all([a, b]);
+});

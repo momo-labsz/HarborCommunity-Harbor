@@ -225,7 +225,7 @@ export function MangaLocalReader({ onExit }: { onExit: () => void }) {
         ? page === last.page
           ? last.frac
           : 0
-        : Math.max(0, Math.min(1, Math.round(scroll * 1000) / 1000));
+        : Math.max(0, Math.min(1, Math.round(scroll * 100000) / 100000));
     const v = vel == null || !Number.isFinite(vel) ? 0 : Math.round(vel * 100000) / 100000;
     if (page === last.page && frac === last.frac && performance.now() - last.at < 200) return;
     reportRef.current = { scope, page, frac, at: performance.now() };
@@ -392,6 +392,7 @@ export function MangaLocalReader({ onExit }: { onExit: () => void }) {
             key={scope + mode}
             pages={pages}
             enhancedUrls={enhancedUrls}
+            stripSegments={m.upscaledStripSegments}
             cropBorders={m.display?.cropBorders}
             initialPage={page}
             initialFraction={

@@ -300,7 +300,7 @@ export function MangaRemote({
         ? page === last.page
           ? last.frac
           : 0.5
-        : Math.max(0, Math.min(1, Math.round(scroll * 1000) / 1000));
+        : Math.max(0, Math.min(1, Math.round(scroll * 100000) / 100000));
     const v = vel == null || !Number.isFinite(vel) ? 0 : Math.round(vel * 100000) / 100000;
     if (page === last.page && frac === last.frac) return;
     feedState.current = { page, frac, t: performance.now(), seq: m?.seq ?? -1 };
@@ -561,6 +561,7 @@ export function MangaRemote({
           layout={layout}
           pageUrls={feedUrls}
           enhancedUrls={m.upscaledPageUrls}
+          stripSegments={m.upscaledStripSegments}
           downloadPages={downloadPages}
           renderDownloadButton={renderDownloadButton}
           cropBorders={m.display?.cropBorders}

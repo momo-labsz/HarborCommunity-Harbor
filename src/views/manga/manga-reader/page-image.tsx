@@ -20,8 +20,10 @@ import {
   upscaleBestPage,
 } from "@/lib/manga/upscale/best";
 import { MANGA_PAGE_CACHED_EVENT } from "@/lib/manga/upscale/events";
-import { fetchImageObjectUrl, IMAGE_FALLBACK_HEADERS } from "./reader-utils";
-import { cachedChapterImage } from "./chapter-image-cache";
+import { fetchImageObjectUrl, IMAGE_FALLBACK_HEADERS, rememberPageAspect } from "./reader-utils";
+import { TallStripEnhancement } from "./tall-strip-enhancement";
+import { needsSegmentedUpscale } from "@/lib/manga/upscale/strip-segments";
+import { cachedChapterImage, chapterImageBlob } from "./chapter-image-cache";
 import { ReaderImageError } from "./chapter-image-cache-core";
 import { isSuwayomiServerUrl } from "@/lib/manga/sources/suwayomi/auth-registry";
 import { isBatcaveImageUrl } from "./image-request-headers";
@@ -279,7 +281,24 @@ export function PageImage({
       setBlobUrl(obj);
       return () => URL.revokeObjectURL(obj);
     }
-    fetchImageObjectUrl(url, requestHeaders, 30_000, { refresh: bust > 0 })
+    const holder = holderRef.current;
+    const rect = holder?.getBoundingClientRect();
+    const viewport = holder?.closest("[data-reader-scroll]")?.getBoundingClientRect();
+    const visible =
+      !deferNativeFetch ||
+      !rect ||
+      (rect.bottom > (viewport?.top ?? 0) &&
+        rect.top < (viewport?.bottom ?? window.innerHeight) &&
+        rect.right > (viewport?.left ?? 0) &&
+        rect.left < (viewport?.right ?? window.innerWidth));
+    const priority = visible ? "visible" : "near";
+    let failedNear = false;
+    let promoted = false;
+    fetchImageObjectUrl(url, requestHeaders, 30_000, {
+      refresh: bust > 0,
+      priority,
+      valid: () => alive,
+    })
       .then((obj) => {
         if (!alive) {
           URL.revokeObjectURL(obj);
@@ -291,13 +310,34 @@ export function PageImage({
       .catch((error: unknown) => {
         if (!alive) return;
         if (suwayomi) {
+          failedNear = priority === "near" && !promoted;
           setImageError(error instanceof ReaderImageError ? error : null);
           setStatus("error");
         } else if (wantHeaderFetch) failHeaders();
         else setStatus("error");
       });
+    const promotion =
+      priority === "near" && holder
+        ? new IntersectionObserver(
+            ([entry]) => {
+              if (entry.isIntersecting && alive) {
+                promoted = true;
+                // Retry a failed speculative fetch once when actually reached; otherwise promote it.
+                if (failedNear) setBust((b) => b + 1);
+                else
+                  void chapterImageBlob(url, requestHeaders, { priority: "visible" }).catch(
+                    () => {},
+                  );
+                promotion?.disconnect();
+              }
+            },
+            { root: holder?.closest("[data-reader-scroll]") },
+          )
+        : null;
+    if (promotion && holder) promotion.observe(holder);
     return () => {
       alive = false;
+      promotion?.disconnect();
       if (created) URL.revokeObjectURL(created);
     };
   }, [url, headers, nativeFetch, wantHeaderFetch, bust, deferNativeFetch, nearViewport, suwayomi]);
@@ -352,7 +392,10 @@ export function PageImage({
     imgRef.current = img;
     if (img.naturalWidth && img.naturalHeight) {
       dimensions.current = { url, width: img.naturalWidth, height: img.naturalHeight };
-      if (!activeCrop) onAspect?.(img.naturalHeight / img.naturalWidth);
+      if (!activeCrop) {
+        rememberPageAspect(url, img.naturalHeight / img.naturalWidth);
+        onAspect?.(img.naturalHeight / img.naturalWidth);
+      }
     }
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     noteRenderedPageWidth(
@@ -367,6 +410,7 @@ export function PageImage({
   useEffect(() => {
     const img = imgRef.current;
     if (!wantUpscaleBytes || status !== "loaded" || !img) return;
+    if (needsSegmentedUpscale(img.naturalWidth, img.naturalHeight)) return;
 
     let timer = 0;
     let near = false;
@@ -808,6 +852,18 @@ export function PageImage({
           style={style}
         />
       )}
+      {loaded &&
+        wantUpscaleBytes &&
+        preserveVerticalGaps &&
+        imgRef.current &&
+        needsSegmentedUpscale(imgRef.current.naturalWidth, imgRef.current.naturalHeight) && (
+          <TallStripEnhancement
+            key={JSON.stringify([cacheId, activeCrop?.objectUrl ?? src])}
+            image={imgRef.current}
+            cacheId={JSON.stringify([cacheId, activeCrop?.info.crop ?? null])}
+            pageKey={cacheId}
+          />
+        )}
       {enhanced && (
         <canvas
           ref={canvasRef}
@@ -831,11 +887,13 @@ export function PageImage({
             <span className="max-w-full px-3 text-xs text-ink-subtle">
               {imageError.kind === "http"
                 ? `Suwayomi: HTTP ${imageError.status}`
-                : imageError.kind === "network"
-                  ? `Suwayomi: ${t("Network error")}`
-                  : imageError.kind === "decode"
-                    ? t("manga.reader.decodeFailed")
-                    : "Suwayomi: " + t("manga.reader.invalidImage")}
+                : imageError.kind === "timeout"
+                  ? `Suwayomi: ${t("manga.reader.timeout")}`
+                  : imageError.kind === "network"
+                    ? `Suwayomi: ${t("Network error")}`
+                    : imageError.kind === "decode"
+                      ? t("manga.reader.decodeFailed")
+                      : "Suwayomi: " + t("manga.reader.invalidImage")}
               {imageError.status === 429 && (
                 <span className="block">{t("manga.reader.rateLimited")}</span>
               )}

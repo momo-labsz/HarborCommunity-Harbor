@@ -1,6 +1,7 @@
 const readerTools: Record<string, string> = {
   "manga.reader.rateLimited": "Quá nhiều yêu cầu. Hãy đợi trước khi thử lại.",
   "manga.reader.invalidImage": "Máy chủ trả về hình ảnh không hợp lệ.",
+  "manga.reader.timeout": "Yêu cầu tải ảnh đã hết thời gian chờ. Hãy thử lại.",
   "manga.reader.decodeFailed": "Harbor không thể giải mã hình ảnh.",
   "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
     "Cải thiện các trang phù hợp ngay trên thiết bị và lưu kết quả vào bộ nhớ đệm. Màu trang được tự động nhận diện.",
@@ -76,6 +77,13 @@ const readerTools: Record<string, string> = {
   "Only the displayed pages change. Downloads and cached images stay original.":
     "Chỉ các trang đang hiển thị thay đổi. Ảnh tải xuống và lưu trong bộ nhớ đệm vẫn giữ nguyên.",
   "Toggle night reading while reading manga.": "Bật hoặc tắt chế độ đọc ban đêm khi đọc manga.",
+  "Reading status": "Trạng thái đọc",
+  "Caught up": "Đã đọc đến chương mới nhất",
+  "Mark as completed": "Đánh dấu đã hoàn thành",
+  "Mark as reading": "Đánh dấu đang đọc",
+  "Completed manga": "Manga đã hoàn thành",
+  "Chapter read": "Đã đọc chương",
+  "Mark read up to here": "Đánh dấu đã đọc đến đây",
 };
 
 export default readerTools;

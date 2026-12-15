@@ -1,3 +1,4 @@
+import { needsSegmentedUpscale } from "./strip-segments";
 import { MANGA_UPSCALE_MODEL, MODEL_CACHE, PAGE_CACHE } from "./model";
 import { gpuJobs, UpscaleDemand, type WorkPriority } from "./gpu-scheduler";
 import { MangaWorkerClient } from "./worker-client";
@@ -197,6 +198,10 @@ export async function upscaleMangaPage(
   background: WorkPriority = false,
   valid = () => true,
 ): Promise<Blob> {
+  if (needsSegmentedUpscale(bitmap.width, bitmap.height)) {
+    bitmap.close();
+    throw new Error("Oversized strip requires segmented upscaling");
+  }
   const cacheKey = pageKey(key);
   const running = inFlight.get(cacheKey);
   if (running) {

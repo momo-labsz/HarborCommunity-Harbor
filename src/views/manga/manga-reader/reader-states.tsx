@@ -37,11 +37,13 @@ export function ReaderFailed({ onRetry, onExit }: { onRetry: () => void; onExit:
 
 export function ReaderComplete({
   atLastChapter,
+  titleCompleted = false,
   label,
   onNext,
   onExit,
 }: {
   atLastChapter: boolean;
+  titleCompleted?: boolean;
   label: string;
   onNext: () => void;
   onExit: () => void;
@@ -50,7 +52,11 @@ export function ReaderComplete({
   return (
     <div className="flex flex-col items-center gap-6 px-8 text-center">
       <span className="text-[13px] font-bold uppercase tracking-[0.3em] text-ink-subtle">
-        {atLastChapter ? t("All caught up") : t("Chapter complete")}
+        {titleCompleted
+          ? t("Completed")
+          : atLastChapter
+            ? t("All caught up")
+            : t("Chapter complete")}
       </span>
       <span className="font-display text-[38px] font-medium leading-tight text-ink">{label}</span>
       {!atLastChapter ? (
@@ -79,12 +85,14 @@ export function ReaderComplete({
 export function EndOfChapterHint({
   visible,
   atLastChapter,
+  titleCompleted = false,
   nextLabel,
   onNext,
   onDismiss,
 }: {
   visible: boolean;
   atLastChapter: boolean;
+  titleCompleted?: boolean;
   nextLabel?: string;
   onNext: () => void;
   onDismiss?: () => void;
@@ -100,7 +108,11 @@ export function EndOfChapterHint({
       <div className="pointer-events-auto flex items-center gap-2 rounded-full border border-edge-soft/70 bg-canvas/90 py-2 pe-2 ps-5 shadow-[0_18px_44px_-16px_rgba(0,0,0,0.65)] backdrop-blur-md">
         <span className="flex flex-col leading-tight pe-1">
           <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-ink-subtle">
-            {atLastChapter ? t("All caught up") : t("Chapter finished")}
+            {titleCompleted
+              ? t("Completed")
+              : atLastChapter
+                ? t("All caught up")
+                : t("Chapter finished")}
           </span>
           {!atLastChapter && nextLabel && (
             <span className="max-w-[42vw] truncate text-[12.5px] font-medium text-ink-muted">

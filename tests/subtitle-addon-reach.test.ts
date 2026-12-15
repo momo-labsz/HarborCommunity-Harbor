@@ -4,6 +4,10 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 // @ts-expect-error Node test types are intentionally outside the browser-only tsconfig.
 import test from "node:test";
+// @ts-expect-error Node test types are intentionally outside the browser-only tsconfig.
+import { setImmediate as flush } from "node:timers/promises";
+import type { Addon } from "../src/lib/addons.ts";
+import { MANUAL_SUBTITLE_TIMEOUTS, searchSubtitles } from "../src/lib/subtitles/search.ts";
 import {
   filterTracksByPreferredLanguage,
   isKnownLanguage,
@@ -81,7 +85,6 @@ test("a cached manifest resolves without any network wait", () => {
   assert.match(source, /if \(l\.manifest\)\s*return Promise\.resolve\(/);
 });
 
-const search = readFileSync(new URL("../src/lib/subtitles/search.ts", import.meta.url), "utf8");
 const fetchIntoPlayer = readFileSync(
   new URL("../src/lib/subtitles/fetch-into-player.ts", import.meta.url),
   "utf8",
@@ -99,41 +102,94 @@ const subtitlePanelSize = readFileSync(
   "utf8",
 );
 
-test("one slow subtitle addon cannot discard faster addon results", () => {
-  assert.match(
-    src,
-    /callOne\(addon, type, candidate, extra, remaining\)/,
-    "each addon request needs its own timeout",
+function subtitleAddon(name: string): Addon {
+  return {
+    transportUrl: `https://${name}.example.test/u/config/manifest.json`,
+    manifest: { id: name, name, resources: ["subtitles"], types: ["movie"] },
+  };
+}
+
+const query = { imdbId: "tt1375666", filename: "Inception.mkv", langs: ["ar"] };
+const options = {
+  addons: [subtitleAddon("slow")],
+  providers: { addons: true, opensubtitles: false },
+  preferredLangs: ["ar"],
+};
+
+function tracks(label: string) {
+  return Response.json({
+    subtitles: [{ id: label, url: `https://cdn.example.test/${label}.srt`, lang: "ara", label }],
+  });
+}
+
+test("a slow addon can return file-specific tracks after fallback starts while others stream in", async (t) => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
+  const requests: string[] = [];
+  t.mock.method(globalThis, "fetch", (url: string) => {
+    requests.push(url);
+    if (url.includes("fast.example.test")) return Promise.resolve(tracks("fast"));
+    return new Promise<Response>((resolve) => {
+      if (url.includes("filename=")) setTimeout(() => resolve(tracks("hinted")), 9_000);
+    });
+  });
+  const partial: number[] = [];
+  const search = searchSubtitles(query, {
+    ...options,
+    ...MANUAL_SUBTITLE_TIMEOUTS,
+    addons: [...options.addons, subtitleAddon("fast")],
+    onPartial: (rows) => partial.push(rows.length),
+  });
+  await flush();
+  assert.deepEqual(partial, [1]);
+  t.mock.timers.tick(4_000);
+  await flush();
+  assert.deepEqual(
+    requests.filter((url) => url.includes("slow.example.test")),
+    [
+      "https://slow.example.test/u/config/subtitles/movie/tt1375666/filename=Inception.mkv.json",
+      "https://slow.example.test/u/config/subtitles/movie/tt1375666.json",
+    ],
   );
-  assert.match(src, /const deadline = Date\.now\(\) \+ timeoutMs/);
-  assert.match(src, /if \(remaining <= 0\) break/);
-  assert.doesNotMatch(
-    search,
-    /withSubtitleTimeout\(searchAddons\(/,
-    "the combined addon result must not be discarded by one shared timeout",
-  );
-  assert.match(
-    search,
-    /for \(const addon of opts\.addons\)/,
-    "one search task per addon so a slow addon cannot hold back the rest",
-  );
-  assert.match(search, /searchAddons\(\[addon\], q, tmo\)/);
+  t.mock.timers.tick(5_000);
+  await flush();
+  assert.deepEqual(partial, [1, 2]);
+  const rows = await search;
+  assert.equal(rows.find((row) => row.label === "hinted")?.lang, "ar");
 });
 
-test("an enriched addon timeout still falls back to the standard subtitle endpoint", () => {
-  const call = src.slice(
-    src.indexOf("async function callOne"),
-    src.indexOf("export async function searchAddons"),
+test("an empty fallback cannot discard an in-flight filename match", async (t) => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
+  t.mock.method(globalThis, "fetch", (url: string) =>
+    url.includes("filename=")
+      ? new Promise<Response>((resolve) => setTimeout(() => resolve(tracks("hinted")), 7_690))
+      : Promise.resolve(Response.json({ subtitles: [] })),
   );
-  assert.match(call, /enrichedBudget/);
-  assert.match(call, /retrying without stream hints/);
-  assert.ok(
-    call.includes("const bareUrl = addonResourceUrl(base, `subtitles/${type}/${id}.json`)"),
+  const search = searchSubtitles(query, { ...options, timeoutMs: 8_000 });
+  t.mock.timers.tick(2_666);
+  await flush();
+  t.mock.timers.tick(5_024);
+  assert.equal((await search)[0]?.label, "hinted");
+});
+
+test("a bare response can win when the filename request stalls", async (t) => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
+  t.mock.method(globalThis, "fetch", (url: string) =>
+    url.includes("filename=") ? new Promise(() => {}) : Promise.resolve(tracks("bare")),
   );
-  assert.ok(
-    call.indexOf("withSubtitleTimeout(") < call.indexOf("const bareUrl"),
-    "the enriched request must be bounded before the bare fallback runs",
-  );
+  const search = searchSubtitles(query, options);
+  t.mock.timers.tick(4_000);
+  assert.equal((await search)[0]?.label, "bare");
+});
+
+test("both requests share the original addon deadline", async (t) => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
+  const fetch = t.mock.method(globalThis, "fetch", () => new Promise(() => {}));
+  const search = searchSubtitles(query, { ...options, timeoutMs: 6_000 });
+  t.mock.timers.tick(2_000);
+  await flush();
+  assert.equal(fetch.mock.callCount(), 2);
+  t.mock.timers.tick(4_000);
+  assert.deepEqual(await search, []);
 });
 
 test("automatic subtitle loading limits each preferred language independently", () => {

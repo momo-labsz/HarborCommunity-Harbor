@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { pageBorderCrop, croppedPageBlob, cropPixels } from "@/lib/manga/border-crop";
 import { proxied } from "./local-reader-types";
+import type { RemoteMangaStripSegment } from "@/lib/remote/protocol";
+import { StripSegmentOverlay } from "./strip-segment-overlay";
 
 export function ProxiedImg({
   url,
   enhancedUrl,
+  stripSegments,
   cropBorders = false,
   preserveVerticalGaps = false,
   className,
@@ -12,6 +15,7 @@ export function ProxiedImg({
 }: {
   url: string;
   enhancedUrl?: string | null;
+  stripSegments?: RemoteMangaStripSegment[];
   cropBorders?: boolean;
   preserveVerticalGaps?: boolean;
   className?: string;
@@ -19,6 +23,7 @@ export function ProxiedImg({
 }) {
   const [src, setSrc] = useState(url);
   const [loaded, setLoaded] = useState(false);
+  const imageRef = useRef<HTMLImageElement>(null);
   const [originalWidth, setOriginalWidth] = useState<number | undefined>(undefined);
   const [enhanced, setEnhanced] = useState<{ original: string; url: string } | null>(null);
   const [cropped, setCropped] = useState<{
@@ -116,36 +121,42 @@ export function ProxiedImg({
     };
   }, [url, displayed, loaded, cropBorders, preserveVerticalGaps]);
   return (
-    <img
-      src={activeCrop?.url ?? displayed}
-      data-manga-night-artwork
-      data-manga-cropped={activeCrop ? "1" : undefined}
-      alt=""
-      loading="lazy"
-      decoding="async"
-      draggable={false}
-      referrerPolicy="no-referrer"
-      width={activeCrop?.width ?? originalWidth}
-      onLoad={(event) => {
-        if (!activeCrop && displayed === src && event.currentTarget.naturalWidth > 0)
-          setOriginalWidth(event.currentTarget.naturalWidth);
-        setLoaded(true);
-      }}
-      onError={() => {
-        if (activeCrop) {
-          setCropped(null);
-          return;
-        }
-        if (enhanced?.original === url) {
-          setEnhanced(null);
-          return;
-        }
-        if (triedProxy.current) return;
-        triedProxy.current = true;
-        setSrc(proxied(url));
-      }}
-      className={`${className ?? ""} transition-opacity duration-300 motion-reduce:transition-none ${loaded ? "opacity-100" : "opacity-0"}`}
-      style={style}
-    />
+    <>
+      <img
+        ref={imageRef}
+        src={activeCrop?.url ?? displayed}
+        data-manga-night-artwork
+        data-manga-cropped={activeCrop ? "1" : undefined}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        draggable={false}
+        referrerPolicy="no-referrer"
+        width={activeCrop?.width ?? originalWidth}
+        onLoad={(event) => {
+          if (!activeCrop && displayed === src && event.currentTarget.naturalWidth > 0)
+            setOriginalWidth(event.currentTarget.naturalWidth);
+          setLoaded(true);
+        }}
+        onError={() => {
+          if (activeCrop) {
+            setCropped(null);
+            return;
+          }
+          if (enhanced?.original === url) {
+            setEnhanced(null);
+            return;
+          }
+          if (triedProxy.current) return;
+          triedProxy.current = true;
+          setSrc(proxied(url));
+        }}
+        className={`${className ?? ""} transition-opacity duration-300 motion-reduce:transition-none ${loaded ? "opacity-100" : "opacity-0"}`}
+        style={style}
+      />
+      {loaded && imageRef.current && !!stripSegments?.length && (
+        <StripSegmentOverlay image={imageRef.current} segments={stripSegments} />
+      )}
+    </>
   );
 }

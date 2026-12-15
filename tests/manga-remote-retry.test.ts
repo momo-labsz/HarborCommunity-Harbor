@@ -79,6 +79,7 @@ test("remote upscaling retries cancelled and transient requests and invalidates 
     "@/lib/manga/upscale/best": { cachedBestPage: async () => null },
     "@/lib/manga/upscale/events": { MANGA_PAGE_CACHED_EVENT: "manga-upscale:page-cached" },
     "./manga-upscale": { prefetchMangaPage: prefetch, prefetchBestMangaPage: prefetch },
+    "./use-remote-strip-publication": { useRemoteStripPublication: () => [] },
   };
   new Function("require", "module", "exports", outputText)(
     (name: string) => {
@@ -103,7 +104,7 @@ test("remote upscaling retries cancelled and transient requests and invalidates 
       enabled: true,
       quality: "fast",
       autoDownload: false,
-    });
+    }).urls;
     return null;
   }
   const render = (page: number) =>
@@ -146,6 +147,115 @@ test("remote upscaling retries cancelled and transient requests and invalidates 
     assert.ok(released.includes(before));
   } finally {
     await React.act(async () => root.unmount());
+    Object.assign(globalThis, prior);
+    dom.window.close();
+  }
+});
+
+test("live strip capabilities publish only the current chapter and release on scroll or disable", async () => {
+  const dom = new JSDOM("<div id='root'></div>");
+  const prior = {
+    window: globalThis.window,
+    document: globalThis.document,
+    IS_REACT_ACT_ENVIRONMENT: (globalThis as any).IS_REACT_ACT_ENVIRONMENT,
+  };
+  Object.assign(globalThis, {
+    window: dom.window,
+    document: dom.window.document,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  });
+  const registry = await import("../src/views/manga/manga-reader/live-strip-segments");
+  const source = readFileSync(
+    new URL("../src/views/manga/manga-reader/use-remote-strip-publication.ts", import.meta.url),
+    "utf8",
+  );
+  const { outputText } = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  });
+  const mod = { exports: {} };
+  let count = 0;
+  const released: string[] = [];
+  const deps: Record<string, unknown> = {
+    react: React,
+    "./live-strip-segments": registry,
+    "@tauri-apps/api/core": {
+      invoke: async (cmd: string, args: any) => {
+        if (cmd === "remote_manga_publish_page") {
+          assert.ok(args instanceof ArrayBuffer);
+          return "/manga-upscaled/" + ++count;
+        }
+        if (cmd === "remote_manga_release_pages") {
+          released.push(...args.urls);
+          return;
+        }
+        throw Error(cmd);
+      },
+    },
+  };
+  new Function("require", "module", "exports", outputText)(
+    (name: string) => {
+      assert.ok(name in deps, name);
+      return deps[name];
+    },
+    mod,
+    mod.exports,
+  );
+  const { useRemoteStripPublication } =
+    mod.exports as typeof import("../src/views/manga/manga-reader/use-remote-strip-publication");
+  const entry = {
+    width: 690,
+    height: 15626,
+    top: 0,
+    size: 1024,
+    from: 0,
+    inputHeight: 1056,
+    blob: new Blob(["fixture"]),
+  };
+  const disposeA = registry.registerLiveStripSegment({ ...entry, key: "first", pageKey: "m:c:0" });
+  const disposeB = registry.registerLiveStripSegment({ ...entry, key: "other", pageKey: "m:d:0" });
+  const root = createRoot(dom.window.document.getElementById("root")!);
+  let segments: ReturnType<typeof useRemoteStripPublication> = [];
+  function Fixture({ enabled }: { enabled: boolean }) {
+    segments = useRemoteStripPublication("test", "m:c:", enabled);
+    return null;
+  }
+  const wait = async (check: () => boolean) => {
+    for (let i = 0; i < 40 && !check(); i++)
+      await React.act(async () => {
+        await new Promise((r) => setTimeout(r, 40));
+      });
+    assert.ok(check());
+  };
+  let disposeC: (() => void) | undefined;
+  try {
+    await React.act(async () => root.render(React.createElement(Fixture, { enabled: true })));
+    await wait(() => segments.length === 1);
+    assert.equal(segments[0].width, 690);
+    assert.equal(segments[0].height, 15626);
+    assert.equal(count, 1);
+    const first = segments[0].url;
+    await React.act(async () => {
+      disposeA();
+      disposeC = registry.registerLiveStripSegment({
+        ...entry,
+        key: "next",
+        pageKey: "m:c:0",
+        top: 1024,
+        from: 992,
+        inputHeight: 1088,
+      });
+    });
+    await wait(() => segments.length === 1 && segments[0].top === 1024);
+    assert.ok(released.includes(first));
+    const second = segments[0].url;
+    await React.act(async () => root.render(React.createElement(Fixture, { enabled: false })));
+    await wait(() => segments.length === 0 && released.includes(second));
+    assert.equal(count, 2);
+  } finally {
+    await React.act(async () => root.unmount());
+    disposeA();
+    disposeB();
+    disposeC?.();
     Object.assign(globalThis, prior);
     dom.window.close();
   }

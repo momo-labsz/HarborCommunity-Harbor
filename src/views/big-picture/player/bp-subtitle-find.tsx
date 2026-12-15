@@ -11,7 +11,11 @@ import { gatherSubtitleAddons } from "@/lib/subtitles/addon-source";
 import { useTranslationJobs } from "@/lib/subtitles/translation-jobs";
 import { languageName } from "@/lib/subtitles/language";
 import { providerLabel, releaseOf, subtitleLoadMetadataOf } from "@/lib/subtitles/provider-label";
-import { searchSubtitles, type SearchOptions } from "@/lib/subtitles/search";
+import {
+  MANUAL_SUBTITLE_TIMEOUTS,
+  searchSubtitles,
+  type SearchOptions,
+} from "@/lib/subtitles/search";
 import {
   bestCandidate,
   parseTitleQuery,
@@ -102,7 +106,7 @@ export function BpSubtitleFind(props: BpSubtitleFindProps) {
         tgt.season === home.season &&
         tgt.episode === home.episode;
       const opts: SearchOptions = {
-        timeoutMs: 8_000,
+        ...MANUAL_SUBTITLE_TIMEOUTS,
         providers: {
           wyzie: tgt.imdbId ? enabled.wyzie === true : true,
           addons: enabled.addons ?? true,

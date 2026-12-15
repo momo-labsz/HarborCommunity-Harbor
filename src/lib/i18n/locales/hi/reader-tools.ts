@@ -1,6 +1,7 @@
 const readerTools: Record<string, string> = {
   "manga.reader.rateLimited": "बहुत अधिक अनुरोध। दोबारा प्रयास करने से पहले प्रतीक्षा करें।",
   "manga.reader.invalidImage": "सर्वर ने एक अमान्य छवि लौटाई।",
+  "manga.reader.timeout": "छवि अनुरोध का समय समाप्त हो गया। फिर से प्रयास करें।",
   "manga.reader.decodeFailed": "Harbor छवि को डिकोड नहीं कर सका।",
   "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
     "उपयुक्त पृष्ठों को स्थानीय रूप से बेहतर बनाता है और परिणाम कैश करता है। पृष्ठ के रंग की पहचान अपने आप होती है।",
@@ -75,6 +76,13 @@ const readerTools: Record<string, string> = {
   "Only the displayed pages change. Downloads and cached images stay original.":
     "केवल प्रदर्शित पृष्ठ बदलते हैं। डाउनलोड और कैश की गई छवियाँ मूल रूप में रहती हैं।",
   "Toggle night reading while reading manga.": "मंगा पढ़ते समय रात्रि पठन चालू या बंद करें।",
+  "Reading status": "पढ़ने की स्थिति",
+  "Caught up": "नवीनतम अध्याय तक पढ़ा",
+  "Mark as completed": "पूर्ण के रूप में चिह्नित करें",
+  "Mark as reading": "पढ़ रहे हैं के रूप में चिह्नित करें",
+  "Completed manga": "पूर्ण मंगा",
+  "Chapter read": "अध्याय पढ़ा गया",
+  "Mark read up to here": "यहाँ तक पढ़ा हुआ चिह्नित करें",
 };
 
 export default readerTools;

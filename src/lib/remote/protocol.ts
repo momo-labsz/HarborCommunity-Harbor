@@ -115,6 +115,18 @@ export type RemoteMangaBookmark = {
 
 export type RemoteMangaUpscaleMode = "off" | "fast" | "best";
 
+/** Source coordinates of a bounded, overlapping 2x webtoon section. */
+export type RemoteMangaStripSegment = {
+  page: number;
+  width: number;
+  height: number;
+  top: number;
+  size: number;
+  from: number;
+  inputHeight: number;
+  url: string;
+};
+
 export type RemoteMangaDisplay = {
   fullscreen: boolean;
   focusMode: boolean;
@@ -157,6 +169,7 @@ export type RemoteMangaState = {
   }[];
   /** Versioned, same-origin URLs of desktop-produced pages; null means original. */
   upscaledPageUrls?: (string | null)[];
+  upscaledStripSegments?: RemoteMangaStripSegment[];
   upscaleMode?: RemoteMangaUpscaleMode;
   upscaleModels?: { fast: boolean; best: boolean };
   autoScroll?: { running: boolean; speed: number; interval: number; available: boolean };

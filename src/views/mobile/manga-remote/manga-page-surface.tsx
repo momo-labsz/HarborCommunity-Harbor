@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { ModeStrip } from "../manga-read/mode-strip";
+import type { RemoteMangaStripSegment } from "@/lib/remote/protocol";
 import { useMangaGestures, type MangaGestureInput } from "./use-manga-gestures";
 
 type Props = {
@@ -11,6 +12,7 @@ type Props = {
   layout: "swipe" | "strip" | "strip-h" | "tap";
   pageUrls: string[];
   enhancedUrls?: (string | null)[];
+  stripSegments?: RemoteMangaStripSegment[];
   downloadPages?: number[];
   renderDownloadButton?: (page: number) => React.ReactNode;
   cropBorders?: boolean;
@@ -32,6 +34,7 @@ export function MangaPageSurface({
   layout,
   pageUrls,
   enhancedUrls,
+  stripSegments,
   downloadPages,
   renderDownloadButton,
   cropBorders,
@@ -58,6 +61,7 @@ export function MangaPageSurface({
         <ModeStrip
           pages={pageUrls}
           enhancedUrls={enhancedUrls}
+          stripSegments={stripSegments}
           renderPageAction={renderDownloadButton ? (i) => renderDownloadButton(i + 1) : undefined}
           cropBorders={cropBorders}
           initialPage={initialPage}

@@ -1,6 +1,7 @@
 import { classifyMangaBitmap } from "@/lib/manga/upscale/page-color";
 import { cachedMangaPage, isMangaUpscalerActive, upscaleMangaPage } from "@/lib/manga/upscale";
 import { MIN_STRETCH, canRestoreColorPage } from "@/lib/manga/upscale/eligibility";
+import { needsSegmentedUpscale } from "@/lib/manga/upscale/strip-segments";
 import {
   bestModelInstalled,
   cachedBestPage,
@@ -218,7 +219,7 @@ export async function prefetchMangaPage(
     if (!blob) return;
     const bitmap = await createImageBitmap(blob);
     try {
-      if (!isMangaUpscalerActive()) {
+      if (!isMangaUpscalerActive() || needsSegmentedUpscale(bitmap.width, bitmap.height)) {
         bitmap.close();
         return;
       }

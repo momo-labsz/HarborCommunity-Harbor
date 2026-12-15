@@ -134,7 +134,9 @@ export async function measureSpreadAspects(
 
 export async function detectWebtoon(urls: string[]): Promise<boolean> {
   if (!urls.length) return false;
-  const samples = [urls[0], urls[Math.floor(urls.length / 2)]].filter(Boolean);
-  const aspects = await Promise.all(samples.map((s) => measureAspect(s)));
-  return Math.max(...aspects) >= 2.2;
+  // The first page is already useful for reading. Never wait for an unrelated
+  // midpoint fetch when it proves the chapter is a webtoon.
+  if ((await measureAspect(urls[0])) >= 2.2) return true;
+  const middle = urls[Math.floor(urls.length / 2)];
+  return middle !== urls[0] && (await measureAspect(middle)) >= 2.2;
 }

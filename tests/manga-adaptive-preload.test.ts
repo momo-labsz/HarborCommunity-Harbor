@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { adaptivePreloadPlan, ReadingPace } from "../src/lib/manga/adaptive-preload.ts";
+import {
+  adaptivePreloadPlan,
+  ReadingPace,
+  stripPreloadCount,
+} from "../src/lib/manga/adaptive-preload.ts";
 
 test("adaptive preload increases lookahead when reading faster or downloads are slow", () => {
   const normal = adaptivePreloadPlan({
@@ -47,4 +51,11 @@ test("reading pace measures sequential forward turns, not seeks, backwards turns
   pace.resetPosition();
   assert.equal(pace.sample(0, 101000), 1);
   assert.equal(pace.sample(2, 103000), 1);
+});
+
+test("strip preloads account for artwork length instead of source image count", () => {
+  assert.equal(stripPreloadCount([22.6, 23.7, 21.8], 12, 2), 1);
+  assert.equal(stripPreloadCount([1.5, 1.5, 1.5, 1.5, 1.5], 12, 2), 4);
+  assert.equal(stripPreloadCount([0, 0, 0, 0], 2, 2), 2);
+  assert.equal(stripPreloadCount([], 12, 2), 0);
 });

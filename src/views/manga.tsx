@@ -52,7 +52,12 @@ import { MangaHiddenRows } from "./manga/manga-row-visibility";
 import { useMangaFavorites } from "@/lib/manga-favorites";
 import { mangaLists } from "@/lib/manga-lists";
 
-type MangaMeta = { id: string; title: string; cover?: string };
+type MangaMeta = {
+  id: string;
+  title: string;
+  cover?: string;
+  completionContext?: import("@/lib/manga/title-completion").MangaCompletionContext;
+};
 
 type Mode =
   | { screen: "browse" }
@@ -239,6 +244,15 @@ export function MangaView() {
   }
 
   const resume = async (entry: MangaProgressEntry) => {
+    if (
+      entry.completed ||
+      entry.titleStatus === "completed" ||
+      entry.titleStatus === "caught-up" ||
+      !entry.chapterId
+    ) {
+      setMode({ screen: "detail", mangaId: entry.id });
+      return;
+    }
     const request = ++resumeRequest.current;
     const from = modeRef.current;
     const profile = activeId;

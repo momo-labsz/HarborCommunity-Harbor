@@ -1,6 +1,7 @@
 const readerTools: Record<string, string> = {
   "manga.reader.rateLimited": "طلبات كثيرة جدًا. انتظر قبل إعادة المحاولة.",
   "manga.reader.invalidImage": "أعاد الخادم صورة غير صالحة.",
+  "manga.reader.timeout": "انتهت مهلة طلب الصورة. حاول مرة أخرى.",
   "manga.reader.decodeFailed": "تعذّر على Harbor فك ترميز الصورة.",
   "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
     "يحسّن الصفحات المناسبة محليًا ويخزّن النتيجة مؤقتًا. يتم اكتشاف ألوان الصفحة تلقائيًا.",
@@ -75,6 +76,13 @@ const readerTools: Record<string, string> = {
   "Only the displayed pages change. Downloads and cached images stay original.":
     "تتغير الصفحات المعروضة فقط. تبقى التنزيلات والصور المخزنة مؤقتًا كما هي.",
   "Toggle night reading while reading manga.": "تبديل القراءة الليلية أثناء قراءة المانغا.",
+  "Reading status": "حالة القراءة",
+  "Caught up": "قرأت حتى آخر فصل",
+  "Mark as completed": "تحديد كمكتمل",
+  "Mark as reading": "تحديد كقيد القراءة",
+  "Completed manga": "مانغا مكتملة",
+  "Chapter read": "تمت قراءة الفصل",
+  "Mark read up to here": "تحديد ما حتى هنا كمقروء",
 };
 
 export default readerTools;

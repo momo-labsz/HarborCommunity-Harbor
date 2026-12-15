@@ -29,6 +29,7 @@ export type RemoteMangaBinding = {
   bookWidePages?: number[];
   pageUrls: string[];
   upscaledPageUrls?: (string | null)[];
+  upscaledStripSegments?: RemoteMangaState["upscaledStripSegments"];
   upscaleMode?: RemoteMangaState["upscaleMode"];
   upscaleModels?: RemoteMangaState["upscaleModels"];
   autoScroll?: RemoteMangaState["autoScroll"];
@@ -157,6 +158,7 @@ export function buildRemoteMangaState(): RemoteMangaState | null {
     canDownloadPageToPC: !!b.downloadPage,
     pageDownloadResults: [...pageDownloadResults],
     upscaledPageUrls: b.upscaledPageUrls,
+    upscaledStripSegments: b.upscaledStripSegments,
     upscaleMode: b.upscaleMode,
     upscaleModels: b.upscaleModels,
     autoScroll: b.autoScroll,

@@ -52,6 +52,7 @@ const cache = createChapterImageCache(
       }
     }
     let response: NativeImage;
+    const started = Date.now();
     try {
       response = await invoke<NativeImage>("harbor_fetch", {
         args: {
@@ -65,11 +66,24 @@ const cache = createChapterImageCache(
           allowImageChallenge: true,
         },
       });
-    } catch {
-      throw new ReaderImageError("network");
+    } catch (error) {
+      const timedOut =
+        Date.now() - started >= timeoutMs - 250 || /timed?\s*out|timeout/i.test(String(error));
+      throw new ReaderImageError(timedOut ? "timeout" : "network");
     }
-    if (!response.ok)
+    if (!response.ok) {
+      // Suwayomi often returns an upstream socket timeout as HTTP 500.
+      // Classify only known messages; never surface arbitrary server text.
+      if (isSuwayomiServerUrl(url) && response.status === 500 && response.body.length < 4096) {
+        try {
+          if (/\btimeout\b|timed out/i.test(atob(response.body)))
+            throw new ReaderImageError("timeout", 500);
+        } catch (error) {
+          if (error instanceof ReaderImageError) throw error;
+        }
+      }
       throw new ReaderImageError("http", response.status, retryAfter(response.headers));
+    }
     const type = response.headers?.["content-type"] || response.contentType || "";
     try {
       const image = await readImageResponse(
@@ -86,6 +100,7 @@ const cache = createChapterImageCache(
   {
     sourceGroup: (url) => (isSuwayomiServerUrl(url) ? new URL(url).origin : undefined),
     groupConcurrency: 2,
+    adaptiveGroups: true,
   },
 );
 

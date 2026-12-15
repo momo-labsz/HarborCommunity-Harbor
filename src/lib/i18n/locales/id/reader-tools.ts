@@ -1,6 +1,7 @@
 const readerTools: Record<string, string> = {
   "manga.reader.rateLimited": "Terlalu banyak permintaan. Tunggu sebelum mencoba lagi.",
   "manga.reader.invalidImage": "Server mengembalikan gambar yang tidak valid.",
+  "manga.reader.timeout": "Waktu permintaan gambar habis. Coba lagi.",
   "manga.reader.decodeFailed": "Harbor tidak dapat mendekode gambar.",
   "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
     "Meningkatkan halaman yang sesuai secara lokal dan menyimpan hasilnya dalam cache. Warna halaman dideteksi secara otomatis.",
@@ -76,6 +77,13 @@ const readerTools: Record<string, string> = {
   "Only the displayed pages change. Downloads and cached images stay original.":
     "Hanya halaman yang ditampilkan yang berubah. Unduhan dan gambar cache tetap asli.",
   "Toggle night reading while reading manga.": "Alihkan mode baca malam saat membaca manga.",
+  "Reading status": "Status baca",
+  "Caught up": "Sudah sampai bab terbaru",
+  "Mark as completed": "Tandai selesai",
+  "Mark as reading": "Tandai sedang dibaca",
+  "Completed manga": "Manga selesai",
+  "Chapter read": "Bab telah dibaca",
+  "Mark read up to here": "Tandai sudah dibaca sampai di sini",
 };
 
 export default readerTools;

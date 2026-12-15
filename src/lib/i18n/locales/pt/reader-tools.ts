@@ -1,6 +1,7 @@
 const readerTools: Record<string, string> = {
   "manga.reader.rateLimited": "Demasiados pedidos. Aguarde antes de tentar novamente.",
   "manga.reader.invalidImage": "O servidor devolveu uma imagem inválida.",
+  "manga.reader.timeout": "O pedido da imagem excedeu o tempo limite. Tente novamente.",
   "manga.reader.decodeFailed": "O Harbor não conseguiu descodificar a imagem.",
   "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
     "Melhora localmente as páginas compatíveis e guarda o resultado em cache. A cor da página é detectada automaticamente.",
@@ -77,6 +78,13 @@ const readerTools: Record<string, string> = {
     "Apenas as páginas exibidas mudam. Os downloads e as imagens em cache permanecem intactos.",
   "Toggle night reading while reading manga.":
     "Alternar a leitura noturna durante a leitura de mangá.",
+  "Reading status": "Estado de leitura",
+  "Caught up": "Em dia",
+  "Mark as completed": "Marcar como concluído",
+  "Mark as reading": "Marcar como a ler",
+  "Completed manga": "Mangas concluídos",
+  "Chapter read": "Capítulo lido",
+  "Mark read up to here": "Marcar como lido até aqui",
 };
 
 export default readerTools;

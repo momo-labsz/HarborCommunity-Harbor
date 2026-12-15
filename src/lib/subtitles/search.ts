@@ -31,12 +31,18 @@ export {
 export type SearchOptions = {
   onPartial?: (results: SubResult[], stillFetching: number) => void;
   timeoutMs?: number;
+  addonTimeoutMs?: number;
   providers?: { wyzie?: boolean; addons?: boolean; opensubtitles?: boolean };
   wyzieApiKey?: string | null;
   addons?: Addon[];
   preferredLangs: string[];
   streamHints?: StreamHints;
   extra?: ProviderCtx;
+};
+
+export const MANUAL_SUBTITLE_TIMEOUTS = {
+  timeoutMs: 8_000,
+  addonTimeoutMs: SUBTITLE_PROVIDER_TIMEOUT_MS,
 };
 
 export async function searchSubtitles(
@@ -89,7 +95,7 @@ export async function searchSubtitles(
     for (const addon of opts.addons) {
       tasks.push({
         name: `addon:${addon.manifest.name}`,
-        p: searchAddons([addon], q, tmo),
+        p: searchAddons([addon], q, opts.addonTimeoutMs ?? tmo),
       });
     }
   }

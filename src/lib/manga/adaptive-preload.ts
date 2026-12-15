@@ -57,3 +57,21 @@ export class ReadingPace {
     this.last = null;
   }
 }
+
+/** On webtoons, a page can cover twenty screens. Warm a bounded span of
+ * artwork rather than treating every source image as one reading turn. */
+export function stripPreloadCount(
+  aspects: readonly number[],
+  pageBudget: number,
+  viewportAspect: number,
+): number {
+  const target = Math.max(1, viewportAspect) * 3;
+  let extent = 0,
+    count = 0;
+  for (const aspect of aspects.slice(0, pageBudget)) {
+    extent += aspect > 0 ? aspect : 1.5;
+    count++;
+    if (extent >= target) break;
+  }
+  return count;
+}

@@ -2,11 +2,11 @@ export type ImagePriority = "visible" | "near";
 
 type CacheEntry = { blob: Blob; expiresAt: number };
 export class ReaderImageError extends Error {
-  readonly kind: "http" | "network" | "invalid" | "decode";
+  readonly kind: "http" | "network" | "invalid" | "decode" | "timeout";
   readonly status?: number;
   readonly retryAfterMs?: number;
   constructor(
-    kind: "http" | "network" | "invalid" | "decode",
+    kind: "http" | "network" | "invalid" | "decode" | "timeout",
     status?: number,
     retryAfterMs?: number,
   ) {
@@ -35,6 +35,7 @@ type Limits = {
   /** Registered server URLs only. Share a limit across all chapters on that server. */
   sourceGroup?: (url: string) => string | undefined;
   groupConcurrency?: number;
+  adaptiveGroups?: boolean;
   retryBaseMs?: number;
   rateLimitCooldownMs?: number;
 };
@@ -43,6 +44,7 @@ function transient(error: unknown): boolean {
   return (
     error instanceof ReaderImageError &&
     (error.kind === "network" ||
+      error.kind === "timeout" ||
       (error.kind === "http" &&
         (error.status === 404 ||
           error.status === 408 ||
@@ -63,6 +65,19 @@ export function createChapterImageCache(
   const entries = new Map<string, CacheEntry>();
   const pending = new Map<string, { promise: Promise<Blob>; job: Job }>();
   const groupRunning = new Map<string, number>();
+  const groupHealth = new Map<string, { healthy: number; cap: number }>();
+  const baseCap = Math.max(1, limits.groupConcurrency ?? 2);
+  const recordHealth = (group: string | undefined, elapsed: number, ok: boolean) => {
+    if (!group || !limits.adaptiveGroups) return;
+    const h = groupHealth.get(group) ?? { healthy: 0, cap: baseCap };
+    if (!ok || elapsed > 2500) {
+      h.healthy = 0;
+      h.cap = baseCap;
+    } else if (elapsed < 800 && ++h.healthy >= 4) {
+      h.cap = Math.min(baseCap + 1, maxConcurrent);
+    }
+    groupHealth.set(group, h);
+  };
   const cooldowns = new Map<string, number>();
   const queue: Job[] = [];
   let occupiedBytes = 0;
@@ -125,7 +140,7 @@ export function createChapterImageCache(
     const eligible = (job: Job) => {
       if (job.priority === "near" && running >= Math.max(1, maxConcurrent - 1)) return false;
       if (!job.group) return true;
-      const cap = Math.max(1, limits.groupConcurrency ?? 2);
+      const cap = groupHealth.get(job.group)?.cap ?? baseCap;
       return (
         (groupRunning.get(job.group) ?? 0) <
         (job.priority === "visible" ? cap : Math.max(1, cap - 1))
@@ -188,6 +203,7 @@ export function createChapterImageCache(
       reject = no;
     });
     let attempts = 0;
+    let firstStarted = 0;
     const finish = () => {
       if (pending.get(key)?.promise === promise) pending.delete(key);
     };
@@ -206,11 +222,25 @@ export function createChapterImageCache(
         if (group) groupRunning.set(group, (groupRunning.get(group) ?? 0) + 1);
         attempts++;
         const started = Date.now();
+        firstStarted ||= started;
         let retry = false;
         void Promise.resolve()
-          .then(() => load(url, headers, options.timeoutMs ?? 30_000))
+          .then(() =>
+            load(
+              url,
+              headers,
+              limits.adaptiveGroups && group
+                ? job.priority === "near"
+                  ? Math.min(options.timeoutMs ?? 30_000, 8_000)
+                  : options.priority === "near"
+                    ? 30_000
+                    : (options.timeoutMs ?? 30_000)
+                : (options.timeoutMs ?? 30_000),
+            ),
+          )
           .then(
             (blob) => {
+              recordHealth(group, Date.now() - started, true);
               const seconds = Math.max(0.001, (Date.now() - started) / 1000);
               secondsPerFetch =
                 secondsPerFetch === null ? seconds : secondsPerFetch * 0.8 + seconds * 0.2;
@@ -223,6 +253,7 @@ export function createChapterImageCache(
               resolve(blob);
             },
             (error: unknown) => {
+              recordHealth(group, Date.now() - started, false);
               if (group && error instanceof ReaderImageError && error.status === 429) {
                 const delay = Math.max(
                   limits.rateLimitCooldownMs ?? 30_000,
@@ -235,6 +266,8 @@ export function createChapterImageCache(
                 !!group &&
                 transient(error) &&
                 attempts < maxAttempts &&
+                (!limits.adaptiveGroups ||
+                  Date.now() - firstStarted < (job.priority === "visible" ? 12_000 : 5_000)) &&
                 (job.priority === "visible" || !job.valid || job.valid());
               if (!retry) fail(error);
             },

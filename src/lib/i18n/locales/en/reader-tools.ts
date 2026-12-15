@@ -1,6 +1,7 @@
 const readerTools: Record<string, string> = {
   "manga.reader.rateLimited": "Too many requests. Wait before trying again.",
   "manga.reader.invalidImage": "The server returned an invalid image.",
+  "manga.reader.timeout": "The image request timed out. Retry to load it again.",
   "manga.reader.decodeFailed": "Harbor could not decode the image.",
   "Color pages and smoothly shaded monochrome pages use Fast to preserve their artwork.":
     "Color pages and smoothly shaded monochrome pages use Fast to preserve their artwork.",
@@ -88,6 +89,13 @@ const readerTools: Record<string, string> = {
   "Only the displayed pages change. Downloads and cached images stay original.":
     "Only the displayed pages change. Downloads and cached images stay original.",
   "Toggle night reading while reading manga.": "Toggle night reading while reading manga.",
+  "Reading status": "Reading status",
+  "Caught up": "Caught up",
+  "Mark as completed": "Mark as completed",
+  "Mark as reading": "Mark as reading",
+  "Completed manga": "Completed manga",
+  "Chapter read": "Chapter read",
+  "Mark read up to here": "Mark read up to here",
 };
 
 export default readerTools;

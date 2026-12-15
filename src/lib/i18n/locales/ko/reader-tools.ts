@@ -1,6 +1,7 @@
 const readerTools: Record<string, string> = {
   "manga.reader.rateLimited": "요청이 너무 많습니다. 잠시 기다렸다가 다시 시도하세요.",
   "manga.reader.invalidImage": "서버가 유효하지 않은 이미지를 반환했습니다.",
+  "manga.reader.timeout": "이미지 요청 시간이 초과되었습니다. 다시 시도하세요.",
   "manga.reader.decodeFailed": "Harbor에서 이미지를 디코딩하지 못했습니다.",
   "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
     "지원되는 페이지를 로컬에서 개선하고 결과를 캐시에 저장합니다. 페이지 색상은 자동으로 감지됩니다.",
@@ -76,6 +77,13 @@ const readerTools: Record<string, string> = {
   "Only the displayed pages change. Downloads and cached images stay original.":
     "표시되는 페이지만 변경됩니다. 다운로드 및 캐시 이미지는 그대로 유지됩니다.",
   "Toggle night reading while reading manga.": "만화를 읽는 동안 야간 독서를 전환합니다.",
+  "Reading status": "읽기 상태",
+  "Caught up": "최신 화까지 읽음",
+  "Mark as completed": "완독으로 표시",
+  "Mark as reading": "읽는 중으로 표시",
+  "Completed manga": "완독한 만화",
+  "Chapter read": "읽은 화",
+  "Mark read up to here": "여기까지 읽음으로 표시",
 };
 
 export default readerTools;

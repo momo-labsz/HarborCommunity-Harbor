@@ -6,6 +6,7 @@ import { cachedMangaPage } from "@/lib/manga/upscale";
 import { cachedBestPage } from "@/lib/manga/upscale/best";
 import { MANGA_PAGE_CACHED_EVENT, type MangaPageCachedDetail } from "@/lib/manga/upscale/events";
 import { prefetchBestMangaPage, prefetchMangaPage } from "./manga-upscale";
+import { useRemoteStripPublication } from "./use-remote-strip-publication";
 
 type Page = { url: string; headers?: Record<string, string> };
 type Entry = { url: string; quality: "fast" | "best" };
@@ -28,11 +29,16 @@ const release = (urls: string[]) => {
 /** Upload only a small window of completed GPU results, not entire chapters or
  * PNG data embedded in frequent WebSocket snapshots. The persistent WebView
  * CacheStorage remains authoritative for both quality modes. */
-export function useRemoteMangaUpscale(options: Options): (string | null)[] {
+export function useRemoteMangaUpscale(options: Options) {
   const { mangaId, chapterId, pages, page, enabled, quality, autoDownload } = options;
   const [connected, setConnected] = useState(false);
   const [serverGeneration, setServerGeneration] = useState(0);
   const scope = JSON.stringify([mangaId, chapterId, quality, enabled, serverGeneration]);
+  const segments = useRemoteStripPublication(
+    scope,
+    mangaId + ":" + chapterId + ":",
+    enabled && connected,
+  );
   const [published, setPublished] = useState<{ scope: string; urls: (string | null)[] } | null>(
     null,
   );
@@ -240,5 +246,8 @@ export function useRemoteMangaUpscale(options: Options): (string | null)[] {
     gpuJobs.wake();
     wake.current();
   }, [page]);
-  return enabled && connected && published?.scope === scope ? published.urls : EMPTY;
+  return {
+    urls: enabled && connected && published?.scope === scope ? published.urls : EMPTY,
+    segments,
+  };
 }

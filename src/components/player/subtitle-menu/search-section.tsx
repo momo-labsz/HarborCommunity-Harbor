@@ -6,7 +6,11 @@ import type { Addon } from "@/lib/addons";
 import { gatherSubtitleAddons } from "@/lib/subtitles/addon-source";
 import { isKnownLanguage, languageName, langScore } from "@/lib/subtitles/language";
 import { HoverTooltip } from "@/components/hover-tooltip";
-import { searchSubtitles, type SearchOptions } from "@/lib/subtitles/search";
+import {
+  MANUAL_SUBTITLE_TIMEOUTS,
+  searchSubtitles,
+  type SearchOptions,
+} from "@/lib/subtitles/search";
 import { subtitleLoadMetadataOf, subtitleTitleOf } from "@/lib/subtitles/provider-label";
 import type { SubResult } from "@/lib/subtitles/types";
 import {
@@ -248,7 +252,7 @@ export function SearchSection(
         filename: playing?.filename ?? undefined,
       };
       const searchOpts: SearchOptions = {
-        timeoutMs: 8_000,
+        ...MANUAL_SUBTITLE_TIMEOUTS,
         providers: {
           wyzie,
           addons: enabled.addons ?? true,

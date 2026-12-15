@@ -3,6 +3,7 @@ import { ChevronRight, ChevronLeft, ChevronDown } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { centeredScrollOffset, viewportReadingPosition } from "@/lib/manga/reading-position";
 import { ProxiedImg } from "./proxied-img";
+import type { RemoteMangaStripSegment } from "@/lib/remote/protocol";
 import { useAutoScrollMotion, type AutoScroll } from "@/lib/manga/use-auto-scroll";
 import { usePinchZoom } from "./hooks/use-pinch-zoom";
 
@@ -12,6 +13,7 @@ const FOLLOW_IDLE_MS = 1200;
 export function ModeStrip({
   pages,
   enhancedUrls,
+  stripSegments,
   cropBorders,
   initialPage,
   initialFraction,
@@ -35,6 +37,7 @@ export function ModeStrip({
 }: {
   pages: string[];
   enhancedUrls?: (string | null)[];
+  stripSegments?: RemoteMangaStripSegment[];
   cropBorders?: boolean;
   initialPage: number;
   initialFraction?: number;
@@ -217,18 +220,22 @@ export function ModeStrip({
     if (!root) return;
     let raf = 0;
     let last = 0;
+    let trailing = 0;
     let lastSample = { frac: -1, page: -1, t: 0 };
     const report = () => {
       raf = 0;
       const cb = scrollState.current;
       if (!cb) return;
       const now = performance.now();
-      if (
-        (!userScroll.current && !autoRunning.current) ||
-        now - last < 50 ||
-        now < quietUntil.current
-      )
+      if ((!userScroll.current && !autoRunning.current) || now < quietUntil.current) return;
+      const remaining = 50 - (now - last);
+      if (remaining > 0) {
+        window.clearTimeout(trailing);
+        trailing = window.setTimeout(report, remaining + 1);
         return;
+      }
+      window.clearTimeout(trailing);
+      trailing = 0;
       last = now;
       if (userScroll.current) lastInput.current = now;
       const pos = viewportReadingPosition(
@@ -269,6 +276,7 @@ export function ModeStrip({
       root.removeEventListener("wheel", stamp);
       root.removeEventListener("keydown", stamp);
       if (raf) cancelAnimationFrame(raf);
+      window.clearTimeout(trailing);
     };
   }, [pages, horizontal, rtl]);
 
@@ -287,7 +295,12 @@ export function ModeStrip({
       if (
         target.page === currentRef.current &&
         (target.fraction === undefined ||
-          Math.abs(target.fraction - (currentFraction.current ?? -1)) < 0.015)
+          target.fraction === currentFraction.current ||
+          (target.fraction > 0 &&
+            target.fraction < 1 &&
+            currentFraction.current !== 0 &&
+            currentFraction.current !== 1 &&
+            Math.abs(target.fraction - (currentFraction.current ?? -1)) < 0.0001))
       )
         return;
       stopRestore.current?.();
@@ -416,6 +429,9 @@ export function ModeStrip({
               <ProxiedImg
                 url={url}
                 enhancedUrl={enhancedUrls?.[i]}
+                stripSegments={
+                  !horizontal ? stripSegments?.filter((segment) => segment.page === i) : undefined
+                }
                 cropBorders={cropBorders}
                 preserveVerticalGaps={!horizontal}
                 className={horizontal ? "block h-full w-auto object-contain" : "block w-full"}

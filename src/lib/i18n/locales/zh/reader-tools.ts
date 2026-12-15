@@ -1,6 +1,7 @@
 const readerTools: Record<string, string> = {
   "manga.reader.rateLimited": "请求过多，请稍后重试。",
   "manga.reader.invalidImage": "服务器返回了无效的图像。",
+  "manga.reader.timeout": "图片请求超时。请重试。",
   "manga.reader.decodeFailed": "Harbor 无法解码图像。",
   "Enhances eligible pages locally and caches the result. Page color is detected automatically.":
     "在本地增强符合条件的页面并缓存结果。自动检测页面颜色。",
@@ -74,6 +75,13 @@ const readerTools: Record<string, string> = {
   "Only the displayed pages change. Downloads and cached images stay original.":
     "仅显示的页面会改变。下载和缓存的图像保持原样。",
   "Toggle night reading while reading manga.": "阅读漫画时切换夜间阅读。",
+  "Reading status": "阅读状态",
+  "Caught up": "已追至最新章",
+  "Mark as completed": "标记为已读完",
+  "Mark as reading": "标记为正在阅读",
+  "Completed manga": "已读完的漫画",
+  "Chapter read": "章节已读",
+  "Mark read up to here": "标记此章及之前章节为已读",
 };
 
 export default readerTools;

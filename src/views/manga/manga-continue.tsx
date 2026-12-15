@@ -17,7 +17,9 @@ export function MangaContinue({
 }: {
   onResume: (entry: MangaProgressEntry) => void | Promise<void>;
 }) {
-  const items = useMangaProgressList().slice(0, CONTINUE_READING_LIMIT);
+  const items = useMangaProgressList()
+    .filter((entry) => entry.titleStatus !== "completed" && !!entry.chapterId)
+    .slice(0, CONTINUE_READING_LIMIT);
   const t = useT();
   const { activeId } = useProfiles();
   const pid = activeId ?? "default";
@@ -126,7 +128,11 @@ function ContinueCard({
           <p className="line-clamp-2 text-[14.5px] font-semibold leading-snug text-ink">
             {entry.title}
           </p>
-          {entry.upNext && !busy ? (
+          {!busy && (entry.titleStatus === "caught-up" || entry.completed) ? (
+            <p className="mt-1.5 text-[14px] font-semibold text-accent">
+              {entry.titleStatus === "caught-up" ? t("Caught up") : t("Chapter read")}
+            </p>
+          ) : entry.upNext && !busy ? (
             <p className="mt-1.5 text-[14px] font-semibold text-accent">
               {t("{label} · Up Next", { label: entry.chapterLabel })}
             </p>
@@ -141,7 +147,7 @@ function ContinueCard({
                   })}
             </p>
           )}
-          {!entry.upNext && (
+          {!entry.upNext && !entry.completed && (
             <div className="mt-1 flex items-center gap-2.5">
               <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-edge-soft/60">
                 <div className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />

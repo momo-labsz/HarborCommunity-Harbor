@@ -65,7 +65,11 @@ export function viewportReadingPosition(
     const gap = Math.max(start - center, center - start - size, 0);
     if (gap < distance || (gap === distance && page < (best?.page ?? Infinity))) {
       distance = gap;
-      best = { page, fraction: Math.round(readingFraction(center, start, size) * 1000) / 1000 };
+      const precision = size > 8192 ? 100_000 : 1000;
+      best = {
+        page,
+        fraction: Math.round(readingFraction(center, start, size) * precision) / precision,
+      };
     }
     return {
       start: direction === 1 ? start : -(start + size),
