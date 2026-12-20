@@ -21,6 +21,7 @@ import {
 } from "@/lib/manga/upscale/best";
 import { MANGA_PAGE_CACHED_EVENT } from "@/lib/manga/upscale/events";
 import { fetchImageObjectUrl, IMAGE_FALLBACK_HEADERS, rememberPageAspect } from "./reader-utils";
+import { useEnhancedImageUrl } from "./use-enhanced-image-url";
 import { TallStripEnhancement } from "./tall-strip-enhancement";
 import { needsSegmentedUpscale } from "@/lib/manga/upscale/strip-segments";
 import { cachedChapterImage, chapterImageBlob } from "./chapter-image-cache";
@@ -45,6 +46,7 @@ const needsRecoveredImage = (url: string, headers?: Record<string, string>) =>
   (isSuwayomiServerUrl(url) || isBatcaveImageUrl(url) || !!cachedChapterImage(url, headers));
 
 export function PageImage({
+  hdrDisplay,
   url,
   headers,
   cacheKey,
@@ -58,6 +60,7 @@ export function PageImage({
   preserveVerticalGaps = false,
   onAspect,
 }: {
+  hdrDisplay: boolean;
   url: string;
   headers?: Record<string, string>;
   /** Stable page identity; sources can hand out fresh URLs for the same page. */
@@ -85,6 +88,7 @@ export function PageImage({
   const [headerFailed, setHeaderFailed] = useState(false);
   const [nativeFallback, setNativeFallback] = useState(() => needsRecoveredImage(url, headers));
   const [enhanced, setEnhanced] = useState<ImageBitmap | null>(null);
+  const [enhancedBlob, setEnhancedBlob] = useState<Blob | null>(null);
   const [cropState, setCropState] = useState<{
     url: string;
     bust: number;
@@ -136,6 +140,7 @@ export function PageImage({
     enhancedRef.current?.close();
     enhancedRef.current = null;
     setEnhanced(null);
+    setEnhancedBlob(null);
     enhanceToken.current += 1;
     autoRetried.current = false;
   }
@@ -147,6 +152,11 @@ export function PageImage({
       enhancedRef.current = null;
     };
   }, []);
+
+  const hdrUrl = useEnhancedImageUrl({
+    blob: hdrDisplay ? enhancedBlob : null,
+    crop: activeCrop?.info.crop,
+  });
 
   useEffect(() => {
     if (!deferNativeFetch) {
@@ -173,6 +183,7 @@ export function PageImage({
     enhancedRef.current?.close();
     enhancedRef.current = null;
     setEnhanced(null);
+    setEnhancedBlob(null);
     const img = imgRef.current;
     if (img) {
       delete img.dataset.mangaFast;
@@ -254,7 +265,7 @@ export function PageImage({
       observer.disconnect();
       window.removeEventListener("resize", schedule);
     };
-  }, [enhanced, activeCrop]);
+  }, [enhanced, activeCrop, hdrUrl]);
 
   useEffect(() => {
     // Suwayomi requests already have a bounded, shared retry policy. Do not
@@ -490,7 +501,11 @@ export function PageImage({
         if (size === adaptiveSize) return;
         running = true;
         const token = ++enhanceToken.current;
-        const apply = (bitmap: ImageBitmap | null, action: "preserve" | "restore" | "fast") => {
+        const apply = (
+          bitmap: ImageBitmap | null,
+          action: "preserve" | "restore" | "fast",
+          blob?: Blob,
+        ) => {
           if (disposed || token !== enhanceToken.current) {
             bitmap?.close();
             return;
@@ -502,6 +517,7 @@ export function PageImage({
           enhancedRef.current?.close();
           enhancedRef.current = bitmap;
           setEnhanced(bitmap);
+          setEnhancedBlob(blob ?? null);
         };
         void (async () => {
           let bitmap: ImageBitmap | undefined;
@@ -511,17 +527,18 @@ export function PageImage({
               const key = cacheId;
               const hit = await cachedMangaPage(key);
               if (hit) {
-                apply(await createImageBitmap(hit), "fast");
+                apply(await createImageBitmap(hit), "fast", hit);
                 return;
               }
               const blob = await readableBlob(activeCrop ? null : img, url, headersRef.current);
               if (!blob || !valid()) return;
-              apply(
-                await createImageBitmap(
-                  await upscaleMangaPage(key, await createImageBitmap(blob), background, valid),
-                ),
-                "fast",
+              const upscaled = await upscaleMangaPage(
+                key,
+                await createImageBitmap(blob),
+                background,
+                valid,
               );
+              apply(await createImageBitmap(upscaled), "fast", upscaled);
               return;
             }
             if (adaptiveSoft === false) {
@@ -584,6 +601,7 @@ export function PageImage({
         enhancedRef.current?.close();
         enhancedRef.current = result;
         setEnhanced(result);
+        setEnhancedBlob(blob);
         if (import.meta.env.DEV)
           console.info(
             "[manga-upscale]",
@@ -864,7 +882,7 @@ export function PageImage({
             pageKey={cacheId}
           />
         )}
-      {enhanced && (
+      {enhanced && !hdrUrl && (
         <canvas
           ref={canvasRef}
           data-manga-night-artwork
@@ -875,6 +893,22 @@ export function PageImage({
               ? { width: "100%", height: "100%", visibility: loaded ? undefined : "hidden" }
               : style
           }
+        />
+      )}
+      {enhanced && hdrUrl && (
+        <img
+          src={hdrUrl}
+          alt=""
+          data-manga-night-artwork
+          aria-hidden
+          draggable={false}
+          className={`${className ?? ""} pointer-events-none absolute [overflow-anchor:none] ${spreadSide ? "inset-0" : "left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"}`}
+          style={{
+            ...(spreadSide
+              ? { width: "100%", height: "100%", visibility: loaded ? undefined : "hidden" }
+              : style),
+            filter: "var(--manga-enhanced-hdr-filter, var(--manga-night-filter, none))",
+          }}
         />
       )}
       {status === "loading" && (

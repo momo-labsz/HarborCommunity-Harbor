@@ -1,12 +1,13 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import {
+  enhancedHdrFilter,
   nightReadingActive,
   nightReadingFilter,
   normalizeNightReading,
   type NightReadingPrefs,
 } from "./night-reading";
 
-export function useNightReading(key: string) {
+export function useNightReading(key: string, hdr: { whiteNits: number | null } | null = null) {
   const [prefs, setPrefs] = useState(() => {
     try {
       return normalizeNightReading(JSON.parse(localStorage.getItem(key) || "{}"));
@@ -44,7 +45,12 @@ export function useNightReading(key: string) {
     });
   };
   const toggle = () => update({ mode: active ? "off" : "on" });
-  const style = { "--manga-night-filter": nightReadingFilter(prefs, active) } as CSSProperties;
-  return { prefs, active, update, toggle, style };
+  const style = {
+    "--manga-night-filter": nightReadingFilter(prefs, active),
+    "--manga-enhanced-hdr-filter": hdr
+      ? enhancedHdrFilter(prefs, active, hdr.whiteNits)
+      : undefined,
+  } as CSSProperties;
+  return { prefs, active, update, toggle, style, hdr };
 }
 export type NightReadingState = ReturnType<typeof useNightReading>;

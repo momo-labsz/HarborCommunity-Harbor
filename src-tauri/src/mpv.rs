@@ -4525,18 +4525,14 @@ fn monitor_hdr_active(hmon: windows::Win32::Graphics::Gdi::HMONITOR) -> bool {
     false
 }
 
-/// Flips the display that `hwnd` sits on into or out of advanced color (HDR)
-/// mode via the DisplayConfig set-advanced-color state packet. Same mechanism
-/// Windows Settings and display-info.dll use; Harbor calls it as an
-/// authoritative restore after mpv teardown.
 #[cfg(windows)]
-fn set_monitor_advanced_color(hmon: windows::Win32::Graphics::Gdi::HMONITOR, enable: bool) -> bool {
+fn monitor_display_target(
+    hmon: windows::Win32::Graphics::Gdi::HMONITOR,
+) -> Option<windows::Win32::Devices::Display::DISPLAYCONFIG_PATH_TARGET_INFO> {
     use windows::Win32::Devices::Display::{
-        DisplayConfigGetDeviceInfo, DisplayConfigSetDeviceInfo, GetDisplayConfigBufferSizes,
-        QueryDisplayConfig, DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME,
-        DISPLAYCONFIG_DEVICE_INFO_SET_ADVANCED_COLOR_STATE, DISPLAYCONFIG_MODE_INFO,
-        DISPLAYCONFIG_PATH_INFO, DISPLAYCONFIG_SET_ADVANCED_COLOR_STATE,
-        DISPLAYCONFIG_SOURCE_DEVICE_NAME, QDC_ONLY_ACTIVE_PATHS,
+        DisplayConfigGetDeviceInfo, GetDisplayConfigBufferSizes, QueryDisplayConfig,
+        DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME, DISPLAYCONFIG_MODE_INFO,
+        DISPLAYCONFIG_PATH_INFO, DISPLAYCONFIG_SOURCE_DEVICE_NAME, QDC_ONLY_ACTIVE_PATHS,
     };
     use windows::Win32::Foundation::WIN32_ERROR;
     use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITORINFOEXW};
@@ -4551,16 +4547,16 @@ fn set_monitor_advanced_color(hmon: windows::Win32::Graphics::Gdi::HMONITOR, ena
     }
 
     if hmon.0 as isize == 0 {
-        return false;
+        return None;
     }
     let mut mi = MONITORINFOEXW::default();
     mi.monitorInfo.cbSize = std::mem::size_of::<MONITORINFOEXW>() as u32;
     if unsafe { GetMonitorInfoW(hmon, &mut mi.monitorInfo) }.as_bool() == false {
-        return false;
+        return None;
     }
     let device = wide_to_string(&mi.szDevice);
     if device.is_empty() {
-        return false;
+        return None;
     }
 
     unsafe {
@@ -4571,7 +4567,7 @@ fn set_monitor_advanced_color(hmon: windows::Win32::Graphics::Gdi::HMONITOR, ena
             || path_count == 0
             || path_count > 64
         {
-            return false;
+            return None;
         }
         let mut paths: Vec<DISPLAYCONFIG_PATH_INFO> = Vec::new();
         paths.resize_with(path_count as usize, DISPLAYCONFIG_PATH_INFO::default);
@@ -4586,7 +4582,7 @@ fn set_monitor_advanced_color(hmon: windows::Win32::Graphics::Gdi::HMONITOR, ena
             None,
         ) != WIN32_ERROR(0)
         {
-            return false;
+            return None;
         }
         for path in paths.iter().take(path_count as usize) {
             let mut source = DISPLAYCONFIG_SOURCE_DEVICE_NAME::default();
@@ -4600,17 +4596,75 @@ fn set_monitor_advanced_color(hmon: windows::Win32::Graphics::Gdi::HMONITOR, ena
             if wide_to_string(&source.viewGdiDeviceName) != device {
                 continue;
             }
-            // Bit 0 of the state union is advancedColorEnabled (1 = HDR).
-            let mut set = DISPLAYCONFIG_SET_ADVANCED_COLOR_STATE::default();
-            set.header.r#type = DISPLAYCONFIG_DEVICE_INFO_SET_ADVANCED_COLOR_STATE;
-            set.header.size = std::mem::size_of::<DISPLAYCONFIG_SET_ADVANCED_COLOR_STATE>() as u32;
-            set.header.adapterId = path.targetInfo.adapterId;
-            set.header.id = path.targetInfo.id;
-            set.Anonymous.value = if enable { 1 } else { 0 };
-            return DisplayConfigSetDeviceInfo(&set.header) == 0;
+            return Some(path.targetInfo);
         }
     }
-    false
+    None
+}
+
+#[cfg(windows)]
+fn monitor_sdr_white_nits(hmon: windows::Win32::Graphics::Gdi::HMONITOR) -> Option<f64> {
+    use windows::Win32::Devices::Display::{
+        DisplayConfigGetDeviceInfo, DISPLAYCONFIG_DEVICE_INFO_GET_SDR_WHITE_LEVEL,
+        DISPLAYCONFIG_SDR_WHITE_LEVEL,
+    };
+    let target = monitor_display_target(hmon)?;
+    let mut level = DISPLAYCONFIG_SDR_WHITE_LEVEL::default();
+    level.header.r#type = DISPLAYCONFIG_DEVICE_INFO_GET_SDR_WHITE_LEVEL;
+    level.header.size = std::mem::size_of_val(&level) as u32;
+    level.header.adapterId = target.adapterId;
+    level.header.id = target.id;
+    if unsafe { DisplayConfigGetDeviceInfo(&mut level.header) } != 0 || level.SDRWhiteLevel == 0 {
+        return None;
+    }
+    // Windows expresses SDR white in thousandths of the 80 nit reference.
+    Some(f64::from(level.SDRWhiteLevel) * 80.0 / 1000.0)
+}
+
+/// Read both values from the same monitor without changing its display mode.
+#[tauri::command]
+pub async fn display_hdr_white_level(_app: AppHandle) -> Result<(bool, Option<f64>), String> {
+    #[cfg(windows)]
+    {
+        let raw = session_target_monitor(&_app, true, None)
+            .ok_or("No active display")?
+            .hmon
+            .0 as isize;
+        tokio::task::spawn_blocking(move || {
+            let monitor = windows::Win32::Graphics::Gdi::HMONITOR(raw as *mut _);
+            if monitor_hdr_active(monitor) {
+                (true, monitor_sdr_white_nits(monitor))
+            } else {
+                (false, None)
+            }
+        })
+        .await
+        .map_err(|e| e.to_string())
+    }
+    #[cfg(not(windows))]
+    Ok((false, None))
+}
+
+/// Flips the display that `hwnd` sits on into or out of advanced color (HDR)
+/// mode via the DisplayConfig set-advanced-color state packet. Same mechanism
+/// Windows Settings and display-info.dll use; Harbor calls it as an
+/// authoritative restore after mpv teardown.
+#[cfg(windows)]
+fn set_monitor_advanced_color(hmon: windows::Win32::Graphics::Gdi::HMONITOR, enable: bool) -> bool {
+    use windows::Win32::Devices::Display::{
+        DisplayConfigSetDeviceInfo, DISPLAYCONFIG_DEVICE_INFO_SET_ADVANCED_COLOR_STATE,
+        DISPLAYCONFIG_SET_ADVANCED_COLOR_STATE,
+    };
+    let Some(target) = monitor_display_target(hmon) else {
+        return false;
+    };
+    let mut set = DISPLAYCONFIG_SET_ADVANCED_COLOR_STATE::default();
+    set.header.r#type = DISPLAYCONFIG_DEVICE_INFO_SET_ADVANCED_COLOR_STATE;
+    set.header.size = std::mem::size_of_val(&set) as u32;
+    set.header.adapterId = target.adapterId;
+    set.header.id = target.id;
+    set.Anonymous.value = u32::from(enable);
+    unsafe { DisplayConfigSetDeviceInfo(&set.header) == 0 }
 }
 
 #[tauri::command]

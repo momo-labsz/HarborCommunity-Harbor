@@ -70,6 +70,7 @@ import { ReaderFooter } from "./manga-reader/reader-footer";
 import { ReaderProgressMeter } from "./manga-reader/reader-progress-meter";
 import { ReaderPageJump } from "./manga-reader/reader-page-jump";
 import { ReaderSettings } from "./manga-reader/reader-settings";
+import { useDisplayHdr } from "./manga-reader/use-display-hdr";
 import { PageImage } from "./manga-reader/page-image";
 import { useMangaReaderBackground } from "./manga-reader/reader-background";
 import { readerBackgroundStyle } from "@/components/reader-background/use-reader-background";
@@ -171,7 +172,8 @@ export function MangaReader({
   const [failed, setFailed] = useState(false);
   const [reloadTick, setReloadTick] = useState(0);
   const [prefs, setPrefs] = useState<ReaderPrefs>(() => loadPrefs(prefsKey));
-  const night = useNightReading(prefsKey + ".nightReading");
+  const hdr = useDisplayHdr();
+  const night = useNightReading(prefsKey + ".nightReading", hdr);
   const privateReading = usePrivateReading(prefsKey);
   const persistenceDisabled = disableMangaPersistence || privateReading;
   const privateRef = useRef(privateReading);
@@ -2000,6 +2002,7 @@ export function MangaReader({
             ) : double ? (
               orderedSpread.map((i, slot) => (
                 <PageImage
+                  hdrDisplay={hdr !== null}
                   key={pageCacheKey(i)}
                   cropBorders={prefs.cropBorders}
                   onAspect={(value) => reportAspect(i, value)}
@@ -2016,6 +2019,7 @@ export function MangaReader({
               ))
             ) : (
               <PageImage
+                hdrDisplay={hdr !== null}
                 key={pageCacheKey(displayPage)}
                 cropBorders={prefs.cropBorders}
                 url={pages[displayPage]?.url ?? ""}
@@ -2038,6 +2042,7 @@ export function MangaReader({
                 className="h-full shrink-0"
               >
                 <PageImage
+                  hdrDisplay={hdr !== null}
                   url={page.url}
                   headers={page.headers}
                   cacheKey={pageCacheKey(i)}
@@ -2066,6 +2071,7 @@ export function MangaReader({
               >
                 <div className="relative inline-block">
                   <PageImage
+                    hdrDisplay={hdr !== null}
                     url={page.url}
                     headers={page.headers}
                     cacheKey={pageCacheKey(i)}

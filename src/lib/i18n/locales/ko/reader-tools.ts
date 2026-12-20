@@ -84,6 +84,8 @@ const readerTools: Record<string, string> = {
   "Completed manga": "완독한 만화",
   "Chapter read": "읽은 화",
   "Mark read up to here": "여기까지 읽음으로 표시",
+  "HDR white limit for upscaled pages (nits)": "업스케일된 페이지의 HDR 흰색 밝기 상한(니트)",
+  "Applies even when night reading is off.": "야간 독서 모드를 꺼도 적용됩니다.",
 };
 
 export default readerTools;

@@ -122,6 +122,26 @@ export function NightReadingSettings({ night }: { night: NightReadingState }) {
           </span>
         </div>
       )}
+      {night.hdr && night.hdr.whiteNits !== null && (
+        <label className="flex flex-col gap-2 text-[13px] font-medium text-ink">
+          <span className="flex items-center justify-between gap-2">
+            {t("HDR white limit for upscaled pages (nits)")}
+            <span className="tabular-nums text-ink-muted">{prefs.hdrWhiteNits}</span>
+          </span>
+          <input
+            type="range"
+            min={80}
+            max={480}
+            step={1}
+            value={prefs.hdrWhiteNits}
+            className="reader-slider w-full"
+            onChange={(e) => update({ hdrWhiteNits: Number(e.target.value) })}
+          />
+          <span className="text-[11.5px] leading-snug text-ink-subtle">
+            {t("Applies even when night reading is off.")}
+          </span>
+        </label>
+      )}
       <p className="text-[11.5px] leading-snug text-ink-subtle">
         {t("Only the displayed pages change. Downloads and cached images stay original.")}
       </p>

@@ -83,6 +83,8 @@ const readerTools: Record<string, string> = {
   "Completed manga": "पूर्ण मंगा",
   "Chapter read": "अध्याय पढ़ा गया",
   "Mark read up to here": "यहाँ तक पढ़ा हुआ चिह्नित करें",
+  "HDR white limit for upscaled pages (nits)": "अपस्केल किए गए पन्नों के लिए HDR सफ़ेद स्तर की सीमा (निट्स)",
+  "Applies even when night reading is off.": "रात्रि पठन बंद होने पर भी लागू होता है।",
 };
 
 export default readerTools;

@@ -84,6 +84,9 @@ const readerTools: Record<string, string> = {
   "Completed manga": "Tamamlanan mangalar",
   "Chapter read": "Bölüm okundu",
   "Mark read up to here": "Buraya kadar okundu olarak işaretle",
+  "HDR white limit for upscaled pages (nits)":
+    "Çözünürlüğü artırılan sayfalarda HDR beyaz sınırı (nit)",
+  "Applies even when night reading is off.": "Gece okuma kapalıyken de uygulanır.",
 };
 
 export default readerTools;

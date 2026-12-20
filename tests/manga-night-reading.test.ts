@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   DEFAULT_NIGHT_READING,
+  enhancedHdrFilter,
+  hdrBrightnessLimit,
   normalizeNightReading,
   nightReadingActive,
   nightReadingFilter,
@@ -55,4 +57,51 @@ test("night reading restores original display when off and applies filters in th
     nightReadingFilter({ ...p, inverted: false, warmth: 0, brightness: 100 }, true),
     "none",
   );
+});
+
+test("enhanced HDR pages cap peak white without stacking dimming or enabling inactive filters", () => {
+  const prefs = { ...DEFAULT_NIGHT_READING, inverted: true, warmth: 20, brightness: 100 };
+  assert.equal(enhancedHdrFilter(prefs, false, 240), "brightness(0.96)");
+  assert.equal(enhancedHdrFilter(prefs, true, 240), "invert(1) sepia(0.2) brightness(0.96)");
+  assert.equal(
+    enhancedHdrFilter({ ...prefs, brightness: 65 }, true, 240),
+    "invert(1) sepia(0.2) brightness(0.65)",
+  );
+  assert.equal(nightReadingFilter(prefs, true), "invert(1) sepia(0.2)");
+});
+
+test("enhanced HDR rendering preserves 96% and caps the jump at 97%", () => {
+  for (const brightness of [95, 96, 97, 100]) {
+    const prefs = { ...DEFAULT_NIGHT_READING, brightness };
+    assert.equal(
+      enhancedHdrFilter(prefs, true, 240),
+      brightness === 95 ? "brightness(0.95)" : "brightness(0.96)",
+    );
+  }
+});
+
+test("HDR limit follows Windows SDR reference white and the saved target", () => {
+  for (const [white, expected] of [
+    [80, 100],
+    [220, 100],
+    [228, 98],
+    [232, 98],
+    [240, 96],
+    [280, 90],
+    [320, 85],
+    [480, 71],
+    [null, 96],
+    [0, 96],
+    [NaN, 96],
+  ] as const)
+    assert.equal(hdrBrightnessLimit(white, 220), expected);
+  assert.equal(enhancedHdrFilter(DEFAULT_NIGHT_READING, false, 220), "none");
+  assert.equal(
+    enhancedHdrFilter({ ...DEFAULT_NIGHT_READING, hdrWhiteNits: 240 }, false, 240),
+    "none",
+  );
+  assert.equal(normalizeNightReading({ hdrWhiteNits: NaN }).hdrWhiteNits, 220);
+  assert.equal(normalizeNightReading({ hdrWhiteNits: 0 }).hdrWhiteNits, 80);
+  assert.equal(normalizeNightReading({ hdrWhiteNits: 510 }).hdrWhiteNits, 480);
+  assert.equal(normalizeNightReading({ hdrWhiteNits: 212 }).hdrWhiteNits, 212);
 });

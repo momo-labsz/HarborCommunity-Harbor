@@ -84,6 +84,9 @@ const readerTools: Record<string, string> = {
   "Completed manga": "Завершённая манга",
   "Chapter read": "Глава прочитана",
   "Mark read up to here": "Отметить прочитанным до этой главы",
+  "HDR white limit for upscaled pages (nits)":
+    "Предел яркости белого HDR для увеличенных страниц (нит)",
+  "Applies even when night reading is off.": "Действует, даже если ночной режим чтения выключен.",
 };
 
 export default readerTools;

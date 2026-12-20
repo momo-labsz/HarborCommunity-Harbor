@@ -82,6 +82,8 @@ const readerTools: Record<string, string> = {
   "Completed manga": "已读完的漫画",
   "Chapter read": "章节已读",
   "Mark read up to here": "标记此章及之前章节为已读",
+  "HDR white limit for upscaled pages (nits)": "超分辨率页面的 HDR 白色亮度上限（尼特）",
+  "Applies even when night reading is off.": "关闭夜间阅读时也生效。",
 };
 
 export default readerTools;

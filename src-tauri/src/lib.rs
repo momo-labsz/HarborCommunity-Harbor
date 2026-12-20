@@ -2264,6 +2264,7 @@ pub fn run() {
             mpv::mpv_export_log,
             mpv::mpv_set_hdr_stage,
             mpv::display_hdr_active,
+            mpv::display_hdr_white_level,
             webview_helpers::webview_reapply_transparency,
             mpv::mpv_on_pip_changed,
             mpv::mpv_screenshot_data_url,
