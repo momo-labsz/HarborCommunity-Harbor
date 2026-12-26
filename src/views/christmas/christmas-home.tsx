@@ -1,7 +1,15 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { useLocalDay } from "@/hooks/use-local-day";
-import { CHRISTMAS_HOME_PICKS } from "@/lib/christmas";
-import { isChristmasSeason } from "@/lib/christmas-season";
+import { christmasHomeRows } from "@/lib/christmas";
 import { focusTvPageDefault } from "@/lib/keyboard-navigation";
 import { useOnboarding } from "@/lib/onboarding";
 import { useSettings } from "@/lib/settings";
@@ -9,21 +17,21 @@ import type { HomeRow } from "@/views/home/home-types";
 import { ChristmasInvitation } from "./christmas-entry";
 
 const NO_ROWS: HomeRow[] = [];
-const HOME_ROWS: HomeRow[] = [
-  {
-    key: "christmas-picks",
-    type: "movie",
-    name: "Christmas Picks",
-    metas: [...CHRISTMAS_HOME_PICKS],
-    page: 1,
-    hasMore: false,
-    noDedup: true,
-  },
-];
 
-const Section = lazy(() =>
-  import("./christmas-view").then((module) => ({ default: module.ChristmasView })),
-);
+type ChristmasViewType = typeof import("./christmas-view").ChristmasView;
+
+/** The page, once its code has loaded. */
+let loadedView: ChristmasViewType | null = null;
+const loadSection = () =>
+  import("./christmas-view").then((module) => {
+    loadedView = module.ChristmasView;
+    return { default: module.ChristmasView };
+  });
+const Section = lazy(loadSection);
+// Loading starts when the pointer or focus reaches the invitation. A page whose code is already
+// here is drawn straight away: through lazy() it would suspend once more, and React keeps a
+// Suspense fallback up for about 0.3 s, which showed as an empty canvas on the first open.
+const prepareSection = () => void loadSection().catch(() => {});
 
 export type ChristmasSection = {
   /** True while the Christmas page covers Home. */
@@ -40,10 +48,14 @@ export function useChristmasSection(active: boolean): ChristmasSection {
   const { isDismissed, dismiss } = useOnboarding();
   const { settings, update } = useSettings();
   const banner = settings.christmasBanner ?? "small";
-  const enabled = isChristmasSeason(useLocalDay(true)) && banner !== "disabled";
+  const rows = christmasHomeRows(useLocalDay(true), banner);
+  const enabled = rows.length > 0;
   const [open, setOpen] = useState(false);
   const [opened, setOpened] = useState(false);
   const [entryToken, setEntryToken] = useState(0);
+  // Chosen once, at the first open, so the page is never swapped for another copy of itself.
+  const [View, setView] = useState<ChristmasViewType | null>(null);
+  const viewChosen = useRef(false);
   const close = useCallback(() => {
     setOpen(false);
     requestAnimationFrame(() => {
@@ -53,6 +65,10 @@ export function useChristmasSection(active: boolean): ChristmasSection {
     });
   }, []);
   const openSection = useCallback(() => {
+    if (!viewChosen.current) {
+      viewChosen.current = true;
+      setView(() => loadedView);
+    }
     setOpened(true);
     setEntryToken((n) => n + 1);
     setOpen(true);
@@ -68,6 +84,7 @@ export function useChristmasSection(active: boolean): ChristmasSection {
             update({ christmasBanner: "small" });
           }}
           onOpen={openSection}
+          onPrepare={prepareSection}
         />
       ) : undefined,
     [enabled, banner, isDismissed, dismiss, update, openSection],
@@ -85,12 +102,16 @@ export function useChristmasSection(active: boolean): ChristmasSection {
     open: shown,
     invitation,
     placement: banner === "below-hero" ? "below-hero" : "small",
-    homeRows: enabled && settings.homeMode !== "classic" ? HOME_ROWS : NO_ROWS,
+    homeRows: settings.homeMode === "classic" ? NO_ROWS : rows,
     surface: opened ? (
       <div className="christmas-surface" data-christmas-surface hidden={!shown} inert={!shown}>
-        <Suspense fallback={null}>
-          <Section active={active && shown} onBack={close} entryToken={entryToken} />
-        </Suspense>
+        {View ? (
+          <View active={active && shown} onBack={close} entryToken={entryToken} />
+        ) : (
+          <Suspense fallback={null}>
+            <Section active={active && shown} onBack={close} entryToken={entryToken} />
+          </Suspense>
+        )}
       </div>
     ) : null,
   };

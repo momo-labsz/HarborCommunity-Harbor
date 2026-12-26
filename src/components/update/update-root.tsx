@@ -11,6 +11,8 @@ import {
 import { inAppUpdatesSupported, useInAppUpdatesSupported } from "@/lib/updater/in-app-updates";
 import { useT } from "@/lib/i18n";
 import { UpdateCard } from "./update-card";
+import { isTvBuild, usesAndroidMpv } from "@/lib/platform";
+import { DeviceUpdateNotice } from "./device-update-notice";
 
 const AUTO_DISMISS_MS = 12_000;
 
@@ -31,6 +33,12 @@ function useChromeHidden(): boolean {
 }
 
 export function UpdateRoot() {
+  if (isTvBuild()) return <DeviceUpdateNotice />;
+  if (usesAndroidMpv()) return null;
+  return <DesktopUpdateRoot />;
+}
+
+function DesktopUpdateRoot() {
   const t = useT();
   const u = useUpdate();
   const chromeHidden = useChromeHidden();

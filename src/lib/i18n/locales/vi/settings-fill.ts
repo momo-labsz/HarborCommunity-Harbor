@@ -22,8 +22,6 @@ const settingsFill: Record<string, string> = {
   "Harbor times out-of-sync subtitles to the audio for you, on any external subtitle. It works on the mpv player and leaves embedded tracks alone, since those are already in sync.":
     "Harbor tự căn thời gian của mọi phụ đề ngoài bị lệch theo âm thanh. Tính năng hoạt động trên trình phát mpv và không thay đổi các track nhúng vì chúng đã được đồng bộ.",
   "Auto-sync subtitles": "Tự động đồng bộ phụ đề",
-  "When a subtitle runs early or late, Harbor measures the speech and corrects the timing on its own. Off by default.":
-    "Khi phụ đề xuất hiện sớm hoặc muộn, Harbor sẽ phân tích lời thoại và tự điều chỉnh thời gian. Mặc định tắt.",
   "Let structural tiers auto-apply": "Cho phép tự động áp dụng các cấp cấu trúc",
   "Identity matches from content hashing and the community database always apply on their own. Timing worked out from the audio only offers a fix until it has earned trust. Turn this on to let those audio-derived fixes apply automatically too.":
     "Các kết quả khớp danh tính từ hàm băm nội dung và cơ sở dữ liệu cộng đồng luôn tự động được áp dụng. Căn thời gian chỉ dựa trên âm thanh chỉ đưa ra bản sửa tạm thời cho đến khi đủ độ tin cậy. Bật tùy chọn này để các bản sửa dựa trên âm thanh đó cũng tự động được áp dụng.",

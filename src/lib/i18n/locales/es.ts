@@ -1,9 +1,27 @@
+import discoverWords from "./es/discover-words";
+import playerWords from "./es/player-words";
+import pickerWords from "./es/picker-words";
+import sourceFailure from "./es/source-failure";
+import interfaceFill from "./es/interface-fill";
+import interfaceFill2 from "./es/interface-fill-2";
+import accountSync from "./es/account-sync";
+import letterboxd from "./es/letterboxd";
+import profilePrivacy from "./es/profile-privacy";
 import readerTools from "./es/reader-tools";
 import seekSteps from "./es/seek-steps";
+import searchShortcuts from "./es/search-shortcuts";
+import torboxLibrary from "./es/torbox-library";
+import noSources from "./es/no-sources";
+import libraryDetails from "./es/library-details";
 import episodeHeatmap from "./es/episode-heatmap";
+import screensaver from "./es/screensaver";
 import reviews from "./es/reviews";
+import personWords from "./es/person-words";
+import simklRemoval from "./es/simkl-removal";
+import listRemoval from "./es/list-removal";
 import playOrders from "./es/play-orders";
 import pickerModern from "./es/picker-modern";
+import androidConnect from "./es/android-connect";
 import hdrAuto from "./es/hdr-auto";
 import gameRomLibrary from "./es/game-rom-library";
 import gameNotes from "./es/game-notes";
@@ -136,6 +154,11 @@ const es: Record<string, string> = {
     "Clasificaciones por edad y avisos de contenido al iniciar la reproducción.",
   ...gameCommunity,
   ...episodeHeatmap,
+  ...searchShortcuts,
+  ...torboxLibrary,
+  ...noSources,
+  ...libraryDetails,
+  ...screensaver,
   ...gamePokemon,
   ...torrentDialog,
   "nav.games": "Juegos",
@@ -420,7 +443,11 @@ const es: Record<string, string> = {
   ...playOrders,
   ...pickerModern,
   ...hdrAuto,
+  ...androidConnect,
   ...reviews,
+  ...personWords,
+  ...simklRemoval,
+  ...listRemoval,
   ...queueBasket,
   ...smartPicture,
   ...liveWeb,
@@ -483,9 +510,22 @@ const es: Record<string, string> = {
     "Refract no pudo confirmar el cambio en la lista. Inténtalo de nuevo.",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...themeHarbor,
+  ...discoverWords,
+  ...playerWords,
+  ...pickerWords,
+  ...awardWords,
+  ...sourceFailure,
+  ...profilePrivacy,
+  ...letterboxd,
+  ...accountSync,
+  ...interfaceFill,
+  ...interfaceFill2,
 };
 
 export default es;
 import videoCast from "./es/video-cast";
 import castStudio from "./es/cast-studio";
 import externalAudio from "./es/external-audio";
+import themeHarbor from "./es/theme-harbor";
+import awardWords from "./es/award-words";

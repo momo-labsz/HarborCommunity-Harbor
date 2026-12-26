@@ -514,7 +514,11 @@ export function MangaDetail({
 
   return (
     <div className="flex flex-col gap-10 pb-4">
-      <div ref={context.ref} className="relative -mx-12 -mt-24 min-h-[360px] overflow-hidden">
+      <div
+        ref={context.ref}
+        data-manga-detail-hero
+        className="relative -mx-12 -mt-24 min-h-[360px] overflow-hidden"
+      >
         <div className="absolute inset-0 z-0">
           {bannerSrc && (
             <CoverImg
@@ -537,14 +541,14 @@ export function MangaDetail({
           />
         </div>
 
-        <div className="absolute bottom-6 end-12 z-20">
+        <div data-manga-detail-badge className="absolute bottom-6 end-12 z-20">
           <CollectionBadges title={detail?.title} size={84} />
         </div>
 
-        <div className="relative z-10 px-12 pt-24 pb-8">
+        <div data-manga-detail-copy className="relative z-10 px-12 pt-24 pb-8">
           <BackButton onBack={onBack} />
           <div className="mt-6 flex flex-col gap-6 sm:flex-row sm:items-end">
-            <div className="w-52 shrink-0">
+            <div data-manga-detail-cover className="w-52 shrink-0">
               <Poster
                 src={detail?.cover}
                 seed={mangaId}

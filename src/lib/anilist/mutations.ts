@@ -1,5 +1,6 @@
 import { anilistRequest } from "./client";
 import { activeProfileId } from "@/lib/active-profile-id";
+import { takingTurns } from "@/lib/in-turn";
 import { getSession, subscribeSession } from "./session";
 import type { MediaListStatus } from "./types";
 
@@ -57,7 +58,8 @@ export type ListEntry = {
   status: MediaListStatus;
   progress: number;
   private: boolean;
-  customLists: string[];
+  /** Null when AniList's answer does not say which. */
+  customLists: string[] | null;
 };
 
 export type ListEntryInfo = {
@@ -68,23 +70,23 @@ export type ListEntryInfo = {
 };
 
 /**
- * AniList returns an entry's list names as JSON and stores the viewer's list names as a JSON
- * string, so one reader covers both without trusting either shape.
+ * AniList gives an entry's lists as a map of booleans and the viewer's as an array, either of them
+ * maybe as a JSON string. Null: nobody can say which lists are meant.
  */
-export function parseAnilistListNames(value: unknown): string[] {
-  let source: unknown = value;
+export function parseAnilistListNames(value: unknown): string[] | null {
+  let source: unknown = value ?? [];
   if (typeof source === "string") {
-    if (!source.trim()) return [];
     try {
-      source = JSON.parse(source) as unknown;
+      source = JSON.parse(source.trim() || "[]") as unknown;
     } catch {
-      return [];
+      return null;
     }
   }
-  if (!Array.isArray(source)) return [];
-  return source.filter(
-    (name): name is string => typeof name === "string" && name.trim().length > 0,
-  );
+  if (typeof source !== "object" || !source) return null;
+  const names = Array.isArray(source)
+    ? source
+    : Object.entries(source).flatMap(([name, isOn]) => (isOn === true ? [name] : []));
+  return names.filter((name): name is string => typeof name === "string" && !!name.trim());
 }
 
 export async function saveListEntry(input: {
@@ -97,6 +99,21 @@ export async function saveListEntry(input: {
   const data = await anilistRequest<{ SaveMediaListEntry: SavedEntry }>(SAVE_ENTRY, input);
   clearEntryCache();
   return data.SaveMediaListEntry;
+}
+
+const inTurn = takingTurns();
+
+/**
+ * Puts the entry on one custom list, or takes it off. AniList saves the lists only as a whole, so
+ * they are read first: another device, or the click before, may have changed the others.
+ */
+export function setListEntryCustomList(mediaId: number, name: string, isOn: boolean) {
+  return inTurn(async () => {
+    const { entry } = await fetchListEntryUncached(mediaId, true);
+    if (!entry?.customLists) throw new Error("The entry's custom lists could not be read.");
+    const others = entry.customLists.filter((list) => list !== name);
+    await saveListEntry({ mediaId, customLists: isOn ? [...others, name] : others });
+  });
 }
 
 export async function deleteListEntry(id: number): Promise<boolean> {
@@ -149,7 +166,7 @@ async function fetchListEntryUncached(mediaId: number, strict = false): Promise<
           customLists: parseAnilistListNames(raw.customLists),
         }
       : null,
-    customLists: parseAnilistListNames(data.Viewer?.mediaListOptions?.animeList?.customLists),
+    customLists: parseAnilistListNames(data.Viewer?.mediaListOptions?.animeList?.customLists) ?? [],
   };
 }
 

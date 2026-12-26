@@ -167,11 +167,11 @@ export async function refreshAccessToken(): Promise<MalSession | null> {
     };
     const now = Date.now();
     const next: MalSession = {
+      ...current,
       accessToken: data.access_token,
       refreshToken: data.refresh_token,
       createdAt: now,
       expiresAt: now + data.expires_in * 1000,
-      userName: current.userName,
     };
     if (!owned()) return null;
     inheritMalSessionOwner(current, next);

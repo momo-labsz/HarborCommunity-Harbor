@@ -57,6 +57,24 @@ const smartPicture: Record<string, string> = {
   "Running lighter": "軽めに動作中",
   "With the mpv profile Maximum quality, Smart picture uses its own scalers and deband while it runs.":
     "mpvプロファイルが「最高画質」のとき、スマートピクチャーは動作中、独自のスケーラーとデバンド設定を使います。",
+  "shaders.load.light": "低負荷",
+  "shaders.load.quality": "画質",
+  "shaders.load.heavy": "高負荷",
+  "shaders.strength.light": "軽量",
+  "shaders.strength.balanced": "バランス",
+  "shaders.strength.max": "最大",
+  "shaders.variant.light": "軽量",
+  "High quality HDR to SDR tone and gamut mapping as a shader pipeline, for PQ (HDR10) sources. Use this instead of Harbor's built-in tone-mapping. Turn off the built-in HDR to SDR conversion first, it cannot run alongside this. Needs the gpu-next renderer, so it is reliable on Windows and unverified on macOS.":
+    "PQ（HDR10）ソース向けの、シェーダーパイプラインによる高品質なHDRからSDRへのトーンマッピングと色域マッピングです。Harbor内蔵のトーンマッピングの代わりに使用してください。先に内蔵のHDRからSDRへの変換をオフにしてください。同時には動作しません。gpu-nextレンダラーが必要なため、Windowsでは安定して動作しますが、macOSでは未検証です。",
+  "Not verified on macOS yet. It needs the gpu-next renderer, which is reliable on Windows.":
+    "macOSではまだ検証されていません。gpu-nextレンダラーが必要で、Windowsでは安定して動作します。",
+  "Shader files": "シェーダーファイル",
+  "Downloaded and ready to use. Re-download to pick up a newer version from the author.":
+    "ダウンロード済みで、すぐに使用できます。作者による新しいバージョンを入手するには、再ダウンロードしてください。",
+  "Light on the graphics card.": "グラフィックカードへの負荷は軽めです。",
+  "Moderate load on the graphics card.": "グラフィックカードへの負荷は中程度です。",
+  "Heavy on the graphics card.": "グラフィックカードへの負荷は高めです。",
+  "Applies to live action when you play it.": "実写の再生時に適用されます。",
 };
 
 export default smartPicture;

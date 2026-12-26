@@ -51,7 +51,9 @@ export async function fetchAndParseXmltv(
   try {
     const res = await iptvFetch(url, ac.signal);
     armStall();
-    if (!res.ok) throw new Error(`EPG fetch failed: ${res.status} ${res.statusText}`);
+    if (!res.ok) {
+      throw Object.assign(new Error("Guide request failed"), { status: res.status });
+    }
     console.info(
       `[epg] response status=${res.status} type=${res.headers.get("content-type") ?? "?"} len=${res.headers.get("content-length") ?? "?"} enc=${res.headers.get("content-encoding") ?? "none"}`,
     );

@@ -201,7 +201,7 @@ function PersonRow({
         {photo ? (
           <img
             src={photo}
-            alt={person.name}
+            alt=""
             loading="lazy"
             className="absolute inset-0 h-full w-full object-cover"
           />

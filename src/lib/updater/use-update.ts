@@ -238,6 +238,10 @@ async function readExperimentalManifest(path = "latest-experimental.json"): Prom
 // tauri-plugin-updater's Error::ReleaseNotFound, which it returns when the newest release has no latest.json (a 404).
 const RELEASE_NOT_FOUND = "Could not fetch a valid release JSON from the remote";
 
+// tauri-plugin-updater's Error::TargetsNotFound: no build for this platform (macOS Intel, or a Linux build that failed).
+const NO_BUILD_FOR_PLATFORM =
+  /^None of the fallback platforms `\[.*\]` were found in the response `platforms` object$/;
+
 // One feed for every build: the latest.json of the newest published GitHub release.
 async function checkLatestRelease(
   probe: HandoffProbe | null,
@@ -246,7 +250,8 @@ async function checkLatestRelease(
   try {
     candidate = (await check({ timeout: 15_000 })) as UpdateHandle | null;
   } catch (error) {
-    if ((error instanceof Error ? error.message : String(error)) === RELEASE_NOT_FOUND) return null;
+    const message = error instanceof Error ? error.message : String(error);
+    if (message === RELEASE_NOT_FOUND || NO_BUILD_FOR_PLATFORM.test(message)) return null;
     throw error;
   }
   if (!candidate) return null;
@@ -481,12 +486,11 @@ export async function prepareBetaReturn(version: string): Promise<void> {
 }
 
 async function saveTransitionBackup(): Promise<void> {
-  const [{ buildBackup }, { invoke }] = await Promise.all([
+  const [{ buildSafetyCopy }, { invoke }] = await Promise.all([
     import("@/lib/backup"),
     import("@tauri-apps/api/core"),
   ]);
-  const backup = await buildBackup();
-  await invoke("handoff_save_backup", { content: JSON.stringify(backup) });
+  await invoke("handoff_save_backup", { content: await buildSafetyCopy() });
 }
 
 export async function downloadUpdate(): Promise<void> {

@@ -9,12 +9,12 @@ import { useT } from "@/lib/i18n";
 import { useSectionBack } from "@/lib/section-back";
 import { useScrollMemory, useView } from "@/lib/view";
 import { SpooktoberMusicProvider } from "@/views/spooktober/spooktober-playlist";
+import { ChristmasAdvent } from "./christmas-advent";
 import { ChristmasPageSnow } from "./christmas-art";
+import { ChristmasFrostHero } from "./christmas-frost-hero";
 import { ChristmasMusic, ChristmasPlaylistPage } from "./christmas-music";
 import {
-  FestivalHero,
   FestivalLaunch,
-  FestivalAdvent,
   NightPlanner,
   FestivalCreators,
   FestivalCollections,
@@ -88,10 +88,11 @@ function ChristmasContent({
       >
         <ScrollRootContext.Provider value={scrollRef}>
           {active && !playlist && <ChristmasPageSnow />}
-          <FestivalHero date={today} onOpen={openMeta} />
-          <div className="christmas-rows xf-rows">
+          <ChristmasFrostHero date={today} onOpen={openMeta}>
             <FestivalLaunch music={music} />
-            <FestivalAdvent date={today} onOpen={openMeta} entryToken={entryToken} />
+          </ChristmasFrostHero>
+          <div className="christmas-rows xf-rows">
+            <ChristmasAdvent date={today} onOpen={openMeta} entryToken={entryToken} />
             <NightPlanner onOpen={openMeta} />
             <FestivalShelf
               id="xf-classics"

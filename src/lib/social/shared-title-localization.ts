@@ -4,10 +4,11 @@ import type { Settings } from "@/lib/settings";
 import { get } from "@/lib/providers/tmdb/tmdb-client";
 import { tmdbIdFromImdb } from "@/lib/providers/tmdb/tmdb-imdb-resolve";
 import {
-  pickTmdbTitle,
   tmdbEnglishTitle,
+  tmdbEnglishTranslation,
   type TmdbTranslations,
 } from "@/lib/providers/tmdb/tmdb-title-fallback";
+import { aiPickTmdbTitle, aiTranslateOverview } from "@/lib/metadata-ai-translation";
 import { pickLocalizedText } from "@/lib/localized-text";
 import { isTextInLanguage } from "@/lib/episode-text-language";
 
@@ -102,7 +103,7 @@ export async function localizeSharedTitle(
     if (!sourceNames.some((name) => name && names.has(key(name)))) return patch;
   }
   if (preferences.translateTitles) {
-    const name = pickTmdbTitle({
+    const name = await aiPickTmdbTitle({
       localized: raw.title || raw.name || "",
       original: raw.original_title || raw.original_name || "",
       english: tmdbEnglishTitle(raw.translations),
@@ -113,13 +114,19 @@ export async function localizeSharedTitle(
     if (name) patch.name = name;
   }
   if (preferences.translateDescriptions) {
-    patch.description = pickLocalizedText(
+    const englishOverview = tmdbEnglishTranslation(raw.translations)?.overview?.trim();
+    const overview = pickLocalizedText(
       [
         { text: meta.description || "", score: 1 },
         { text: raw.overview || "", score: 2 },
       ],
       { lang: language },
     );
+    const translated = await aiTranslateOverview(overview, {
+      language,
+      englishFallback: !!englishOverview && overview?.trim() === englishOverview,
+    });
+    patch.description = translated || overview;
   }
   return patch;
 }

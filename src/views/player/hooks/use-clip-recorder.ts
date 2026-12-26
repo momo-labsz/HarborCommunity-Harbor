@@ -55,7 +55,7 @@ export function useClipRecorder(params: { src: PlayerSrc; seconds: number; folde
         setToast({
           id: Date.now(),
           kind: "ok",
-          text: t("Clip saved to {path}", { path: captureDirLabel(dir, folder) }),
+          text: t("Clip saved to {path}", { path: captureDirLabel(dir, folder, true) }),
           path: result.path,
         });
       } catch (e) {

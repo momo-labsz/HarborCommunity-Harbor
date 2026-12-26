@@ -5,6 +5,8 @@ import { playerLoadIdentity } from "../src/lib/player/load-identity.ts";
 
 function harness() {
   const loads: any[] = [];
+  const onClock = new Set<() => void>();
+  let position = 0;
   let plays = 0,
     pauses = 0,
     resolves = 0,
@@ -57,6 +59,13 @@ function harness() {
     "@/lib/player/startup-profile": { playbackStartupProfile: () => "standard" },
     "@/lib/player/live-src": { isLivePlaybackSrc: (src: any) => !!src.live },
     "@/lib/player/load-identity": { playerLoadIdentity },
+    "@/lib/player/playback-clock": {
+      getPlaybackPosition: () => position,
+      subscribePlaybackClock: (cb: () => void) => {
+        onClock.add(cb);
+        return () => onClock.delete(cb);
+      },
+    },
     "@/lib/stream-proxy": { releaseStreamProxy() {}, retainStreamProxy() {} },
     "@/lib/playback-history": { isPlaybackActorCurrent: () => true },
     "@/lib/player/track-preferences": { initialTrackSelector: () => () => ({}) },
@@ -77,6 +86,10 @@ function harness() {
     },
     get resolves() {
       return resolves;
+    },
+    clock(sec: number) {
+      position = sec;
+      for (const tell of onClock) tell();
     },
     resolver(fn: typeof resolve) {
       resolve = fn;
@@ -175,6 +188,40 @@ test("explicit paused source replacement retains its position with auto-resume d
   assert.equal(h.loads[0].startAtSec, 900);
   assert.equal(h.loads[0].startPaused, true);
   assert.equal(h.plays, 0);
+});
+
+test("a place handed over counts once: opened again, the film goes on where it was", async () => {
+  for (const again of ["another engine", "the player opened anew"]) {
+    const h = harness();
+    h.args.src = { ...h.args.src, startPositionMs: 1_200_000 };
+    h.settings.resumePlayback = false;
+    h.render();
+    await flushPromises();
+    h.clock(2400);
+    if (again === "another engine") h.args.bridgeKey = "mpv|other";
+    else h.unmount();
+    h.render();
+    await flushPromises();
+    assert.deepEqual(
+      h.loads.map((load) => load.startAtSec),
+      [1200, 2400],
+      again,
+    );
+  }
+});
+
+test("the clock of the file before does not move a place that is handed over", async () => {
+  const h = harness();
+  h.render();
+  await flushPromises();
+  h.args.src = { ...h.args.src, url: "https://fixture.test/next.mkv", startPositionMs: 60_000 };
+  h.args.bridgeReady = false;
+  h.render();
+  h.clock(2400);
+  h.args.bridgeReady = true;
+  h.render();
+  await flushPromises();
+  assert.equal(h.loads.at(-1).startAtSec, 60);
 });
 
 test("a replacement episode passes its current title to the reused bridge", async () => {

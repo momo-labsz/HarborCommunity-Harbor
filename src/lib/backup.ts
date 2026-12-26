@@ -1,20 +1,41 @@
 import { downloadText } from "@/lib/download-text";
 import { buildSyncBackup, type SyncBackup } from "@/lib/profile-sync/backup-payload";
 import { loadBgImage, saveBgImage } from "@/lib/theme-storage";
+import { backupCustomThemes, restoreCustomThemes } from "@/lib/custom-themes";
+import { loadAllFontData, loadFontData, saveFontData } from "@/lib/font-storage";
 import { readAllProfilesIdentity } from "@/lib/profiles";
 import { activeProfileId } from "@/lib/active-profile-id";
 import {
   flushSecrets,
   getAllSecrets,
+  isMusicSignInKey,
   isSecretKey,
+  readMusicSignIns,
+  restoreMusicSignIns,
   secretKeyForProfile,
   setSecret,
   STREMIO_SESSION_SECRET_PREFIX,
+  SYNC_BASE_KEYS_PREFIX,
 } from "@/lib/secret-store";
-import { setItemWithRecovery } from "@/lib/storage-recovery";
-import { flushDurableStore } from "@/lib/durable-store";
-import { isSettingsBackupBlob, restoreSettingsBackup } from "@/lib/settings/backup-restore";
-import { isSettingsSecretsKey } from "@/lib/settings/secret-fields";
+import { isRebuildable, setItemWithRecovery } from "@/lib/storage-recovery";
+import {
+  DURABLE_STORE_OWN,
+  durableRemoveItem,
+  durableSnapshot,
+  flushDurableStore,
+  owedDurableKeys,
+  readDurableItem,
+} from "@/lib/durable-store";
+import {
+  isSettingsBackupBlob,
+  isSettingsKey,
+  posterServicesHere,
+  withoutNewCode,
+  restoreSettingsBackup,
+  settingsCodeHere,
+} from "@/lib/settings/backup-restore";
+import { isSettingsSecretsKey, stripSecrets } from "@/lib/settings/secret-fields";
+import { THEME_JS_CONSENT_KEY } from "@/lib/theme-js-consent";
 import { URL_SECRET_PLACEHOLDER, hasUrlSecrets as urlHasSecrets } from "@/lib/iptv/url-credentials";
 import { localLibraryReady, readLocalLibrary, restoreLocalLibrary } from "@/lib/local-library";
 
@@ -22,6 +43,9 @@ declare const __APP_VERSION__: string;
 
 const FORMAT = "harbor-backup";
 const VERSION = 1;
+// Stored in IndexedDB. The key is from when they were in localStorage, so older versions of Harbor
+// can restore them as well.
+const THEMES_KEY = "harbor.custom-themes.v1";
 
 export type BackupSectionKey =
   | "theme"
@@ -57,13 +81,7 @@ export const BACKUP_SECTIONS: readonly BackupSection[] = [
     key: "theme",
     label: "Theme & backgrounds",
     description: "Your chosen theme, custom themes, uploaded fonts, and the background image.",
-    patterns: [
-      "harbor.theme",
-      "harbor.custom-themes.v1",
-      "harbor.theme-uploads.v1",
-      "harbor.theme-client-id",
-      "harbor.theme-unseen.v1",
-    ],
+    patterns: ["harbor.theme", THEMES_KEY, "harbor.theme-client-id", "harbor.theme-unseen.v1"],
   },
   {
     key: "homeLayout",
@@ -89,9 +107,14 @@ export const BACKUP_SECTIONS: readonly BackupSection[] = [
     key: "addons",
     label: "Addons",
     description: "Your installed addons, their order, and which ones are disabled.",
+    // The address of an addon carries what somebody typed in for it, debrid keys as well.
+    warning: true,
     patterns: [
       "harbor.installed-addons",
       "harbor.addons.",
+      "harbor.addon_origins.",
+      "harbor.nuvio.addons.",
+      "harbor.nuvio.manifest_cache.",
       "harbor.addonOrder",
       "harbor.addonOrderBackups",
       "harbor.sa.v1.",
@@ -106,14 +129,28 @@ export const BACKUP_SECTIONS: readonly BackupSection[] = [
   {
     key: "sessions",
     label: "Service sign-ins",
-    description: "Your saved Trakt, Simkl, MAL, AniList, and Letterboxd logins.",
+    description:
+      "Your logins for Harbor, Nuvio, trackers, music and media servers, and your API and debrid keys.",
     warning: true,
+    // What the secret store keeps belongs here as well, see sectionOf.
     patterns: [
-      "harbor.trakt.session.v1",
-      "harbor.simkl.session.v1",
-      "harbor.mal.session.v1",
-      "harbor.anilist.session.v1",
+      // Older versions left one behind, and older files still have it.
       "harbor.letterboxd.session.v1",
+      "harbor.spotify.",
+      "harbor.subsonic.",
+      "harbor.theme-session",
+      // With what is in there an uploaded theme or bundle can be changed and deleted.
+      "harbor.theme-uploads.v1",
+      "harbor.bundle-uploads.v1",
+      "harbor.nuvio.state",
+      "harbor.nuvio.pin_cache.",
+      "harbor.mal.authorization.v1",
+      "harbor.lan.trust.v1",
+      "harbor.lan.hosttrust.v1",
+      "harbor.remote.key.v1",
+      "harbor.tvdb.token.v1",
+      "harbor.ebook.google-books-key",
+      "harbor.manga.suwayomi.servers.v1",
     ],
   },
   {
@@ -244,7 +281,8 @@ export function sectionOf(key: string): BackupSectionKey {
       }
     }
   }
-  return best;
+  // A new sign-in must not end up in a section without the warning because nobody listed it.
+  return best !== "iptvCredentials" && isSecretKey(key) ? "sessions" : best;
 }
 
 export function backupSectionLabel(key: BackupSectionKey): string {
@@ -264,6 +302,8 @@ export type Backup = {
   /** Which sections this backup contains. Absent on legacy files (= everything). */
   sections?: BackupSectionKey[];
   bgImages?: Record<string, string>;
+  /** Uploaded fonts by id: all with the themes, else those that the settings name. */
+  fonts?: Record<string, string>;
   /** @deprecated legacy single-image field from before per-profile backgrounds; still read on restore */
   bgImage?: string | null;
   /**
@@ -276,34 +316,173 @@ export type Backup = {
 
 function isPortable(key: string): boolean {
   if (!key.startsWith("harbor.")) return false;
+  // Without it, what the restore takes away would come back from user-data.json.
+  if (key.startsWith(DURABLE_STORE_OWN)) return false;
   // Update enrollment and staged-install state belong to this installation.
   if (key.startsWith("harbor.update.")) return false;
   if (key === "harbor.auth" || key.startsWith("harbor.auth.")) return false;
   if (key.startsWith(`${STREMIO_SESSION_SECRET_PREFIX}.`)) return false;
+  // Two Nuvio profiles that are changing places, with their PINs: only this device can finish that.
+  if (key.startsWith("harbor.nuvio.exchange.")) return false;
+  // What the Stremio account did not know yet. After a restore it would undo there what was marked since.
+  if (key.startsWith("harbor.manualwatched.unsent.")) return false;
+  // Changes that wait for the Stremio account, each with its sign-in.
+  if (key.startsWith("harbor.stremio.write-queue.")) return false;
+  // Whoever wrote the file cannot allow a script on this PC.
+  if (key === THEME_JS_CONSENT_KEY) return false;
+  if (key.startsWith(`${SYNC_BASE_KEYS_PREFIX}.`)) return false;
   if (key === "harbor.together.clientId") return false;
   // A link back to a watch party on this device, not something to restore elsewhere.
   if (key === "harbor.together.lastRoom") return false;
+  // The launch animation's switch and its hints describe this device (src/lib/boot-splash/).
+  if (key === "harbor.launch-animation.v1" || key === "harbor.boot-hints.v1") return false;
   return true;
 }
 
-export async function buildBackup(selected?: BackupSectionKey[]): Promise<Backup> {
+const isSecretUrl = (v: unknown) =>
+  typeof v === "string" && (urlHasSecrets(v) || v.includes(URL_SECRET_PLACEHOLDER));
+
+type Stored = Record<string, unknown>;
+
+/** A whole address with a login in it. Subsonic and Plex have their own names for theirs. */
+const isLoginUrl = (text: string) =>
+  /^[a-z][a-z0-9+.-]*:\/\/\S+$/i.test(text) &&
+  (isSecretUrl(text) || /\/rest\/[^?]*\?(?:.*&)?u=/i.test(text) || /[?&]x-plex-token=/i.test(text));
+
+/** RPDB has the key in the path. The poster that Harbor shows without RPDB takes its place. */
+const RPDB = /^https?:\/\/api\.ratingposterdb\.com\/[^/]+\/[a-z]+\/([a-z]+)[^/]*\/(tt\d+)?/i;
+
+function withoutLoginUrls(value: unknown): unknown {
+  if (typeof value === "string") {
+    const [rated, kind, imdb] = RPDB.exec(value) ?? [];
+    if (rated && kind === "poster" && imdb)
+      return `https://images.metahub.space/poster/medium/${imdb}/img`;
+    return rated || isLoginUrl(value) ? "" : value;
+  }
+  if (Array.isArray(value)) return value.map(withoutLoginUrls);
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([key]) => !isLoginUrl(key))
+      .map(([key, inner]) => [key, withoutLoginUrls(inner)]),
+  );
+}
+
+/** Changes the stored list or set; what cannot be read goes, as nobody knows what is in it. */
+function rewrite(data: Record<string, string>, key: string, change: (value: never) => unknown) {
+  if (data[key] == null) return;
+  try {
+    const next = change(JSON.parse(data[key]) as never);
+    data[key] = JSON.stringify(next);
+  } catch {
+    delete data[key];
+  }
+}
+
+/** Whether each part of the address is a placeholder or one of the usual words, so none is a key. */
+function isOpenPosterService(address: unknown): boolean {
+  if (!address) return true;
+  const [, path, query = ""] =
+    /^(?:https?:\/\/)?[^/?#@]+([^?#]*)(?:\?([^#]*))?$/i.exec(String(address)) ?? [];
+  const usual =
+    /^(?:poster|backdrop|image|img|imdb|tmdb|tvdb|movie|tv|series|api|v\d)?s?(?:\.\w{3,4})?$/i;
+  const values = query.split("&").map((pair) => pair.slice(pair.indexOf("=") + 1));
+  return (
+    path != null &&
+    [...path.split("/"), ...values].every((part) => usual.test(part.replace(/\{\w+\}/g, "")))
+  );
+}
+
+/** Takes the sign-ins out of what is not one itself, for a file without the sign-ins. */
+function leaveSignInsOut(data: Record<string, string>, chosen: Set<BackupSectionKey>): void {
+  for (const key of Object.keys(data)) {
+    if (!isSettingsKey(key)) continue;
+    rewrite(data, key, (blob: Stored) => {
+      if (!blob || typeof blob !== "object") return blob;
+      const { posterBaseUrl, ...rest } = blob;
+      return stripSecrets(isOpenPosterService(posterBaseUrl) ? blob : rest, true);
+    });
+  }
+  const openHeader =
+    /^(?:accept(?:-.*)?|content-type|origin|referer|user-agent|x-requested-with)$/i;
+  const openOnly = (sources: Stored[]) =>
+    sources.filter(
+      (source) =>
+        !Object.values(source).some(isSecretUrl) &&
+        Object.keys((source.config as Stored | undefined)?.headers ?? {}).every((name) =>
+          openHeader.test(name),
+        ),
+    );
+  rewrite(data, "harbor.manga.sources.v1", openOnly);
+  rewrite(data, "harbor.ebook.sources.v1", openOnly);
+  rewrite(data, "harbor.novel.sources.v1", openOnly);
+  // Where a finished download came from is no longer needed, and the address may be a paid one.
+  rewrite(data, "harbor.downloads.v1", (items: Stored[]) =>
+    items.map((item) => ({ ...item, url: "" })),
+  );
+  rewrite(data, "harbor.sports.sources.v1", (kept: Stored) => ({ ...kept, streams: {} }));
+  // Covers of music, caches and what else keeps an address as it got it.
+  for (const [key, text] of Object.entries(data)) {
+    const section = sectionOf(key);
+    const warned = BACKUP_SECTIONS.find((one) => one.key === section)?.warning;
+    if (warned || (section === "iptv" && chosen.has("iptvCredentials"))) continue;
+    if (isLoginUrl(text)) delete data[key];
+    else if (text.includes("://") && /^\s*[[{]/.test(text)) rewrite(data, key, withoutLoginUrls);
+  }
+}
+
+/** Whether the address of an add-on says more than where it is. */
+function isConfigured(base: unknown): boolean {
+  try {
+    const { pathname, search } = new URL(String(base));
+    return pathname !== "/" || search !== "";
+  } catch {
+    return true;
+  }
+}
+
+/** Rejects when a part does not answer, or leaves it out with `whatAnswers`. */
+export async function buildBackup(
+  selected?: BackupSectionKey[],
+  { whatAnswers = false } = {},
+): Promise<Backup> {
+  const part = async <T>(read: () => Promise<T>): Promise<T | undefined> => {
+    try {
+      return await read();
+    } catch (error) {
+      if (!whatAnswers) throw error;
+      console.warn("[backup] a part did not answer and is left out", error);
+      return undefined;
+    }
+  };
   const sectionSet = selected && selected.length > 0 ? new Set<BackupSectionKey>(selected) : null;
+  const whole = !sectionSet || ALL_SECTION_KEYS.every((key) => sectionSet.has(key));
   const data: Record<string, string> = {};
   for (let i = 0; i < localStorage.length; i++) {
     const key = localStorage.key(i);
-    if (!key || !isPortable(key)) continue;
+    if (!key || !isPortable(key) || isMusicSignInKey(key)) continue;
     if (sectionSet && !sectionSet.has(sectionOf(key))) continue;
     const value = localStorage.getItem(key);
     if (value != null) data[key] = value;
   }
+  for (const [key, value] of Object.entries(durableSnapshot())) {
+    if (!isPortable(key) || (sectionSet && !sectionSet.has(sectionOf(key)))) continue;
+    data[key] = value;
+  }
   for (const [key, value] of Object.entries(getAllSecrets())) {
-    if (!isPortable(key)) continue;
+    if (!isPortable(key) || isMusicSignInKey(key)) continue;
     if (sectionSet && !sectionSet.has(sectionOf(key))) continue;
     if (data[key] == null) data[key] = value;
   }
+  if (!sectionSet || sectionSet.has("sessions")) Object.assign(data, await part(readMusicSignIns));
   if (!sectionSet || sectionSet.has("watchlist")) {
-    await localLibraryReady();
-    data["harbor.library.local.v1"] = JSON.stringify(readLocalLibrary());
+    const library = await part(async () => {
+      await localLibraryReady();
+      return JSON.stringify(readLocalLibrary());
+    });
+    // What the browser storage holds under this name is a part of it at best.
+    if (library === undefined) delete data["harbor.library.local.v1"];
+    else data["harbor.library.local.v1"] = library;
   }
   normalizeMangaHistory(data);
   // Without the credentials section, playlists that need a login (Xtream or a redacted typed URL) are left out entirely.
@@ -313,10 +492,8 @@ export async function buildBackup(selected?: BackupSectionKey[]): Promise<Backup
       try {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) {
-          const secretUrl = (v: unknown) =>
-            typeof v === "string" && (urlHasSecrets(v) || v.includes(URL_SECRET_PLACEHOLDER));
           const needsLogin = (p: { kind?: string; url?: unknown; epgUrl?: unknown }) =>
-            p?.kind === "xtream" || secretUrl(p?.url) || secretUrl(p?.epgUrl);
+            p?.kind === "xtream" || isSecretUrl(p?.url) || isSecretUrl(p?.epgUrl);
           const filtered = parsed.filter(
             (p: { kind?: string; url?: unknown; epgUrl?: unknown }) => !needsLogin(p),
           );
@@ -330,14 +507,63 @@ export async function buildBackup(selected?: BackupSectionKey[]): Promise<Backup
         /* leave malformed playlists data untouched */
       }
     }
+    let open: Stored[] = [];
+    try {
+      open = JSON.parse(data["harbor.iptv.playlists.v1"] ?? "[]");
+    } catch {
+      /* then none counts as open */
+    }
+    // The address of a channel has the login of its playlist in it. Harbor fills an empty one in
+    // again as soon as it has read the playlist.
+    rewrite(data, "harbor.iptv.favorites.v2", (favorites: Stored[]) =>
+      favorites.map((channel) =>
+        open.some(({ id }) => id === channel.sourceId) && !isSecretUrl(channel.url)
+          ? channel
+          : { ...channel, url: "" },
+      ),
+    );
+    rewrite(data, "harbor.iptv.stats.v1", (stats: Record<string, Stored>) =>
+      Object.fromEntries(
+        Object.entries(stats).map(([id, stat]) => [
+          id,
+          open.some((list) => list.id === stat.sourceId) ? stat : { ...stat, url: "" },
+        ]),
+      ),
+    );
   }
-  const includeBg = !sectionSet || sectionSet.has("theme");
+  if (sectionSet && !sectionSet.has("sessions")) leaveSignInsOut(data, sectionSet);
+  if (sectionSet && !(sectionSet.has("addons") && sectionSet.has("sessions"))) {
+    // A subtitle from an addon keeps the address of the addon, with what was typed in for it.
+    rewrite(data, "harbor.subtitle.memory.v1", (kept: Record<string, Stored>) =>
+      Object.fromEntries(
+        Object.entries(kept).map(([key, one]) => [
+          key,
+          /^https?:/i.test(String(one.source)) ? { ...one, source: "" } : one,
+        ]),
+      ),
+    );
+  }
+  if (sectionSet && !sectionSet.has("addons")) {
+    rewrite(data, "harbor.pinnedcatalogs.v1", (pins: { source: string; params?: Stored }[]) =>
+      pins.filter(({ source, params }) => source !== "catalog" || !isConfigured(params?.base)),
+    );
+  }
   const bgImages: Record<string, string> = {};
-  if (includeBg) {
+  let fonts: Record<string, string> = {};
+  if (!sectionSet || sectionSet.has("theme")) {
+    const themes = await part(backupCustomThemes);
+    if (themes !== undefined) data[THEMES_KEY] = themes;
+    fonts = (await part(loadAllFontData)) ?? {};
     for (const { id } of readAllProfilesIdentity()) {
-      const image = await loadBgImage(id);
+      const image = await part(() => loadBgImage(id));
       if (image) bgImages[id] = image;
     }
+  } else if (sectionSet.has("settings")) {
+    // The settings list the uploaded fonts by their id. Without the files, what they name is not there.
+    fonts = (await part(loadAllFontData)) ?? {};
+    const texts = Object.values(data);
+    const named = (id: string) => texts.some((text) => text.includes(id));
+    fonts = Object.fromEntries(Object.entries(fonts).filter(([id]) => named(id)));
   }
   return {
     format: FORMAT,
@@ -345,12 +571,40 @@ export async function buildBackup(selected?: BackupSectionKey[]): Promise<Backup
     app: typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "dev",
     exportedAt: new Date().toISOString(),
     data,
-    sync: buildSyncBackup(),
+    // Names every profile with its settings, which nobody expects in a file with one part.
+    ...(whole ? { sync: buildSyncBackup() } : {}),
     sections: sectionSet
       ? (ALL_SECTION_KEYS.filter((k) => sectionSet.has(k)) as BackupSectionKey[])
       : [...ALL_SECTION_KEYS],
     ...(Object.keys(bgImages).length > 0 ? { bgImages } : {}),
+    ...(Object.keys(fonts).length > 0 ? { fonts } : {}),
   };
+}
+
+/** The native side takes no larger one (`handoff_save_backup`). */
+const SAFETY_COPY_MAX_BYTES = 100 * 1024 * 1024;
+
+/**
+ * The copy that Harbor keeps before it changes to another version. It must not be the reason that
+ * somebody cannot update, so it goes without what does not answer or does not fit: the largest
+ * fonts first, then pictures, then the themes.
+ */
+export async function buildSafetyCopy(most = SAFETY_COPY_MAX_BYTES): Promise<string> {
+  const backup = await buildBackup(undefined, { whatAnswers: true });
+  const text = JSON.stringify(backup);
+  let over = new Blob([text]).size - most;
+  if (over <= 0) return text;
+  const { fonts = {}, bgImages = {}, data } = backup;
+  const bySize = (from: Record<string, string>) =>
+    Object.keys(from)
+      .sort((a, b) => from[b].length - from[a].length)
+      .map((key) => [from, key] as const);
+  for (const [from, key] of [...bySize(fonts), ...bySize(bgImages), [data, THEMES_KEY] as const]) {
+    if (over <= 0) break;
+    over -= from[key]?.length ?? 0;
+    delete from[key];
+  }
+  return JSON.stringify(backup);
 }
 
 export async function downloadBackup(selected?: BackupSectionKey[]): Promise<boolean> {
@@ -416,12 +670,14 @@ export function parseBackup(text: string): ParsedBackup {
   const sections = Array.isArray(b.sections)
     ? (b.sections.filter(isSectionKey) as BackupSectionKey[])
     : undefined;
-  const bgImages: Record<string, string> = {};
-  if (b.bgImages && typeof b.bgImages === "object") {
-    for (const [id, value] of Object.entries(b.bgImages)) {
-      if (typeof value === "string") bgImages[id] = value;
-    }
-  }
+  const texts = (value: unknown): Record<string, string> =>
+    Object.fromEntries(
+      Object.entries(value && typeof value === "object" ? value : {}).filter(
+        ([, text]) => typeof text === "string",
+      ),
+    );
+  const bgImages = texts(b.bgImages);
+  const fonts = texts(b.fonts);
   return {
     ok: true,
     backup: {
@@ -432,6 +688,7 @@ export function parseBackup(text: string): ParsedBackup {
       data,
       ...(sections && sections.length > 0 ? { sections } : {}),
       ...(Object.keys(bgImages).length > 0 ? { bgImages } : {}),
+      ...(Object.keys(fonts).length > 0 ? { fonts } : {}),
       ...(typeof b.bgImage === "string" || b.bgImage === null ? { bgImage: b.bgImage } : {}),
     },
   };
@@ -501,12 +758,23 @@ function profileSuffixOf(key: string): string | null {
   return PROFILE_ID_RE.test(id) ? id : null;
 }
 
+/** The people of this PC. While Nuvio is in use, `readAllProfilesIdentity` names those of Nuvio. */
+function profilesHere(): Set<string> {
+  try {
+    const { profiles = [] } = JSON.parse(readDurableItem(PROFILES_STATE_KEY) ?? "{}");
+    return new Set(profiles.map(({ id }: { id: string }) => id));
+  } catch {
+    return new Set();
+  }
+}
+
 /**
  * Rewrites per-profile entries so a backup taken elsewhere lands where this
  * build reads it. Most domains are read back with the active profile id
- * appended, so foreign ids are swapped for it; when several source profiles
- * collapse onto one target key, the entry with more data wins instead of
- * whichever came last in key order.
+ * appended, so foreign ids are swapped for it, unless the backup has an entry
+ * of the active profile itself; when several source profiles collapse onto one
+ * target key, the entry with more data wins instead of whichever came last in
+ * key order. Profiles that are on this PC get their own entries back.
  * Legacy watchlists used a bare global key, while current builds store them
  * per profile. A scoped restore maps either shape onto the active profile;
  * full backups retain their original profile layout.
@@ -516,6 +784,7 @@ const BARE_BASES = new Set(["harbor.watchlist.v1", "harbor.watchlist.aggregate.v
 function retargetProfileKeys(data: Record<string, string>): Record<string, string> {
   const target = activeProfileId();
   const profilesIncluded = data[PROFILES_STATE_KEY] != null;
+  const here = profilesHere();
   const out: Record<string, string> = {};
   const setMerged = (key: string, value: string) => {
     const prev = out[key];
@@ -532,16 +801,40 @@ function retargetProfileKeys(data: Record<string, string>): Record<string, strin
       continue;
     }
     const base = key.slice(0, key.length - from.length - 1);
-    if (profilesIncluded) {
+    if (profilesIncluded || here.has(from)) {
       out[key] = value;
       continue;
     }
-    setMerged(`${base}.${target}`, value);
+    if (data[`${base}.${target}`] == null) setMerged(`${base}.${target}`, value);
   }
   return out;
 }
 
-export async function applyBackup(backup: Backup): Promise<void> {
+/** Writes the entries and returns the keys the storage refused; those keep what they had. */
+function writeEntries(entries: Array<[string, string]>): string[] {
+  let waiting = entries;
+  while (waiting.length > 0) {
+    const refused = waiting.filter(([key, value]) => {
+      try {
+        return !setItemWithRecovery(key, value);
+      } catch (e) {
+        console.warn(`[backup] failed to restore "${key}"`, e);
+        return true;
+      }
+    });
+    // Each one replaces its old value in place, so the next round may have more room.
+    if (refused.length === waiting.length) break;
+    waiting = refused;
+  }
+  return waiting.map(([key]) => key);
+}
+
+/** Rejects when something of the backup could not be restored, after restoring the rest. Scripts and
+ *  HTML among the settings come along only `withCode`, unless this PC has them already. */
+export async function applyBackup(backup: Backup, { withCode = false } = {}): Promise<void> {
+  // Now, as an older file clears the settings before it brings its own.
+  const codeHere = withCode ? undefined : settingsCodeHere();
+  const postersHere = posterServicesHere();
   const portable = Object.fromEntries(
     Object.entries(backup.data).filter(([key]) => !isSettingsBackupBlob(key)),
   );
@@ -552,6 +845,8 @@ export async function applyBackup(backup: Backup): Promise<void> {
     restoreLocalLibrary(localLibrary);
     delete data["harbor.library.local.v1"];
   }
+  const customThemes = data[THEMES_KEY];
+  delete data[THEMES_KEY];
 
   // Whole-domain wiping is reserved for legacy full backups (no sections
   // field): there, "restore everything" must also clear items the source
@@ -568,18 +863,26 @@ export async function applyBackup(backup: Backup): Promise<void> {
       [...ALL_SECTION_KEYS].filter((key) => filled.has(key)),
     );
     const stale: string[] = [];
+    const candidates = new Set<string>();
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
-      if (!key || !isPortable(key)) continue;
+      if (key) candidates.add(key);
+    }
+    // File-only values still owed a restore are part of the store this backup replaces.
+    for (const key of owedDurableKeys()) candidates.add(key);
+    for (const key of candidates) {
+      // Themes made here are not in the way of the restored ones.
+      if (!isPortable(key) || key === THEMES_KEY) continue;
       if (!wipeSections.has(sectionOf(key))) continue;
-      // Keep the prior history until the replacement base has been written.
+      // What the backup replaces stays until the replacement has been written.
       const historyBase = MANGA_HISTORY_BUCKET.exec(key)?.[1] ?? key;
+      if (data[key] != null) continue;
       if (MANGA_HISTORY_BASE.test(historyBase) && data[historyBase] != null) continue;
       stale.push(key);
     }
-    for (const key of stale) localStorage.removeItem(key);
+    for (const key of stale) durableRemoveItem(key);
     for (const key of Object.keys(getAllSecrets())) {
-      if (!isPortable(key)) continue;
+      if (!isPortable(key) || isMusicSignInKey(key)) continue;
       if (!wipeSections.has(sectionOf(key))) continue;
       if (data[key] == null) setSecret(key, null);
     }
@@ -589,38 +892,53 @@ export async function applyBackup(backup: Backup): Promise<void> {
   // before bulky recomputable caches so a full storage degrades by dropping
   // caches instead of user data; recovery prunes quotas and retries.
   const entries = Object.entries(data)
-    .filter(([k]) => isPortable(k) && !isSecretKey(k))
+    .filter(([k]) => isPortable(k) && !isSecretKey(k) && !isMusicSignInKey(k))
     .sort(([, a], [, b]) => a.length - b.length);
-  for (const [k, v] of entries) {
-    try {
-      if (!setItemWithRecovery(k, v)) {
-        if (k === PROFILES_STATE_KEY) throw new Error("Could not restore profile roster");
-        if (MANGA_HISTORY_BASE.test(k)) throw new Error(`Could not restore manga history: ${k}`);
-        console.warn(`[backup] storage refused "${k}" during restore`);
-      } else if (MANGA_HISTORY_BASE.test(k)) {
-        // The complete portable value is now authoritative. Remove obsolete shards.
-        for (let i = 0; i < 32; i++) localStorage.removeItem(`${k}.bucket.${i}`);
-      }
-    } catch (e) {
-      if (k === PROFILES_STATE_KEY || MANGA_HISTORY_BASE.test(k)) throw e;
-      console.warn(`[backup] failed to restore "${k}"`, e);
-    }
+  // Settings under a name that Harbor does not give go in as they are, but not their code.
+  if (codeHere) {
+    for (const entry of entries)
+      if (isSettingsKey(entry[0])) entry[1] = withoutNewCode(entry[1], entry[0], codeHere);
   }
-  // Sign-ins are stored per profile; place them on the profile that is active
-  // after this restore so they come back regardless of where the backup was made.
+  const refused = writeEntries(entries);
+  for (const [k] of entries) {
+    if (!MANGA_HISTORY_BASE.test(k) || refused.includes(k)) continue;
+    // The complete portable value is now authoritative. Remove obsolete shards.
+    for (let i = 0; i < 32; i++) durableRemoveItem(`${k}.bucket.${i}`);
+  }
+  if (refused.includes(PROFILES_STATE_KEY)) throw new Error("Could not restore profile roster");
+  const history = refused.find((k) => MANGA_HISTORY_BASE.test(k));
+  if (history) throw new Error(`Could not restore manga history: ${history}`);
+  // Sign-ins are stored per profile. Those of a profile that is here after this restore stay with it,
+  // the others go to the active one, unless the backup has one of its own.
   const targetProfile = activeProfileId();
+  const roster = profilesHere();
+  const nuvio = /^nuvio-\d+$/;
+  const isHere = (id: string) =>
+    id === targetProfile || roster.has(id) || (nuvio.test(id) && nuvio.test(targetProfile));
   for (const [k, v] of Object.entries(backup.data)) {
     // Settings secrets follow their blob's scope, so restoreSettingsBackup places them.
     if (!isPortable(k) || !isSecretKey(k) || isSettingsSecretsKey(k)) continue;
+    const place = secretKeyForProfile(k, targetProfile, isHere);
+    if (place !== k && backup.data[place] != null) continue;
     try {
-      setSecret(secretKeyForProfile(k, targetProfile), v);
+      setSecret(place, v);
     } catch {
       /* keep restoring the rest even if one entry is rejected */
     }
   }
+  const lost = refused.filter((k) => !isRebuildable(k));
+  await restoreMusicSignIns(backup.data).catch((e: unknown) => {
+    console.warn("[backup] failed to restore the music sign-ins", e);
+    lost.push(...Object.keys(backup.data).filter(isMusicSignInKey));
+  });
+  for (const [id, font] of Object.entries(backup.fonts ?? {})) {
+    if (await loadFontData(id)) continue;
+    await saveFontData(id, font).catch(() => lost.push(`font ${id}`));
+  }
   const restoresTheme =
     backup.sections == null || backup.sections.length === 0 || backup.sections.includes("theme");
   if (restoresTheme) {
+    if (customThemes != null && !(await restoreCustomThemes(customThemes))) lost.push(THEMES_KEY);
     if (backup.bgImages) {
       for (const [id, image] of Object.entries(backup.bgImages)) {
         try {
@@ -638,6 +956,8 @@ export async function applyBackup(backup: Backup): Promise<void> {
     }
   }
   await flushSecrets();
-  await flushDurableStore();
-  await restoreSettingsBackup(backup.data);
+  const durableFlush = await flushDurableStore();
+  await restoreSettingsBackup(backup.data, codeHere, postersHere);
+  if (lost.length > 0) throw new Error(`Not restored: ${lost.join(", ")}`);
+  if (durableFlush === "failed") throw new Error("Could not write user-data.json");
 }

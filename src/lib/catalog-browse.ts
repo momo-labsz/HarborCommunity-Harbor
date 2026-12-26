@@ -1,8 +1,12 @@
+import { manifestCatalogs } from "./addon-store";
 import { addonBaseUrl } from "@/lib/addon-url";
+import { subscribeInstalledAddons } from "./addon-store";
 import {
+  contentCatalogs,
   createAddonCatalogFetcher,
   gatherCatalogAddons,
   isCollectionCatalog,
+  loadAddonCatalogPage,
   type CatalogExtra,
 } from "./addons";
 import type { Meta, MetaType } from "./cinemeta";
@@ -14,8 +18,6 @@ import {
   refreshExtensionCatalogues,
   subscribeExtensionCatalogues,
 } from "./streams/plugins";
-
-const NON_CONTENT = new Set(["addon_catalog"]);
 
 const CATALOG_TYPE_LABEL_KEYS: Readonly<Record<string, string>> = {
   movie: "Movies",
@@ -77,22 +79,25 @@ function extensionCatalogs(includePlugins: boolean): BrowseCatalog[] {
 }
 
 export function subscribeBrowseCatalogs(cb: () => void): () => void {
-  return subscribeExtensionCatalogues(cb);
+  const stops = [subscribeExtensionCatalogues(cb), subscribeInstalledAddons(cb)];
+  return () => stops.forEach((stop) => stop());
 }
 
 /** A caller says whether a plugin's rows belong in its list. The Plugins page is where they belong
  * and always asks for them; every other surface asks only while the setting allows it. */
 export async function listBrowseCatalogs(
   authKey: string | null,
-  opts: { pluginRows: boolean },
+  opts: { pluginRows: boolean; onDiscoveryFailure?: () => void },
 ): Promise<BrowseCatalog[]> {
   const out: BrowseCatalog[] = extensionCatalogs(opts.pluginRows);
-  const addons = await gatherCatalogAddons(authKey).catch(() => []);
+  const addons = await gatherCatalogAddons(authKey, opts.onDiscoveryFailure).catch(() => {
+    opts.onDiscoveryFailure?.();
+    return [];
+  });
   for (const addon of addons) {
     const base = addonBaseUrl(addon.transportUrl);
-    for (const cat of addon.manifest.catalogs ?? []) {
-      if (!cat?.name || !cat.type || !cat.id) continue;
-      if (NON_CONTENT.has(cat.type.toLowerCase())) continue;
+    const manifest = { ...addon.manifest, catalogs: manifestCatalogs(addon.manifest.catalogs) };
+    for (const cat of contentCatalogs({ ...addon, manifest })) {
       const extras = cat.extra ?? [];
       if (extras.some((e) => e.isRequired && e.name === "search")) continue;
       const genre = extras.find((e) => e.name === "genre" || e.name === "Genre");
@@ -112,9 +117,22 @@ export async function listBrowseCatalogs(
   return out;
 }
 
+function catalogOrigin(cat: BrowseCatalog) {
+  return { id: cat.key, name: cat.addonName, logo: cat.addonLogo, base: cat.base };
+}
+
+export async function loadCollectionPage(cat: BrowseCatalog): Promise<Meta[] | null> {
+  if (isExtensionCatalogueBase(cat.base)) return browseFetcher(cat, null)(1);
+  const { metas, failed } = await loadAddonCatalogPage(cat.base, cat.type, cat.id, 0);
+  if (failed) return null;
+  const addonOrigin = catalogOrigin(cat);
+  return metas.map((m) => ({ ...m, addonOrigin, isCollection: true }));
+}
+
 export function browseFetcher(
   cat: BrowseCatalog,
   genre: string | null,
+  opts: { reportFailure?: boolean } = {},
 ): (page: number, loaded?: number) => Promise<Meta[]> {
   if (isExtensionCatalogueBase(cat.base)) {
     return (page: number) => extensionCataloguePage(cat.base, cat.id, cat.type as MetaType, page);
@@ -122,12 +140,14 @@ export function browseFetcher(
   const extras: CatalogExtra[] | undefined =
     genre && cat.genreExtra ? [{ name: cat.genreExtra, value: genre }] : undefined;
   const cursor = { base: cat.base, type: cat.type, id: cat.id, extras };
-  const origin = { id: cat.key, name: cat.addonName, logo: cat.addonLogo, base: cat.base };
+  const origin = catalogOrigin(cat);
   const collection = isCollectionCatalog({ type: cat.type, id: cat.id, name: cat.name });
-  return createAddonCatalogFetcher(cursor, {
-    mapMeta: (m) =>
-      collection
-        ? { ...m, addonOrigin: origin, isCollection: true }
-        : { ...m, addonOrigin: origin },
-  });
+  const mapMeta = (m: Meta) =>
+    collection ? { ...m, addonOrigin: origin, isCollection: true } : { ...m, addonOrigin: origin };
+  if (!opts.reportFailure) return createAddonCatalogFetcher(cursor, { mapMeta });
+  return async (_page, offset = 0) => {
+    const result = await loadAddonCatalogPage(cat.base, cat.type, cat.id, offset, extras);
+    if (result.failed) throw new Error("Catalog unavailable");
+    return result.metas.map(mapMeta);
+  };
 }

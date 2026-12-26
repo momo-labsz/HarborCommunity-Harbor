@@ -1,3 +1,4 @@
+import { useT } from "@/lib/i18n";
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { Pause, Play } from "lucide-react";
 import { isMangaReaderRoute } from "@/lib/platform";
@@ -233,6 +234,7 @@ const NOW_PLAYING_CSS = `
 `;
 
 function NowPlayingBar({ onExpand }: { onExpand: () => void }) {
+  const t = useT();
   const { connected, snapshot } = useMobileRemote();
   const { sheetOpen } = useSheetLock();
   const active = connected && !snapshot.idle && !!snapshot.mediaId;
@@ -279,10 +281,10 @@ function NowPlayingBar({ onExpand }: { onExpand: () => void }) {
           </span>
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="truncate text-[13.5px] font-semibold text-ink">
-              {snap.mediaTitle || "Now playing"}
+              {snap.mediaTitle || t("Now playing")}
             </span>
             <span className="truncate text-[11.5px] text-ink-muted">
-              {ep ? `${ep} · on your computer` : "on your computer"}
+              {ep ? t("{ep} · on your computer", { ep }) : t("on your computer")}
             </span>
           </span>
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink text-canvas">

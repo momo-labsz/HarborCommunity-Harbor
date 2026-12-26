@@ -1,12 +1,13 @@
 ﻿import { useEffect, useMemo, useRef } from "react";
-import { getNuvioAccountId, isNuvioSignedIn, loadNuvioState } from "./nuvio-client";
+import { getNuvioAccountId, loadNuvioState } from "./nuvio-client";
 import { isNuvioProviderActive, markWatchedInNuvio, pushWatchProgressToNuvio } from "./nuvio-sync";
 import {
   getPlaybackPosition,
   subscribePlaybackClock,
   subscribePlaybackCompletion,
 } from "@/lib/player/playback-clock";
-import { isEndPromptCompletion } from "@/lib/player/playback-end";
+import { hasSeenSome } from "@/lib/player/just-came";
+import { isEndPromptCompletion, PLAYBACK_FINISH_RATIO } from "@/lib/player/playback-end";
 import { playerLoadIdentity } from "@/lib/player/load-identity";
 import type { PlayerSrc } from "@/lib/view";
 import { useSettings } from "@/lib/settings";
@@ -23,7 +24,8 @@ type Snap = { status: string; positionSec: number; durationSec: number };
 type Viewing = {
   src: PlayerSrc;
   identity: string;
-  awaitingFreshPosition: boolean;
+  /** Where this one went on with what somebody else was watching, until some of it is seen. */
+  cameAt: number | null;
   account: string | null;
   slot: number;
   ready: boolean;
@@ -51,7 +53,7 @@ export function useNuvioScrobble({
   const effSeason = season ?? src.episode?.season;
   const effEpisode = episode ?? src.episode?.episode;
   const identity = playerLoadIdentity(src, src.url, effSeason, effEpisode);
-  const account = isNuvioSignedIn() && isNuvioProviderActive() ? getNuvioAccountId() : null;
+  const account = isNuvioProviderActive() ? getNuvioAccountId() : null;
   const slot = account ? Math.max(1, Math.min(6, loadNuvioState().activeProfileIndex || 1)) : 1;
   const threshold = watchedThreshold(settings, isAnimePlayback(src), 90) / 100;
   const configured = configuredWatchedThreshold(settings, isAnimePlayback(src));
@@ -62,7 +64,7 @@ export function useNuvioScrobble({
     return {
       src,
       identity,
-      awaitingFreshPosition: Boolean(handoff),
+      cameAt: handoff ? getPlaybackPosition() : null,
       account,
       slot,
       ready: Boolean(handoff),
@@ -79,15 +81,12 @@ export function useNuvioScrobble({
     previousViewing.current = viewing;
   }, [viewing]);
   const owned = () =>
-    !!viewing.account &&
-    isNuvioSignedIn() &&
-    isNuvioProviderActive() &&
-    getNuvioAccountId() === viewing.account;
+    !!viewing.account && isNuvioProviderActive() && getNuvioAccountId() === viewing.account;
   const push = (force = false, explicit = false) => {
     if (
       !owned() ||
       !viewing.ready ||
-      viewing.awaitingFreshPosition ||
+      viewing.cameAt != null ||
       viewing.duration < MIN_DURATION_SEC ||
       viewing.position < MIN_POSITION_SEC
     )
@@ -140,7 +139,7 @@ export function useNuvioScrobble({
     viewing.configured = configured;
     if (snap.durationSec > 0) viewing.duration = snap.durationSec;
     const position = getPlaybackPosition();
-    if (!viewing.awaitingFreshPosition && position >= MIN_POSITION_SEC) viewing.position = position;
+    if (viewing.cameAt == null && position >= MIN_POSITION_SEC) viewing.position = position;
     if (snap.status === "paused" || snap.status === "ended") push(true);
   });
   useEffect(
@@ -148,10 +147,15 @@ export function useNuvioScrobble({
       subscribePlaybackClock(() => {
         if (!viewing.ready) return;
         const position = getPlaybackPosition();
-        if (position >= MIN_POSITION_SEC) {
-          viewing.awaitingFreshPosition = false;
-          viewing.position = position;
-        }
+        // The clock stands at 0 while it loads, and begins at the place of the one before.
+        if (viewing.cameAt === 0) viewing.cameAt = position;
+        if (position < MIN_POSITION_SEC) return;
+        const { cameAt, duration, configured } = viewing;
+        // Where this PC counts it as watched, which is before Nuvio does.
+        const end = duration * (configured == null ? PLAYBACK_FINISH_RATIO : configured / 100);
+        if (cameAt != null && !hasSeenSome(cameAt, position, end)) return;
+        viewing.cameAt = null;
+        viewing.position = position;
       }, true),
     [viewing],
   );
@@ -160,7 +164,7 @@ export function useNuvioScrobble({
       subscribePlaybackCompletion(({ positionSec, durationSec }) => {
         if (!viewing.ready || !isEndPromptCompletion(positionSec, durationSec, viewing.configured))
           return;
-        if (viewing.awaitingFreshPosition) return;
+        if (viewing.cameAt != null) return;
         viewing.position = positionSec;
         viewing.duration = durationSec;
         push(true, true);

@@ -518,14 +518,14 @@ const audit: Record<string, string> = {
   Health: "Kondisi",
   "Health check returns 5xx": "Pemeriksaan kondisi mengembalikan 5xx",
   "Health for {n} service": "Kondisi {n} layanan",
-  "Health for {n} service#few": "Kondisi {n} layanan#few",
-  "Health for {n} service#one": "Kondisi {n} layanan#one",
+  "Health for {n} service#few": "Kondisi {n} layanan",
+  "Health for {n} service#one": "Kondisi {n} layanan",
   "Health for {n} services": "Kondisi {n} layanan",
   "Health for {n} services below": "Kondisi {n} layanan di bawah ini",
-  "Health for {n} services below#few": "Kondisi {n} layanan di bawah ini#few",
-  "Health for {n} services below#one": "Kondisi {n} layanan di bawah ini#one",
-  "Health for {n} services#few": "Kondisi {n} layanan#few",
-  "Health for {n} services#one": "Kondisi {n} layanan#one",
+  "Health for {n} services below#few": "Kondisi {n} layanan di bawah ini",
+  "Health for {n} services below#one": "Kondisi {n} layanan di bawah ini",
+  "Health for {n} services#few": "Kondisi {n} layanan",
+  "Health for {n} services#one": "Kondisi {n} layanan",
   "Hello World": "Hello World",
   "Hide subtitles when the player shrinks into the floating PiP window.":
     "Sembunyikan subtitle saat pemutar mengecil ke jendela PiP mengambang.",
@@ -797,9 +797,9 @@ const audit: Record<string, string> = {
   "Nothing to send. All {n} watchlist items are anime, which Trakt can't track.":
     "Tidak ada yang bisa dikirim. Semua {n} item daftar tontonan adalah anime, yang tidak dapat dilacak oleh Trakt.",
   "Nothing to send. All {n} watchlist items are anime, which Trakt can't track.#few":
-    "Tidak ada yang bisa dikirim. Semua {n} item daftar tontonan adalah anime, yang tidak dapat dilacak oleh Trakt.#few",
+    "Tidak ada yang bisa dikirim. Semua {n} item daftar tontonan adalah anime, yang tidak dapat dilacak oleh Trakt.",
   "Nothing to send. All {n} watchlist items are anime, which Trakt can't track.#one":
-    "Tidak ada yang bisa dikirim. Semua {n} item daftar tontonan adalah anime, yang tidak dapat dilacak oleh Trakt.#one",
+    "Tidak ada yang bisa dikirim. Semua {n} item daftar tontonan adalah anime, yang tidak dapat dilacak oleh Trakt.",
   "Nothing until next year begins": "Tidak ada apa pun hingga tahun depan dimulai",
   "Now playing touchpad. Swipe to move focus on the display, tap to select.":
     "Touchpad Sedang Diputar. Geser untuk memindahkan fokus di layar, ketuk untuk memilih.",
@@ -1071,9 +1071,9 @@ const audit: Record<string, string> = {
   "Saved {n} entries to {path}. Send us that file.":
     "Sebanyak {n} entri disimpan ke {path}. Kirimkan file tersebut kepada kami.",
   "Saved {n} entries to {path}. Send us that file.#few":
-    "Sebanyak {n} entri disimpan ke {path}. Kirimkan file tersebut kepada kami.#few",
+    "Sebanyak {n} entri disimpan ke {path}. Kirimkan file tersebut kepada kami.",
   "Saved {n} entries to {path}. Send us that file.#one":
-    "Sebanyak {n} entri disimpan ke {path}. Kirimkan file tersebut kepada kami.#one",
+    "Sebanyak {n} entri disimpan ke {path}. Kirimkan file tersebut kepada kami.",
   "Saving to system default": "Menyimpan ke lokasi bawaan sistem",
   "Say hi.": "Ucapkan hai.",
   "Scan who is on screen while playing":
@@ -1088,12 +1088,12 @@ const audit: Record<string, string> = {
   'Search for "Media Assistant" (channel ID 782875, free).':
     'Cari "Media Assistant" (ID saluran 782875, gratis).',
   "Search {n} EPG channels": "Cari {n} saluran EPG",
-  "Search {n} EPG channels#few": "Cari {n} saluran EPG#few",
-  "Search {n} EPG channels#one": "Cari {n} saluran EPG#one",
+  "Search {n} EPG channels#few": "Cari {n} saluran EPG",
+  "Search {n} EPG channels#one": "Cari {n} saluran EPG",
   "Search {n} channel": "Cari {n} saluran",
   "Search {n} channels": "Cari {n} saluran",
-  "Search {n} channels#few": "Cari {n} saluran#few",
-  "Search {n} channels#one": "Cari {n} saluran#one",
+  "Search {n} channels#few": "Cari {n} saluran",
+  "Search {n} channels#one": "Cari {n} saluran",
   "Searches and streams directly off Easynews. No debrid needed. Just your Easynews login.":
     "Mencari dan melakukan stream langsung dari Easynews. Tidak perlu debrid. Cukup gunakan informasi login Easynews Anda.",
   "Second anchor": "Titik jangkar kedua",
@@ -1139,7 +1139,9 @@ const audit: Record<string, string> = {
   "Settings, Harbor Relay, then": "Pengaturan, Harbor Relay, lalu",
   "Settings, Harbor Relay, then {kbd}.": "Pengaturan, Harbor Relay, lalu {kbd}.",
   "Needs Share watch activity on and a public profile.":
-    "Memerlukan Bagikan aktivitas tontonan aktif dan profil publik.",
+    'Memerlukan "Bagikan aktivitas menonton" aktif dan profil publik.',
+  "Save your profile to apply the Share watch activity change.":
+    'Simpan profil Anda untuk menerapkan perubahan "Bagikan aktivitas menonton".',
   "Share live watching status": "Bagikan status menonton secara real-time",
   "Shared collections from across Harbor will show up here soon.":
     "Koleksi yang dibagikan dari seluruh Harbor akan segera muncul di sini.",
@@ -1478,7 +1480,6 @@ const audit: Record<string, string> = {
   "Video files": "Berkas video",
   "Vietnam & After": "Vietnam & Era Setelahnya",
   "View more": "Lihat selengkapnya",
-  Viewport: "Viewport",
   "Voice languages": "Bahasa dialog",
   "Vote average ≥ 8.0": "Rata-rata nilai ≥ 8.0",
   "WWII on Film": "WWII dalam Film",
@@ -1523,8 +1524,6 @@ const audit: Record<string, string> = {
     "Saat film atau episode dimulai, tampilkan sebentar panduan orang tua IMDb (kekerasan, kata-kata kasar, penggunaan zat, adegan menakutkan, dan lainnya) beserta tingkat keparahannya. Menghilang otomatis.",
   "When a subtitle runs early or late, Harbor measures the speech and corrects the timing on its own.":
     "Jika subtitle muncul terlalu awal atau terlambat, Harbor menganalisis ucapan dan mengoreksi waktu subtitle secara otomatis.",
-  "When a subtitle runs early or late, Harbor measures the speech and corrects the timing on its own. Off by default.":
-    "Jika subtitle muncul terlalu awal atau terlambat, Harbor menganalisis ucapan dan mengoreksi waktu subtitle secara otomatis. Nonaktif secara default.",
   "When the Up Next pill appears before an episode ends. Auto scales to the episode length, so short episodes stop prompting so early. Off hides it.":
     "Waktu munculnya label Berikutnya sebelum episode berakhir. Otomatis menyesuaikan dengan durasi episode agar episode pendek tidak memunculkannya terlalu dini. Jika dinonaktifkan, label akan disembunyikan.",
   "When you exit playback, keep the window fullscreen instead of dropping back to a window. Turn off to leave fullscreen automatically whenever the player closes.":
@@ -1633,8 +1632,8 @@ const audit: Record<string, string> = {
   "{code} with a WebSocket upgrade: opens a Watch Together room. State is held in a Durable Object, no persistence beyond the active session.":
     "{code} dengan peningkatan WebSocket: membuka ruang Watch Together. Status disimpan dalam Durable Object, tanpa persistensi setelah sesi aktif berakhir.",
   "{count} friends in common": "{count} teman bersama",
-  "{count} friends in common#few": "{count} teman bersama#few",
-  "{count} friends in common#one": "{count} teman bersama#one",
+  "{count} friends in common#few": "{count} teman bersama",
+  "{count} friends in common#one": "{count} teman bersama",
   "{count} installed. Add or remove them under Streaming sources.":
     "{count} terinstal. Tambahkan atau hapus di bagian Sumber stream.",
   "{count} picks ready": "{count} pilihan sudah siap",

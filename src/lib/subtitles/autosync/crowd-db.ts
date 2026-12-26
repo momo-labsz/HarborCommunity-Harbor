@@ -7,8 +7,6 @@ import { HARBOR_SYNC_BASE } from "@/lib/config/endpoints";
 export type CrowdConfig = {
   baseUrl: string;
   optOut?: boolean;
-  clientId?: string;
-  appVersion?: string;
   userAgent?: string;
   netAllowed?: boolean;
   timeoutMs?: number;
@@ -154,9 +152,9 @@ export async function lookupCrowdSync(
   const cacheKey = `${cfg.baseUrl}|${sub}|${durMs}|${ctx.moviehash ?? ""}`;
   const cached = memCache.get(cacheKey);
   if (cached && cached.expires > now) return cached.value;
+  // The server keys lookups on `sub` and `mh` only; the duration stays in the local cache key.
   const params = new URLSearchParams({ sub });
-  if (Number.isFinite(durMs) && durMs > 0) params.set("dur", String(durMs));
-  if (ctx.moviehash) params.set("mh", ctx.moviehash);
+  if (ctx.moviehash && /^[0-9a-f]{16}$/.test(ctx.moviehash)) params.set("mh", ctx.moviehash);
   const res = await timedFetch(
     apiUrl(cfg.baseUrl, `/api/v1/lookup?${params.toString()}`),
     { method: "GET", headers: jsonHeaders(cfg, false) },
@@ -180,18 +178,16 @@ export function createCrowdDbPort(cfg: CrowdConfig): NonNullable<TierPorts["crow
   return (ctx) => lookupCrowdSync(ctx, cfg);
 }
 
-export function crowdConfigFromSettings(
-  settings: { communitySyncUrl?: string; communitySyncOptOut?: boolean },
-  extra: { clientId?: string; appVersion?: string; userAgent?: string } = {},
-): CrowdConfig | null {
+export function crowdConfigFromSettings(settings: {
+  communitySyncUrl?: string;
+  communitySyncOptOut?: boolean;
+}): CrowdConfig | null {
   const baseUrl = (settings.communitySyncUrl ?? "").trim() || DEFAULT_COMMUNITY_SYNC_URL;
   if (!baseUrl) return null;
   return {
     baseUrl,
     optOut: settings.communitySyncOptOut === true,
-    clientId: extra.clientId,
-    appVersion: extra.appVersion,
-    userAgent: extra.userAgent ?? "Harbor autosync",
+    userAgent: "Harbor autosync",
   };
 }
 
@@ -226,8 +222,6 @@ export async function reportVerifiedSync(
   };
   const mh = ctx.moviehash && /^[0-9a-f]{16}$/.test(ctx.moviehash) ? ctx.moviehash : null;
   if (mh) body.moviehash = mh;
-  if (cfg.clientId) body.clientId = cfg.clientId;
-  if (cfg.appVersion) body.appVersion = cfg.appVersion;
   const res = await timedFetch(
     apiUrl(cfg.baseUrl, "/api/v1/report"),
     { method: "POST", headers: jsonHeaders(cfg, true), body: JSON.stringify(body) },
@@ -255,7 +249,6 @@ export async function reportCrowdFeedback(
   const sub = await subTimelineHash(cues);
   if (!sub) return false;
   const body: Record<string, unknown> = { subTimelineHash: sub, good };
-  if (cfg.clientId) body.clientId = cfg.clientId;
   const res = await timedFetch(
     apiUrl(cfg.baseUrl, "/api/v1/feedback"),
     { method: "POST", headers: jsonHeaders(cfg, true), body: JSON.stringify(body) },

@@ -1,3 +1,4 @@
+import { isAndroid } from "@/lib/platform";
 import { useState, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -12,13 +13,10 @@ import {
   AlertTriangle,
   AlertCircle,
   Lock,
-  ArrowRight,
 } from "lucide-react";
 import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
-import { isWindowsDesktop } from "@/lib/platform";
-import { HDR_MODE_FLAGS, hdrModeOf } from "@/lib/player/hdr-mode";
-import { RowNote, Section, useSettingsActiveContext } from "../shared";
+import { RowNote, Section } from "../shared";
 import {
   compileMpvOptions,
   validateMpvOptions,
@@ -33,23 +31,8 @@ const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window
 export function AdvancedMpvSection() {
   const { settings, update } = useSettings();
   const t = useT();
-  const { openPage } = useSettingsActiveContext();
 
-  const isLocked = settings.playerEngine === "html5";
-
-  const hdrMode = hdrModeOf(settings);
-  const isDefaultHdr = hdrMode === "default";
-
-  const currentHdrLabel =
-    hdrMode === "hdrWindow"
-      ? t("True HDR, separate window")
-      : hdrMode === "sdr"
-        ? t("Tonemap to SDR")
-        : hdrMode === "auto"
-          ? t("Automatic, match the display")
-          : hdrMode === "hdrEmbedded"
-            ? t("True HDR, embedded")
-            : t("Default");
+  const isLocked = !isAndroid() && settings.playerEngine === "html5";
 
   // Collapsible toggle states
   const [showMpvCompiled, setShowMpvCompiled] = useState(false);
@@ -74,7 +57,7 @@ export function AdvancedMpvSection() {
   const [missingItemIds, setMissingItemIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
-    if (!isTauri) return;
+    if (!isTauri || isAndroid()) return;
     let cancelled = false;
 
     const checkFiles = async () => {
@@ -126,7 +109,7 @@ export function AdvancedMpvSection() {
 
   // --- Handlers for Shaders ---
   const handleAddShader = async () => {
-    if (!isTauri) return;
+    if (!isTauri || isAndroid()) return;
     try {
       const { open } = await import("@tauri-apps/plugin-dialog");
       const selected = await open({
@@ -181,7 +164,7 @@ export function AdvancedMpvSection() {
 
   // --- Handlers for Scripts ---
   const handleAddScript = async () => {
-    if (!isTauri) return;
+    if (!isTauri || isAndroid()) return;
     try {
       const { open } = await import("@tauri-apps/plugin-dialog");
       const selected = await open({
@@ -315,62 +298,6 @@ export function AdvancedMpvSection() {
         aria-disabled={isLocked}
         inert={isLocked ? true : undefined}
       >
-        {/* Caution & Redirect: Default HDR with mpv.conf and Shaders (Windows only) */}
-        {isWindowsDesktop() && (
-          <div className="flex flex-col gap-3 rounded-[10px] border border-edge-soft bg-elevated px-4 py-3.5">
-            <div className="flex items-start gap-3">
-              <AlertTriangle
-                size={18}
-                strokeWidth={2.2}
-                className="mt-[2px] shrink-0 text-amber-400"
-              />
-              <div className="flex flex-col gap-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[15.5px] font-semibold text-ink">
-                    {t("Caution: HDR Configuration with Custom Directives & Shaders")}
-                  </span>
-                  {isDefaultHdr ? (
-                    <span className="inline-flex items-center gap-1 rounded bg-surface px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-400 ring-1 ring-edge-soft">
-                      <Check size={11} strokeWidth={2.5} />
-                      {t("Default HDR Active")}
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 rounded bg-surface px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-amber-400 ring-1 ring-edge-soft">
-                      <AlertTriangle size={11} strokeWidth={2.5} />
-                      {t("Override Active: {mode}", { mode: currentHdrLabel })}
-                    </span>
-                  )}
-                </div>
-                <p className="max-w-[76ch] text-[13.5px] leading-relaxed text-ink-muted">
-                  {t(
-                    'When configuring custom HDR directives in mpv.conf (such as target-peak, tone-mapping, or inverse-tone-mapping) or loading custom GLSL shaders (such as HDR-Toys or custom tone-mappers), ensure your HDR mode is set to "Default" under Player & quality → Player engine rather than "Tonemap to SDR" or "True HDR". Harbor\'s built-in tonemapping and HDR window modes inject automated color management flags that will override, conflict with, or double-process your custom shaders and directives. Selecting "Default" lets vanilla mpv hand full, unhindered control to your custom configuration.',
-                  )}
-                </p>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2.5 pl-[30px]">
-              <button
-                type="button"
-                onClick={() => openPage("player", "engine")}
-                className="inline-flex items-center gap-1.5 rounded-[8px] bg-surface px-3.5 py-1.5 text-[13px] font-medium text-ink ring-1 ring-edge-soft transition hover:bg-surface/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-              >
-                <span>{t("Go to HDR Settings")}</span>
-                <ArrowRight size={14} className="shrink-0 text-ink-muted" />
-              </button>
-              {!isDefaultHdr && (
-                <button
-                  type="button"
-                  onClick={() => update(HDR_MODE_FLAGS.default)}
-                  className="inline-flex items-center gap-1.5 rounded-[8px] bg-surface px-3.5 py-1.5 text-[13px] font-medium text-ink ring-1 ring-edge-soft transition hover:bg-surface/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                >
-                  <Check size={14} className="shrink-0 text-emerald-400" />
-                  <span>{t("Switch HDR to Default Now")}</span>
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-
         {/* ------------------------------------------------------------- */}
         {/* 1. ENGINE DIRECTIVES (mpv.conf)                               */}
         {/* ------------------------------------------------------------- */}
@@ -463,344 +390,348 @@ export function AdvancedMpvSection() {
         </Section>
 
         {/* ------------------------------------------------------------- */}
-        {/* 2. INPUT CONFIGURATION (input.conf)                           */}
-        {/* ------------------------------------------------------------- */}
-        <Section
-          title={t("Input Configuration (input.conf)")}
-          subtitle={t(
-            "Enter custom key bindings, one per line (e.g., SPACE cycle pause). Restarts required for changes.",
-          )}
-        >
-          {isLocked && (
-            <div className="flex items-center gap-1.5 text-[12.5px] font-medium text-ink-subtle">
-              <Lock size={13} strokeWidth={2.4} className="shrink-0 text-ink-subtle" />
-              <span>{t("Available only when using the MPV video engine.")}</span>
-            </div>
-          )}
-          <div className="relative flex flex-col">
-            <textarea
-              disabled={isLocked}
-              value={settings.mpvInputConf || ""}
-              onChange={(e) => update({ mpvInputConf: e.target.value })}
-              spellCheck={false}
-              rows={6}
-              aria-label={t("Input Configuration (input.conf)")}
-              placeholder={
-                "RIGHT seek 5\nLEFT seek -5\nUP add volume 2\nDOWN add volume -2\nSPACE cycle pause\nm cycle mute"
-              }
-              className="block w-full resize-y rounded-[10px] border border-edge-soft bg-elevated px-4 py-3 font-mono text-[14.5px] leading-[22px] text-ink outline-none placeholder:text-ink-subtle/55 focus-visible:border-edge focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-            />
-          </div>
-
-          <p
-            role="status"
-            className="flex max-w-[70ch] flex-wrap items-center gap-x-4 gap-y-1 text-[14.5px] leading-[22px]"
-          >
-            {inputCheck.valid > 0 && (
-              <span className="font-medium text-emerald-400">
-                {inputCheck.valid === 1
-                  ? t("1 binding formatted correctly")
-                  : t("{n} bindings formatted correctly", { n: inputCheck.valid })}
-              </span>
-            )}
-            {inputCheck.skipped > 0 && (
-              <span className="text-ink-subtle">
-                {inputCheck.skipped === 1
-                  ? t("1 line skipped (unrecognized format or command)")
-                  : t("{n} lines skipped (unrecognized format or command)", {
-                      n: inputCheck.skipped,
-                    })}
-              </span>
-            )}
-            {inputCheck.valid === 0 && inputCheck.skipped === 0 && (
-              <span className="text-ink-subtle">
-                {t("No custom bindings defined. Harbor uses default hotkeys.")}
-              </span>
-            )}
-          </p>
-
-          <div className="flex flex-col">
-            <button
-              type="button"
-              onClick={() => setShowInputCompiled((v) => !v)}
-              aria-expanded={showInputCompiled}
-              className="flex min-h-11 w-fit items-center gap-2 text-start text-[14.5px] font-medium leading-[22px] text-ink-muted transition-colors hover:text-ink"
+        {!isAndroid() && (
+          <>
+            {/* 2. INPUT CONFIGURATION (input.conf)                           */}
+            {/* ------------------------------------------------------------- */}
+            <Section
+              title={t("Input Configuration (input.conf)")}
+              subtitle={t(
+                "Enter custom key bindings, one per line (e.g., SPACE cycle pause). Restarts required for changes.",
+              )}
             >
-              <ChevronDown
-                size={18}
-                className={`shrink-0 transition-transform duration-200 ${
-                  showInputCompiled ? "rotate-180" : ""
-                }`}
-              />
-              {t("View generated input options")}
-            </button>
-            {showInputCompiled && (
-              <pre className="mt-1.5 overflow-x-auto whitespace-pre-wrap rounded-[10px] bg-elevated px-4 py-3 font-mono text-[13.5px] leading-[20px] text-ink-muted border border-edge-soft/50">
-                {settings.mpvInputConf?.trim()
-                  ? settings.mpvInputConf
-                  : `# Example input configuration (input.conf):
+              {isLocked && (
+                <div className="flex items-center gap-1.5 text-[12.5px] font-medium text-ink-subtle">
+                  <Lock size={13} strokeWidth={2.4} className="shrink-0 text-ink-subtle" />
+                  <span>{t("Available only when using the MPV video engine.")}</span>
+                </div>
+              )}
+              <div className="relative flex flex-col">
+                <textarea
+                  disabled={isLocked}
+                  value={settings.mpvInputConf || ""}
+                  onChange={(e) => update({ mpvInputConf: e.target.value })}
+                  spellCheck={false}
+                  rows={6}
+                  aria-label={t("Input Configuration (input.conf)")}
+                  placeholder={
+                    "RIGHT seek 5\nLEFT seek -5\nUP add volume 2\nDOWN add volume -2\nSPACE cycle pause\nm cycle mute"
+                  }
+                  className="block w-full resize-y rounded-[10px] border border-edge-soft bg-elevated px-4 py-3 font-mono text-[14.5px] leading-[22px] text-ink outline-none placeholder:text-ink-subtle/55 focus-visible:border-edge focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                />
+              </div>
+
+              <p
+                role="status"
+                className="flex max-w-[70ch] flex-wrap items-center gap-x-4 gap-y-1 text-[14.5px] leading-[22px]"
+              >
+                {inputCheck.valid > 0 && (
+                  <span className="font-medium text-emerald-400">
+                    {inputCheck.valid === 1
+                      ? t("1 binding formatted correctly")
+                      : t("{n} bindings formatted correctly", { n: inputCheck.valid })}
+                  </span>
+                )}
+                {inputCheck.skipped > 0 && (
+                  <span className="text-ink-subtle">
+                    {inputCheck.skipped === 1
+                      ? t("1 line skipped (unrecognized format or command)")
+                      : t("{n} lines skipped (unrecognized format or command)", {
+                          n: inputCheck.skipped,
+                        })}
+                  </span>
+                )}
+                {inputCheck.valid === 0 && inputCheck.skipped === 0 && (
+                  <span className="text-ink-subtle">
+                    {t("No custom bindings defined. Harbor uses default hotkeys.")}
+                  </span>
+                )}
+              </p>
+
+              <div className="flex flex-col">
+                <button
+                  type="button"
+                  onClick={() => setShowInputCompiled((v) => !v)}
+                  aria-expanded={showInputCompiled}
+                  className="flex min-h-11 w-fit items-center gap-2 text-start text-[14.5px] font-medium leading-[22px] text-ink-muted transition-colors hover:text-ink"
+                >
+                  <ChevronDown
+                    size={18}
+                    className={`shrink-0 transition-transform duration-200 ${
+                      showInputCompiled ? "rotate-180" : ""
+                    }`}
+                  />
+                  {t("View generated input options")}
+                </button>
+                {showInputCompiled && (
+                  <pre className="mt-1.5 overflow-x-auto whitespace-pre-wrap rounded-[10px] bg-elevated px-4 py-3 font-mono text-[13.5px] leading-[20px] text-ink-muted border border-edge-soft/50">
+                    {settings.mpvInputConf?.trim()
+                      ? settings.mpvInputConf
+                      : `# Example input configuration (input.conf):
 SPACE cycle pause
 RIGHT seek 5
 UP add volume 2`}
-              </pre>
-            )}
-          </div>
-        </Section>
-
-        {/* ------------------------------------------------------------- */}
-        {/* 3. GLSL SHADERS                                               */}
-        {/* ------------------------------------------------------------- */}
-        <Section
-          title={t("GLSL Shaders")}
-          subtitle={t(
-            "Add and manage custom GLSL shader paths, one per line. Use 'Add Shader' to browse.",
-          )}
-        >
-          {isLocked && (
-            <div className="flex items-center gap-1.5 text-[12.5px] font-medium text-ink-subtle">
-              <Lock size={13} strokeWidth={2.4} className="shrink-0 text-ink-subtle" />
-              <span>{t("Available only when using the MPV video engine.")}</span>
-            </div>
-          )}
-          <div className="flex flex-col gap-2 rounded-xl border border-edge-soft bg-elevated/60 p-3">
-            {(settings.customGlslShaders || []).length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-6 text-center text-ink-subtle">
-                <FileCode size={28} className="mb-2 opacity-40 text-ink-muted" />
-                <p className="text-[13.5px]">{t("No custom GLSL shaders added yet.")}</p>
-                <p className="text-[12px] opacity-75">
-                  {t("Click '+ Add Shader' below to import your .glsl or .hook shaders.")}
-                </p>
+                  </pre>
+                )}
               </div>
-            ) : (
-              (settings.customGlslShaders || []).map((shader) => (
-                <div
-                  key={shader.id}
-                  className="flex items-center justify-between gap-3 rounded-lg border border-edge-soft/60 bg-surface/80 px-3.5 py-2.5 transition-colors hover:border-edge"
-                >
-                  {/* Switch & Title */}
-                  <div className="flex items-center gap-3 truncate">
-                    {/* Native Harbor Toggle Switch */}
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={shader.enabled}
-                      onClick={() => handleToggleShader(shader.id, !shader.enabled)}
-                      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
-                        shader.enabled ? "bg-ink" : "bg-edge"
-                      }`}
-                    >
-                      <span
-                        className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-canvas shadow ring-0 transition duration-200 ${
-                          shader.enabled ? "translate-x-4 rtl:-translate-x-4" : "translate-x-0"
-                        }`}
-                      />
-                    </button>
+            </Section>
 
-                    <div className="flex flex-col truncate" title={shader.path}>
-                      <span className="font-mono text-[13.5px] font-semibold text-ink truncate">
-                        {shader.name}
-                      </span>
-                      <span className="text-[11px] text-ink-subtle truncate max-w-[420px]">
-                        {shader.path}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Actions: Edit & Remove */}
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    {missingItemIds.has(shader.id) && (
-                      <div
-                        className="flex h-8 w-8 items-center justify-center rounded-lg text-rose-500 bg-rose-500/10 cursor-help"
-                        title={t(
-                          "This shader file could not be found at its saved path. It may have been moved or deleted, causing mpv to fail to load it.",
-                        )}
-                      >
-                        <AlertCircle size={15} className="shrink-0 text-rose-500" />
-                      </div>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setEditingItem({ item: shader, type: "shader" })}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted transition hover:bg-surface hover:text-ink"
-                      title={t("Edit shader code")}
-                    >
-                      <Edit3 size={15} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setRemovingItem({ item: shader, type: "shader" })}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted transition hover:bg-rose-500/20 hover:text-rose-400"
-                      title={t("Remove shader from Harbor")}
-                    >
-                      <Trash2 size={15} />
-                    </button>
-                  </div>
-                </div>
-              ))
-            )}
-
-            {/* Add Shader Button */}
-            <div className="pt-1">
-              <button
-                type="button"
-                onClick={handleAddShader}
-                className="flex items-center gap-2 rounded-lg bg-surface/90 border border-edge px-3.5 py-2 text-[13px] font-semibold text-ink transition hover:bg-accent/15 hover:text-accent hover:border-accent/40"
-              >
-                <Plus size={15} strokeWidth={2.5} />
-                <span>{t("Add Shader")}</span>
-              </button>
-            </div>
-          </div>
-
-          <div className="flex flex-col">
-            <button
-              type="button"
-              onClick={() => setShowShaderCompiled((v) => !v)}
-              aria-expanded={showShaderCompiled}
-              className="flex min-h-11 w-fit items-center gap-2 text-start text-[14.5px] font-medium leading-[22px] text-ink-muted transition-colors hover:text-ink"
+            {/* ------------------------------------------------------------- */}
+            {/* 3. GLSL SHADERS                                               */}
+            {/* ------------------------------------------------------------- */}
+            <Section
+              title={t("GLSL Shaders")}
+              subtitle={t(
+                "Add and manage custom GLSL shader paths, one per line. Use 'Add Shader' to browse.",
+              )}
             >
-              <ChevronDown
-                size={18}
-                className={`shrink-0 transition-transform duration-200 ${
-                  showShaderCompiled ? "rotate-180" : ""
-                }`}
-              />
-              {t("View generated shader options")}
-            </button>
-            {showShaderCompiled && (
-              <pre className="mt-1.5 overflow-x-auto whitespace-pre-wrap rounded-[10px] bg-elevated px-4 py-3 font-mono text-[13.5px] leading-[20px] text-ink-muted border border-edge-soft/50">
-                {customShadersMpvLines(settings) || t("# No custom shaders enabled")}
-              </pre>
-            )}
-          </div>
-        </Section>
+              {isLocked && (
+                <div className="flex items-center gap-1.5 text-[12.5px] font-medium text-ink-subtle">
+                  <Lock size={13} strokeWidth={2.4} className="shrink-0 text-ink-subtle" />
+                  <span>{t("Available only when using the MPV video engine.")}</span>
+                </div>
+              )}
+              <div className="flex flex-col gap-2 rounded-xl border border-edge-soft bg-elevated/60 p-3">
+                {(settings.customGlslShaders || []).length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-6 text-center text-ink-subtle">
+                    <FileCode size={28} className="mb-2 opacity-40 text-ink-muted" />
+                    <p className="text-[13.5px]">{t("No custom GLSL shaders added yet.")}</p>
+                    <p className="text-[12px] opacity-75">
+                      {t("Click '+ Add Shader' below to import your .glsl or .hook shaders.")}
+                    </p>
+                  </div>
+                ) : (
+                  (settings.customGlslShaders || []).map((shader) => (
+                    <div
+                      key={shader.id}
+                      className="flex items-center justify-between gap-3 rounded-lg border border-edge-soft/60 bg-surface/80 px-3.5 py-2.5 transition-colors hover:border-edge"
+                    >
+                      {/* Switch & Title */}
+                      <div className="flex items-center gap-3 truncate">
+                        {/* Native Harbor Toggle Switch */}
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={shader.enabled}
+                          onClick={() => handleToggleShader(shader.id, !shader.enabled)}
+                          className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+                            shader.enabled ? "bg-ink" : "bg-edge"
+                          }`}
+                        >
+                          <span
+                            className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-canvas shadow ring-0 transition duration-200 ${
+                              shader.enabled ? "translate-x-4 rtl:-translate-x-4" : "translate-x-0"
+                            }`}
+                          />
+                        </button>
 
-        {/* ------------------------------------------------------------- */}
-        {/* 4. LUA SCRIPTS                                                */}
-        {/* ------------------------------------------------------------- */}
-        <Section
-          title={t("Lua Scripts")}
-          subtitle={t(
-            "Manage custom Lua scripts to extend player functionality. Scripts load when playback starts or restarts.",
-          )}
-        >
-          {isLocked && (
-            <div className="flex items-center gap-1.5 text-[12.5px] font-medium text-ink-subtle">
-              <Lock size={13} strokeWidth={2.4} className="shrink-0 text-ink-subtle" />
-              <span>{t("Available only when using the MPV video engine.")}</span>
-            </div>
-          )}
-          <div className="flex flex-col gap-2 rounded-xl border border-edge-soft bg-elevated/60 p-3">
-            {(settings.customMpvScripts || []).length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-6 text-center text-ink-subtle">
-                <FileCode size={28} className="mb-2 opacity-40 text-ink-muted" />
-                <p className="text-[13.5px]">{t("No custom Lua scripts added yet.")}</p>
-                <p className="text-[12px] opacity-75">
-                  {t("Click '+ Add Script' below to import your .lua or .js player scripts.")}
-                </p>
+                        <div className="flex flex-col truncate" title={shader.path}>
+                          <span className="font-mono text-[13.5px] font-semibold text-ink truncate">
+                            {shader.name}
+                          </span>
+                          <span className="text-[11px] text-ink-subtle truncate max-w-[420px]">
+                            {shader.path}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Actions: Edit & Remove */}
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {missingItemIds.has(shader.id) && (
+                          <div
+                            className="flex h-8 w-8 items-center justify-center rounded-lg text-rose-500 bg-rose-500/10 cursor-help"
+                            title={t(
+                              "This shader file could not be found at its saved path. It may have been moved or deleted, causing mpv to fail to load it.",
+                            )}
+                          >
+                            <AlertCircle size={15} className="shrink-0 text-rose-500" />
+                          </div>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setEditingItem({ item: shader, type: "shader" })}
+                          className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted transition hover:bg-surface hover:text-ink"
+                          title={t("Edit shader code")}
+                        >
+                          <Edit3 size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setRemovingItem({ item: shader, type: "shader" })}
+                          className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted transition hover:bg-rose-500/20 hover:text-rose-400"
+                          title={t("Remove shader from Harbor")}
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+
+                {/* Add Shader Button */}
+                <div className="pt-1">
+                  <button
+                    type="button"
+                    onClick={handleAddShader}
+                    className="flex items-center gap-2 rounded-lg bg-surface/90 border border-edge px-3.5 py-2 text-[13px] font-semibold text-ink transition hover:bg-accent/15 hover:text-accent hover:border-accent/40"
+                  >
+                    <Plus size={15} strokeWidth={2.5} />
+                    <span>{t("Add Shader")}</span>
+                  </button>
+                </div>
               </div>
-            ) : (
-              (settings.customMpvScripts || []).map((script) => (
-                <div
-                  key={script.id}
-                  className="flex items-center justify-between gap-3 rounded-lg border border-edge-soft/60 bg-surface/80 px-3.5 py-2.5 transition-colors hover:border-edge"
+
+              <div className="flex flex-col">
+                <button
+                  type="button"
+                  onClick={() => setShowShaderCompiled((v) => !v)}
+                  aria-expanded={showShaderCompiled}
+                  className="flex min-h-11 w-fit items-center gap-2 text-start text-[14.5px] font-medium leading-[22px] text-ink-muted transition-colors hover:text-ink"
                 >
-                  {/* Switch & Title */}
-                  <div className="flex items-center gap-3 truncate">
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={script.enabled}
-                      onClick={() => handleToggleScript(script.id, !script.enabled)}
-                      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
-                        script.enabled ? "bg-ink" : "bg-edge"
-                      }`}
-                    >
-                      <span
-                        className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-canvas shadow ring-0 transition duration-200 ${
-                          script.enabled ? "translate-x-4 rtl:-translate-x-4" : "translate-x-0"
-                        }`}
-                      />
-                    </button>
+                  <ChevronDown
+                    size={18}
+                    className={`shrink-0 transition-transform duration-200 ${
+                      showShaderCompiled ? "rotate-180" : ""
+                    }`}
+                  />
+                  {t("View generated shader options")}
+                </button>
+                {showShaderCompiled && (
+                  <pre className="mt-1.5 overflow-x-auto whitespace-pre-wrap rounded-[10px] bg-elevated px-4 py-3 font-mono text-[13.5px] leading-[20px] text-ink-muted border border-edge-soft/50">
+                    {customShadersMpvLines(settings) || t("# No custom shaders enabled")}
+                  </pre>
+                )}
+              </div>
+            </Section>
 
-                    <div className="flex flex-col truncate" title={script.path}>
-                      <span className="font-mono text-[13.5px] font-semibold text-ink truncate">
-                        {script.name}
-                      </span>
-                      <span className="text-[11px] text-ink-subtle truncate max-w-[420px]">
-                        {script.path}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Actions: Edit & Remove */}
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    {missingItemIds.has(script.id) && (
-                      <div
-                        className="flex h-8 w-8 items-center justify-center rounded-lg text-rose-500 bg-rose-500/10 cursor-help"
-                        title={t(
-                          "This script file could not be found at its saved path. It may have been moved or deleted, causing mpv to fail to load it.",
-                        )}
-                      >
-                        <AlertCircle size={15} className="shrink-0 text-rose-500" />
-                      </div>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setEditingItem({ item: script, type: "script" })}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted transition hover:bg-surface hover:text-ink"
-                      title={t("Edit script code")}
-                    >
-                      <Edit3 size={15} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setRemovingItem({ item: script, type: "script" })}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted transition hover:bg-rose-500/20 hover:text-rose-400"
-                      title={t("Remove script from Harbor")}
-                    >
-                      <Trash2 size={15} />
-                    </button>
-                  </div>
-                </div>
-              ))
-            )}
-
-            {/* Add Script Button */}
-            <div className="pt-1">
-              <button
-                type="button"
-                onClick={handleAddScript}
-                className="flex items-center gap-2 rounded-lg bg-surface/90 border border-edge px-3.5 py-2 text-[13px] font-semibold text-ink transition hover:bg-accent/15 hover:text-accent hover:border-accent/40"
-              >
-                <Plus size={15} strokeWidth={2.5} />
-                <span>{t("Add Script")}</span>
-              </button>
-            </div>
-          </div>
-
-          <div className="flex flex-col">
-            <button
-              type="button"
-              onClick={() => setShowScriptCompiled((v) => !v)}
-              aria-expanded={showScriptCompiled}
-              className="flex min-h-11 w-fit items-center gap-2 text-start text-[14.5px] font-medium leading-[22px] text-ink-muted transition-colors hover:text-ink"
+            {/* ------------------------------------------------------------- */}
+            {/* 4. LUA SCRIPTS                                                */}
+            {/* ------------------------------------------------------------- */}
+            <Section
+              title={t("Lua Scripts")}
+              subtitle={t(
+                "Manage custom Lua scripts to extend player functionality. Scripts load when playback starts or restarts.",
+              )}
             >
-              <ChevronDown
-                size={18}
-                className={`shrink-0 transition-transform duration-200 ${
-                  showScriptCompiled ? "rotate-180" : ""
-                }`}
-              />
-              {t("View generated script options")}
-            </button>
-            {showScriptCompiled && (
-              <pre className="mt-1.5 overflow-x-auto whitespace-pre-wrap rounded-[10px] bg-elevated px-4 py-3 font-mono text-[13.5px] leading-[20px] text-ink-muted border border-edge-soft/50">
-                {customScriptsMpvLines(settings) || t("# No custom scripts enabled")}
-              </pre>
-            )}
-          </div>
-        </Section>
+              {isLocked && (
+                <div className="flex items-center gap-1.5 text-[12.5px] font-medium text-ink-subtle">
+                  <Lock size={13} strokeWidth={2.4} className="shrink-0 text-ink-subtle" />
+                  <span>{t("Available only when using the MPV video engine.")}</span>
+                </div>
+              )}
+              <div className="flex flex-col gap-2 rounded-xl border border-edge-soft bg-elevated/60 p-3">
+                {(settings.customMpvScripts || []).length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-6 text-center text-ink-subtle">
+                    <FileCode size={28} className="mb-2 opacity-40 text-ink-muted" />
+                    <p className="text-[13.5px]">{t("No custom Lua scripts added yet.")}</p>
+                    <p className="text-[12px] opacity-75">
+                      {t("Click '+ Add Script' below to import your .lua or .js player scripts.")}
+                    </p>
+                  </div>
+                ) : (
+                  (settings.customMpvScripts || []).map((script) => (
+                    <div
+                      key={script.id}
+                      className="flex items-center justify-between gap-3 rounded-lg border border-edge-soft/60 bg-surface/80 px-3.5 py-2.5 transition-colors hover:border-edge"
+                    >
+                      {/* Switch & Title */}
+                      <div className="flex items-center gap-3 truncate">
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={script.enabled}
+                          onClick={() => handleToggleScript(script.id, !script.enabled)}
+                          className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+                            script.enabled ? "bg-ink" : "bg-edge"
+                          }`}
+                        >
+                          <span
+                            className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-canvas shadow ring-0 transition duration-200 ${
+                              script.enabled ? "translate-x-4 rtl:-translate-x-4" : "translate-x-0"
+                            }`}
+                          />
+                        </button>
+
+                        <div className="flex flex-col truncate" title={script.path}>
+                          <span className="font-mono text-[13.5px] font-semibold text-ink truncate">
+                            {script.name}
+                          </span>
+                          <span className="text-[11px] text-ink-subtle truncate max-w-[420px]">
+                            {script.path}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Actions: Edit & Remove */}
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {missingItemIds.has(script.id) && (
+                          <div
+                            className="flex h-8 w-8 items-center justify-center rounded-lg text-rose-500 bg-rose-500/10 cursor-help"
+                            title={t(
+                              "This script file could not be found at its saved path. It may have been moved or deleted, causing mpv to fail to load it.",
+                            )}
+                          >
+                            <AlertCircle size={15} className="shrink-0 text-rose-500" />
+                          </div>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setEditingItem({ item: script, type: "script" })}
+                          className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted transition hover:bg-surface hover:text-ink"
+                          title={t("Edit script code")}
+                        >
+                          <Edit3 size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setRemovingItem({ item: script, type: "script" })}
+                          className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted transition hover:bg-rose-500/20 hover:text-rose-400"
+                          title={t("Remove script from Harbor")}
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+
+                {/* Add Script Button */}
+                <div className="pt-1">
+                  <button
+                    type="button"
+                    onClick={handleAddScript}
+                    className="flex items-center gap-2 rounded-lg bg-surface/90 border border-edge px-3.5 py-2 text-[13px] font-semibold text-ink transition hover:bg-accent/15 hover:text-accent hover:border-accent/40"
+                  >
+                    <Plus size={15} strokeWidth={2.5} />
+                    <span>{t("Add Script")}</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-col">
+                <button
+                  type="button"
+                  onClick={() => setShowScriptCompiled((v) => !v)}
+                  aria-expanded={showScriptCompiled}
+                  className="flex min-h-11 w-fit items-center gap-2 text-start text-[14.5px] font-medium leading-[22px] text-ink-muted transition-colors hover:text-ink"
+                >
+                  <ChevronDown
+                    size={18}
+                    className={`shrink-0 transition-transform duration-200 ${
+                      showScriptCompiled ? "rotate-180" : ""
+                    }`}
+                  />
+                  {t("View generated script options")}
+                </button>
+                {showScriptCompiled && (
+                  <pre className="mt-1.5 overflow-x-auto whitespace-pre-wrap rounded-[10px] bg-elevated px-4 py-3 font-mono text-[13.5px] leading-[20px] text-ink-muted border border-edge-soft/50">
+                    {customScriptsMpvLines(settings) || t("# No custom scripts enabled")}
+                  </pre>
+                )}
+              </div>
+            </Section>
+          </>
+        )}
       </div>
 
       {/* ------------------------------------------------------------- */}

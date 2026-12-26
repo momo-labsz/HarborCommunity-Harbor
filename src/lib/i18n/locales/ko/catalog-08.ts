@@ -105,7 +105,6 @@ const catalog08: Record<string, string> = {
   "Recommendations are temporarily unavailable.": "추천을 일시적으로 이용할 수 없습니다.",
   Recommended: "추천",
   "Recommended eBooks": "추천 eBook",
-  "Recommended for You": "회원님을 위한 추천",
   "Recommended for you": "회원님을 위한 추천",
   Reconfigure: "재설정",
   Reconnecting: "다시 연결하는 중",
@@ -263,9 +262,9 @@ const catalog08: Record<string, string> = {
   "Remove this folder and its {n} items? Files on your disk are not deleted.":
     "이 폴더와 항목 {n}개를 제거할까요? 디스크의 파일은 삭제되지 않습니다.",
   "Remove this folder and its {n} items? Files on your disk are not deleted.#few":
-    "이 폴더와 항목 {n}개를 삭제할까요? 디스크의 파일은 삭제되지 않습니다.#few",
+    "이 폴더와 항목 {n}개를 삭제할까요? 디스크의 파일은 삭제되지 않습니다.",
   "Remove this folder and its {n} items? Files on your disk are not deleted.#one":
-    "이 폴더와 항목 {n}개를 삭제할까요? 디스크의 파일은 삭제되지 않습니다.#one",
+    "이 폴더와 항목 {n}개를 삭제할까요? 디스크의 파일은 삭제되지 않습니다.",
   "Remove your community photo": "내 커뮤니티 사진 제거",
   "Remove {alias}": "{alias} 삭제",
   "Remove {font}": "{font} 제거",
@@ -275,9 +274,9 @@ const catalog08: Record<string, string> = {
   "Remove {n} items from your library? Files on your disk are not deleted.":
     "라이브러리에서 {n}개 항목을 제거하시겠습니까? 디스크의 파일은 삭제되지 않습니다.",
   "Remove {n} items from your library? Files on your disk are not deleted.#few":
-    "라이브러리에서 항목 {n}개를 삭제할까요? 디스크의 파일은 삭제되지 않습니다.#few",
+    "라이브러리에서 항목 {n}개를 삭제할까요? 디스크의 파일은 삭제되지 않습니다.",
   "Remove {n} items from your library? Files on your disk are not deleted.#one":
-    "라이브러리에서 항목 {n}개를 삭제할까요? 디스크의 파일은 삭제되지 않습니다.#one",
+    "라이브러리에서 항목 {n}개를 삭제할까요? 디스크의 파일은 삭제되지 않습니다.",
   "Remove {query}": "{query} 삭제",
   "Remove?": "삭제할까요?",
   Removed: "삭제됨",
@@ -495,11 +494,11 @@ const catalog08: Record<string, string> = {
   "Rising Stars": "떠오르는 스타",
   "Rising star": "라이징 스타",
   "Rising · +{n} star in 24h": "급상승 · 24시간 동안 별 +{n}개",
-  "Rising · +{n} star in 24h#few": "급상승 · 24시간 동안 스타 +{n}개#few",
-  "Rising · +{n} star in 24h#one": "급상승 · 24시간 동안 스타 +{n}개#one",
+  "Rising · +{n} star in 24h#few": "급상승 · 24시간 동안 스타 +{n}개",
+  "Rising · +{n} star in 24h#one": "급상승 · 24시간 동안 스타 +{n}개",
   "Rising · +{n} stars in 24h": "급상승 · 24시간 동안 별 +{n}개",
-  "Rising · +{n} stars in 24h#few": "급상승 · 24시간 동안 스타 +{n}개#few",
-  "Rising · +{n} stars in 24h#one": "급상승 · 24시간 동안 스타 +{n}개#one",
+  "Rising · +{n} stars in 24h#few": "급상승 · 24시간 동안 스타 +{n}개",
+  "Rising · +{n} stars in 24h#one": "급상승 · 24시간 동안 스타 +{n}개",
   "Roku changed its OS to block the built-in Media Player from accepting video from other apps. Media Assistant is a free channel built to take over that job. One-time install on your Roku and casting works.":
     "Roku의 OS 변경으로 내장 Media Player가 다른 앱의 동영상을 수신할 수 없게 되었습니다. Media Assistant는 이 역할을 대신하도록 제작된 무료 채널입니다. Roku에 한 번 설치하면 전송할 수 있습니다.",
   Roles: "역할",
@@ -685,9 +684,9 @@ const catalog08: Record<string, string> = {
   "Saved harbor-anime-diagnostics.txt ({n} entries). Send us that file.":
     "harbor-anime-diagnostics.txt를 저장했습니다({n}개 항목). 해당 파일을 보내 주세요.",
   "Saved harbor-anime-diagnostics.txt ({n} entries). Send us that file.#few":
-    "harbor-anime-diagnostics.txt 저장 완료(항목 {n}개). 이 파일을 보내 주세요.#few",
+    "harbor-anime-diagnostics.txt 저장 완료(항목 {n}개). 이 파일을 보내 주세요.",
   "Saved harbor-anime-diagnostics.txt ({n} entries). Send us that file.#one":
-    "harbor-anime-diagnostics.txt 저장 완료(항목 {n}개). 이 파일을 보내 주세요.#one",
+    "harbor-anime-diagnostics.txt 저장 완료(항목 {n}개). 이 파일을 보내 주세요.",
   "Saved locally. Connect Trakt in Settings to sync.":
     "로컬에 저장되었습니다. 동기화하려면 설정에서 Trakt를 연결하세요.",
   "Saved locally; AniList sync is pending": "기기에 저장됨. AniList 동기화 대기 중",
@@ -717,9 +716,9 @@ const catalog08: Record<string, string> = {
   "Saved {n} entries to {path}. Send us that file.":
     "{n}개 항목을 {path}에 저장했습니다. 해당 파일을 보내 주세요.",
   "Saved {n} entries to {path}. Send us that file.#few":
-    "항목 {n}개를 {path}에 저장했습니다. 이 파일을 보내 주세요.#few",
+    "항목 {n}개를 {path}에 저장했습니다. 이 파일을 보내 주세요.",
   "Saved {n} entries to {path}. Send us that file.#one":
-    "항목 {n}개를 {path}에 저장했습니다. 이 파일을 보내 주세요.#one",
+    "항목 {n}개를 {path}에 저장했습니다. 이 파일을 보내 주세요.",
   "Saved {when} from Harbor {app}.": "Harbor {app}에서 {when}에 저장됨.",
   "Saved {when} from Harbor {app}. Your Stremio sign-in stays as is.":
     "Harbor {app}에서 {when}에 저장되었습니다. Stremio 로그인 상태는 그대로 유지됩니다.",
@@ -863,18 +862,18 @@ const catalog08: Record<string, string> = {
   "Search {language}": "{language} 검색",
   "Search {name}": "{name} 검색",
   "Search {n} EPG channels": "EPG 채널 {n}개 검색",
-  "Search {n} EPG channels#few": "EPG 채널 {n}개 검색#few",
-  "Search {n} EPG channels#one": "EPG 채널 {n}개 검색#one",
+  "Search {n} EPG channels#few": "EPG 채널 {n}개 검색",
+  "Search {n} EPG channels#one": "EPG 채널 {n}개 검색",
   "Search {n} channel": "채널 {n}개 검색",
   "Search {n} channels": "채널 {n}개 검색",
-  "Search {n} channels#few": "채널 {n}개 검색#few",
-  "Search {n} channels#one": "채널 {n}개 검색#one",
+  "Search {n} channels#few": "채널 {n}개 검색",
+  "Search {n} channels#one": "채널 {n}개 검색",
   "Search {n} favorite": "즐겨찾기 {n}개 검색",
-  "Search {n} favorite#few": "즐겨찾기 {n}개 검색#few",
-  "Search {n} favorite#one": "즐겨찾기 {n}개 검색#one",
+  "Search {n} favorite#few": "즐겨찾기 {n}개 검색",
+  "Search {n} favorite#one": "즐겨찾기 {n}개 검색",
   "Search {n} favorites": "즐겨찾기 {n}개 검색",
-  "Search {n} favorites#few": "즐겨찾기 {n}개 검색#few",
-  "Search {n} favorites#one": "즐겨찾기 {n}개 검색#one",
+  "Search {n} favorites#few": "즐겨찾기 {n}개 검색",
+  "Search {n} favorites#one": "즐겨찾기 {n}개 검색",
   "Searches and streams directly off Easynews. No debrid needed. Just your Easynews login.":
     "Easynews에서 직접 검색하고 스트리밍합니다. 디브리드는 필요하지 않습니다. Easynews 로그인 정보만 있으면 됩니다.",
   "Searches when you stop typing": "입력을 멈추면 검색",
@@ -886,8 +885,8 @@ const catalog08: Record<string, string> = {
   "Searching works without a key. A key lets Harbor line subtitles up with the audio automatically.":
     "키 없이도 검색할 수 있습니다. 키가 있으면 Harbor가 자막을 오디오에 맞춰 자동으로 동기화합니다.",
   "Searching {count} sources…": "소스 {count}개 검색 중…",
-  "Searching {count} sources…#few": "소스 {count}개 검색 중…#few",
-  "Searching {count} sources…#one": "소스 {count}개 검색 중…#one",
+  "Searching {count} sources…#few": "소스 {count}개 검색 중…",
+  "Searching {count} sources…#one": "소스 {count}개 검색 중…",
   "Searching...": "검색 중...",
   "Searching…": "검색 중…",
   Season: "시즌",

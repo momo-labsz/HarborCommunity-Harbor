@@ -23,8 +23,6 @@ const settingsFill: Record<string, string> = {
   "Harbor times out-of-sync subtitles to the audio for you, on any external subtitle. It works on the mpv player and leaves embedded tracks alone, since those are already in sync.":
     "Harbor сам подгоняет под звук любые внешние субтитры, которые идут не в такт. Работает в плеере mpv; встроенные дорожки не трогает, они и так синхронны.",
   "Auto-sync subtitles": "Синхронизировать субтитры автоматически",
-  "When a subtitle runs early or late, Harbor measures the speech and corrects the timing on its own. Off by default.":
-    "Если субтитры спешат или отстают, Harbor измеряет речь и сам исправляет тайминг. По умолчанию выключено.",
   "Let structural tiers auto-apply": "Разрешить автоприменение структурных уровней",
   "Identity matches from content hashing and the community database always apply on their own. Timing worked out from the audio only offers a fix until it has earned trust. Turn this on to let those audio-derived fixes apply automatically too.":
     "Точные совпадения по хешу содержимого и по базе сообщества применяются автоматически всегда. Тайминг, вычисленный из звука, только предлагает исправление, пока не заслужит доверия. Включите, чтобы такие исправления по звуку тоже применялись автоматически.",

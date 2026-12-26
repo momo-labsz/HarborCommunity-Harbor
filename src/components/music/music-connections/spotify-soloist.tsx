@@ -1,3 +1,4 @@
+import { useT } from "@/lib/i18n";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { confirmAction } from "@/lib/confirm-action";
@@ -45,6 +46,7 @@ export function SpotifySoloistSetup({
   renderLibrespotSetup?: () => ReactNode;
   renderAfterSetup?: (engine: SoloistStatus["preferredEngine"] | null) => ReactNode;
 }) {
+  const t = useT();
   const [status, setStatus] = useState<SoloistStatus | null>(null);
   const [path, setPath] = useState("");
   const [key, setKey] = useState("");
@@ -109,10 +111,11 @@ export function SpotifySoloistSetup({
       if (!remote && status.preferredEngine === engine) return;
       if (remote) {
         const accepted = await confirmAction({
-          title: "Switch Spotify playback output",
-          message:
+          title: t("Switch Spotify playback output"),
+          message: t(
             "Switching to local playback may pause music on the selected Spotify Connect device. Continue?",
-          confirmLabel: "Switch to this device",
+          ),
+          confirmLabel: t("Switch to this device"),
         });
         if (!accepted) return;
       }
@@ -122,7 +125,9 @@ export function SpotifySoloistSetup({
       await refresh();
       setEngineMessage(
         remote
-          ? "Output switched to this device. Playback on the previous Spotify device may have paused."
+          ? t(
+              "Output switched to this device. Playback on the previous Spotify device may have paused.",
+            )
           : "",
       );
       window.dispatchEvent(new Event("harbor:spotify-playback-target-changed"));
@@ -137,14 +142,14 @@ export function SpotifySoloistSetup({
     act(async () => {
       await configureSoloist(path.trim() || undefined, key.trim() || undefined);
       setKey("");
-    }, "Soloist settings saved.");
+    }, t("Soloist settings saved."));
 
   const selectFile = async () => {
     try {
       const selected = await open({
         multiple: false,
         directory: false,
-        title: "Choose Spotify Soloist executable",
+        title: t("Choose Spotify Soloist executable"),
       });
       if (typeof selected === "string") setPath(displayExecutablePath(selected));
     } catch (cause) {
@@ -155,11 +160,13 @@ export function SpotifySoloistSetup({
   return (
     <>
       <section className="border-t border-edge-soft bg-elevated/25 px-5 py-4">
-        <h4 className="text-[13px] font-semibold leading-6 text-ink">Spotify playback engine</h4>
+        <h4 className="text-[13px] font-semibold leading-6 text-ink">
+          {t("Spotify playback engine")}
+        </h4>
         <p className="mt-1 max-w-3xl text-[12px] leading-5 text-ink-muted">
-          Choose how Harbor plays Spotify on this device. Changes take effect on the next track. If
-          a remote Spotify Connect device is selected, Harbor asks before changing its output. Your
-          Librespot pairing is retained.
+          {t(
+            "Choose how Harbor plays Spotify on this device. Changes take effect on the next track. If a remote Spotify Connect device is selected, Harbor asks before changing its output. Your Librespot pairing is retained.",
+          )}
         </p>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           {(["soloist", "librespot"] as const).map((engine) => (
@@ -179,7 +186,7 @@ export function SpotifySoloistSetup({
                 <span>{engine === "librespot" ? "Librespot" : "Soloist"}</span>
                 {engine === "soloist" && (
                   <span className="rounded-full border border-edge-soft bg-elevated/50 px-2 py-0.5 text-[10px] font-medium text-ink-muted">
-                    Recommended
+                    {t("Recommended")}
                   </span>
                 )}
               </span>
@@ -194,15 +201,16 @@ export function SpotifySoloistSetup({
               role="status"
               aria-live="polite"
             >
-              Currently playing through{" "}
-              {status.activePlaybackEngine === "soloist" ? "Soloist" : "Librespot"}. Switches on
-              next track.
+              {t("Currently playing through {engine}. Switches on next track.", {
+                engine: status.activePlaybackEngine === "soloist" ? "Soloist" : "Librespot",
+              })}
             </p>
           )}
         {status?.preferredEngine === "soloist" && (
           <p className="mt-2 text-[12px] leading-5 text-ink-muted">
-            Harbor uses Soloist's single-track mode for local playback so Harbor's queue stays in
-            control. This playback instance won't appear as a separate Spotify Connect device.
+            {t(
+              "Harbor uses Soloist's single-track mode for local playback so Harbor's queue stays in control. This playback instance won't appear as a separate Spotify Connect device.",
+            )}
           </p>
         )}
         {engineMessage && (
@@ -223,7 +231,7 @@ export function SpotifySoloistSetup({
             open={status?.preferredEngine === "soloist" ? true : undefined}
           >
             <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-md py-1 text-[13px] font-semibold text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
-              Configure Spotify Soloist
+              {t("Configure Spotify Soloist")}
               <ChevronDown
                 size={16}
                 aria-hidden="true"
@@ -231,11 +239,13 @@ export function SpotifySoloistSetup({
               />
             </summary>
             <p className="mt-3 max-w-3xl text-[12px] leading-5 text-ink-muted">
-              Spotify requires every listener to download Soloist and generate their own API key.
-              Harbor does not ship its executable. Soloist pairing is separate from Spotify account
-              authorization and requires a Premium account. Start pairing mode, then select{" "}
-              <strong>Harbor Soloist</strong> from Spotify Connect in the official Spotify app on
-              the same network. Soloist exits automatically once its session has been saved.
+              {t(
+                "Spotify requires every listener to download Soloist and generate their own API key. Harbor does not ship its executable. Soloist pairing is separate from Spotify account authorization and requires a Premium account. Start pairing mode, then select",
+              )}{" "}
+              <strong>Harbor Soloist</strong>{" "}
+              {t(
+                "from Spotify Connect in the official Spotify app on the same network. Soloist exits automatically once its session has been saved.",
+              )}
             </p>
             <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-[12px]">
               <button
@@ -243,25 +253,25 @@ export function SpotifySoloistSetup({
                 className="font-medium text-ink-muted underline decoration-edge underline-offset-4 transition-colors hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                 onClick={() => void openUrl(DOWNLOAD_URL)}
               >
-                Official Soloist downloads
+                {t("Official Soloist downloads")}
               </button>
               <button
                 type="button"
                 className="font-medium text-ink-muted underline decoration-edge underline-offset-4 transition-colors hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                 onClick={() => void openUrl(KEY_URL)}
               >
-                Spotify developer dashboard
+                {t("Spotify developer dashboard")}
               </button>
             </div>
             <div className="mt-4 grid gap-3">
               <label className="music-connect-field grid gap-1.5">
-                <span className={LABEL}>Extracted Soloist executable</span>
+                <span className={LABEL}>{t("Extracted Soloist executable")}</span>
                 <span className="flex gap-2">
                   <input
                     className={FIELD}
                     value={path}
                     onChange={(e) => setPath(e.target.value)}
-                    placeholder="Path to soloist.exe / soloist"
+                    placeholder={t("Path to soloist.exe / soloist")}
                     dir="ltr"
                     spellCheck={false}
                     title={path}
@@ -272,14 +282,14 @@ export function SpotifySoloistSetup({
                     onClick={() => void selectFile()}
                     className={BUTTON}
                   >
-                    Browse
+                    {t("Browse")}
                   </button>
                 </span>
               </label>
               <label className="music-connect-field grid gap-1.5">
                 <span className={LABEL}>
-                  Personal Soloist API key{" "}
-                  {status?.keyConfigured ? "(saved; enter a new key only to replace)" : ""}
+                  {t("Personal Soloist API key")}{" "}
+                  {status?.keyConfigured ? t("(saved; enter a new key only to replace)") : ""}
                 </span>
                 <input
                   className={FIELD}
@@ -289,8 +299,8 @@ export function SpotifySoloistSetup({
                   onChange={(e) => setKey(e.target.value)}
                   placeholder={
                     status?.keyConfigured
-                      ? "Key stored securely"
-                      : "Paste your personal Soloist API key"
+                      ? t("Key stored securely")
+                      : t("Paste your personal Soloist API key")
                   }
                 />
               </label>
@@ -301,7 +311,7 @@ export function SpotifySoloistSetup({
                   className={BUTTON}
                   onClick={() => void save()}
                 >
-                  Save setup
+                  {t("Save setup")}
                 </button>
                 {status?.running ? (
                   <button
@@ -310,7 +320,7 @@ export function SpotifySoloistSetup({
                     className={BUTTON}
                     onClick={() => void act(stopSoloist)}
                   >
-                    {status.pairingState === "pairing" ? "Cancel pairing" : "Stop Soloist"}
+                    {status.pairingState === "pairing" ? t("Cancel pairing") : t("Stop Soloist")}
                   </button>
                 ) : (
                   <button
@@ -319,7 +329,7 @@ export function SpotifySoloistSetup({
                     className={BUTTON}
                     onClick={() => void act(startSoloist)}
                   >
-                    {status?.pairingState === "paired" ? "Pair again" : "Start pairing mode"}
+                    {status?.pairingState === "paired" ? t("Pair again") : t("Start pairing mode")}
                   </button>
                 )}
                 <button
@@ -328,7 +338,7 @@ export function SpotifySoloistSetup({
                   className={BUTTON}
                   onClick={() => void act(refresh)}
                 >
-                  Refresh status
+                  {t("Refresh status")}
                 </button>
               </div>
               <p
@@ -345,29 +355,33 @@ export function SpotifySoloistSetup({
                   }
                 />
                 {status?.activeInHarbor
-                  ? "Harbor is using Soloist"
+                  ? t("Harbor is using Soloist")
                   : !status
-                    ? "Checking Soloist..."
+                    ? t("Checking Soloist...")
                     : status.pairingState === "pairing"
-                      ? "Pairing - select Harbor Soloist in the official Spotify app"
+                      ? t("Pairing - select Harbor Soloist in the official Spotify app")
                       : status.pairingState === "failed"
-                        ? "Pairing failed - check the error below"
+                        ? t("Pairing failed - check the error below")
                         : !status.running && status.pairingState === "paired"
-                          ? "Paired - ready for single-track playback"
+                          ? t("Paired - ready for single-track playback")
                           : !status.running && status.keyConfigured && status.executablePath
-                            ? "Session not verified this launch - play if already paired, or start pairing mode"
+                            ? t(
+                                "Session not verified this launch - play if already paired, or start pairing mode",
+                              )
                             : !status.running
-                              ? "Not running"
+                              ? t("Not running")
                               : !status.apiReady
-                                ? "Starting / local API unavailable"
+                                ? t("Starting / local API unavailable")
                                 : status.loggedIn
-                                  ? `Authenticated - ${status.deviceName || "Harbor Soloist"}`
-                                  : "Running - waiting for authentication"}
+                                  ? t("Authenticated - {device}", {
+                                      device: status.deviceName || "Harbor Soloist",
+                                    })
+                                  : t("Running - waiting for authentication")}
               </p>
               {status?.error && <p className="text-[12px] text-ink-muted">{status.error}</p>}
               {status?.visualizerError && (
                 <p role="status" className="text-[12px] text-ink-muted">
-                  Soloist visualizer unavailable: {status.visualizerError}
+                  {t("Soloist visualizer unavailable: {error}", { error: status.visualizerError })}
                 </p>
               )}
               {success && (

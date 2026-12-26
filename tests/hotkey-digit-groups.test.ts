@@ -103,5 +103,5 @@ test("the moved rows add no default that collides with a live one", () => {
 
 test("room keys stay off while the player is open", () => {
   const source = readFileSync(new URL("../src/chrome/tab-hotkeys.tsx", import.meta.url), "utf8");
-  assert.match(source, /settings\.tabHotkeys !== false && !player/);
+  assert.match(source, /settings\.tabHotkeys !== false && !playsInHarbor\(player\)/);
 });

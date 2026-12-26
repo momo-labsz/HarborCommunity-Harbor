@@ -3,6 +3,7 @@ import {
   updateActiveProfileConfig,
   type SaveResult,
 } from "./player-chrome-profiles";
+import { isAndroid, isMobilePhoneLayout } from "./platform";
 import { DEFAULT_PLAYER_ICONS } from "./default-player-icons";
 
 export type PlayerSlot =
@@ -179,6 +180,7 @@ export function isIconReplaceable(id: PlayerControlId): boolean {
 }
 
 export type PlayerChromeConfig = {
+  phoneLayout?: boolean;
   controls: PlayerControlConfig[];
   customIcons?: CustomIconMap;
   panels?: Partial<Record<PanelId, PanelConfig>>;
@@ -201,7 +203,6 @@ const HIDDEN_EXTRAS: PlayerControlConfig[] = [
   { id: "screen-lock", slot: "bottom-right", order: 48, hidden: true },
   { id: "reload-source", slot: "bottom-right", order: 55, hidden: true },
   { id: "restart-server", slot: "bottom-right", order: 56, hidden: true },
-  { id: "edit-layout", slot: "top-right", order: 80, hidden: true },
 ];
 
 export const DEFAULT_DEFAULT_CONFIG: PlayerChromeConfig = {
@@ -239,6 +240,7 @@ export const DEFAULT_DEFAULT_CONFIG: PlayerChromeConfig = {
     { id: "pip", slot: "bottom-right", order: 50 },
     { id: "cast", slot: "bottom-right", order: 60 },
     { id: "fullscreen", slot: "bottom-right", order: 70 },
+    { id: "edit-layout", slot: "top-right", order: 80 },
     ...HIDDEN_EXTRAS,
   ],
   options: {
@@ -281,6 +283,7 @@ export const DEFAULT_STREMIO_CONFIG: PlayerChromeConfig = {
     { id: "cast", slot: "bottom-right", order: 40 },
     { id: "pick-another", slot: "bottom-right", order: 50 },
     { id: "pip", slot: "bottom-right", order: 60 },
+    { id: "edit-layout", slot: "top-right", order: 80, hidden: true },
     ...HIDDEN_EXTRAS,
   ],
   options: {
@@ -379,13 +382,51 @@ export const CONTROL_META: Record<
 
 export type ThemeId = "default" | "stremio";
 
-function baselineFor(theme: ThemeId): PlayerChromeConfig {
-  return theme === "stremio" ? DEFAULT_STREMIO_CONFIG : DEFAULT_DEFAULT_CONFIG;
+const phoneTools: PlayerControlId[] = ["stats", "screenshot", "gif-record", "clip-record", "pip"];
+const desktopOnly = new Set<PlayerControlId>([
+  "window-controls",
+  "fullscreen",
+  "rtx-hdr-toggle",
+  "rtx-vsr-toggle",
+  "hdr-toggle",
+  "anime4k-menu",
+]);
+
+// Older phones imposed these positions on every render. Seed them once so
+// the editor and the player subsequently use the same saved slots.
+export function phonePlayerLayout(config: PlayerChromeConfig): PlayerChromeConfig {
+  if (config.phoneLayout) return config;
+  return {
+    ...config,
+    phoneLayout: true,
+    controls: config.controls.map((c): PlayerControlConfig => {
+      if (desktopOnly.has(c.id)) return { ...c, hidden: true };
+      const index = phoneTools.indexOf(c.id);
+      if (index >= 0) return { ...c, hidden: false, slot: "top-right", order: 100 + index * 10 };
+      if (c.id === "shader-menu") return { ...c, hidden: false, slot: "bottom-right", order: 100 };
+      if (c.id === "edit-layout") return { ...c, hidden: false };
+      return c;
+    }),
+  };
+}
+
+export function phoneControlAvailable(id: PlayerControlId) {
+  return !desktopOnly.has(id);
+}
+
+function forDevice(config: PlayerChromeConfig, theme: ThemeId) {
+  return theme === "default" && isAndroid() && isMobilePhoneLayout()
+    ? phonePlayerLayout(config)
+    : config;
+}
+
+export function baselineFor(theme: ThemeId): PlayerChromeConfig {
+  return forDevice(theme === "stremio" ? DEFAULT_STREMIO_CONFIG : DEFAULT_DEFAULT_CONFIG, theme);
 }
 
 export function readPlayerChromeConfig(theme: ThemeId): PlayerChromeConfig {
   const active = getActiveProfile(theme);
-  return active?.config ?? baselineFor(theme);
+  return active ? forDevice(active.config, theme) : baselineFor(theme);
 }
 
 export function writePlayerChromeConfig(theme: ThemeId, config: PlayerChromeConfig): SaveResult {
@@ -402,11 +443,18 @@ export function resetPlayerChromeConfig(theme: ThemeId): PlayerChromeConfig {
 export function controlsInSlot(
   config: PlayerChromeConfig,
   slot: PlayerSlot,
+  processor = false,
 ): PlayerControlConfig[] {
-  return config.controls
+  const controls = config.controls
     .filter((c) => c.slot === slot && !c.hidden)
     .slice()
     .sort((a, b) => a.order - b.order);
+  // The processor combines Anime4K and shaders in one menu. Respect an
+  // explicitly placed shader button without changing the saved layout.
+  if (!processor || !controls.some((c) => c.id === "anime4k-menu")) return controls;
+  if (config.controls.some((c) => c.id === "shader-menu" && !c.hidden))
+    return controls.filter((c) => c.id !== "anime4k-menu");
+  return controls.map((c) => (c.id === "anime4k-menu" ? { ...c, id: "shader-menu" } : c));
 }
 
 export const PLAYER_CHROME_CHANGED_EVENT = "harbor:player-chrome-changed";

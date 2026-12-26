@@ -12,6 +12,7 @@ import { readMusicPreference, writeMusicPreference } from "../src/lib/music/pref
 import { MusicQueueOrder, queueTrackKey } from "../src/lib/music/queue-order.ts";
 import { dedupeMusicTracks, sameMusicTrack } from "../src/lib/music/track-identity.ts";
 import type { MusicTrack } from "../src/lib/music/types.ts";
+import { oneLibrary } from "./helpers/one-library.ts";
 
 type Preferences = typeof import("../src/lib/music/preferences.ts");
 type Player = typeof import("../src/lib/music/player.ts");
@@ -83,16 +84,16 @@ function player(localStorage: unknown) {
     queue: [track],
   };
   const prefs = preferences(localStorage);
+  const invoke = async (command: string, args: any) => {
+    calls.push({ command, args });
+    if (command === "music_db_init") return bootstrap;
+  };
   const store = load<Player>(
     "src/lib/music/player.ts",
     {
       "@/lib/cast-ownership": { stopCastOwner: async () => {} },
-      "@tauri-apps/api/core": {
-        invoke: async (command: string, args: any) => {
-          calls.push({ command, args });
-          if (command === "music_db_init") return bootstrap;
-        },
-      },
+      "@tauri-apps/api/core": { invoke },
+      "./whose-library": oneLibrary(invoke),
       "@tauri-apps/api/event": { listen: async () => () => {} },
       react: {},
       "./catalog": {},
@@ -164,7 +165,8 @@ function player(localStorage: unknown) {
         pinSourceFor: () => {},
         unpinSourceFor: () => {},
       },
-      "@/lib/platform": { isWindowsDesktop: () => false },
+      "@/lib/platform": { isWindowsDesktop: () => false, usesAndroidMpv: () => false },
+      "./android-engine": {},
       "./queue-order": { MusicQueueOrder, queueTrackKey },
       "./track-identity": { dedupeMusicTracks, sameMusicTrack },
       "./deck-sync": {

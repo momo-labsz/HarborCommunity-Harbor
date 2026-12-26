@@ -438,8 +438,6 @@ const settingsFill: Record<string, string> = {
     "Wenn Esc den Player schließen würde, zuerst eine kurze Bestätigung anzeigen. Dort kannst du „Nicht erneut fragen“ aktivieren, um den Player mit Esc künftig immer zu verlassen.",
   "When Harbor sits idle in the foreground, it drifts through cinematic backdrops with a clock and what's trending. Any movement or key brings you back. Off by default.":
     "Wenn Harbor im Vordergrund inaktiv ist, wechselt es zwischen filmischen Hintergrundbildern mit einer Uhr und aktuellen Trends. Jede Bewegung oder Taste bringt dich zurück. Standardmäßig deaktiviert.",
-  "When a subtitle runs early or late, Harbor measures the speech and corrects the timing on its own. Off by default.":
-    "Wenn Untertitel zu früh oder zu spät erscheinen, analysiert Harbor die Sprache und korrigiert das Timing automatisch. Standardmäßig aus.",
   "When you reopen a show you were already browsing, jump straight back to your spot (usually the episode list) instead of starting at the top. The jump happens before the page shows, so there is no flash.":
     "Wenn du eine Serie erneut öffnest, in der du bereits gestöbert hast, kehrst du direkt zu deiner letzten Position zurück (normalerweise zur Episodenliste), statt wieder ganz oben zu beginnen. Der Sprung erfolgt, bevor die Seite angezeigt wird, sodass nichts kurz aufblitzt.",
   "Where it shows": "Wo es angezeigt wird",

@@ -1,3 +1,4 @@
+import type { WebOsSetupTransport } from "./webos-setup";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import {
@@ -33,8 +34,10 @@ export type HandoffHostOptions = {
   steps: readonly HandoffStepId[];
   /** Applied on the TV. Throwing here refuses the step rather than eating it. */
   onPayload: (payload: HandoffPayload) => void | Promise<void>;
+  onFinish?: () => void;
   onChange: (offer: HandoffOffer, token: string) => void;
   ttlMs?: number;
+  transport?: WebOsSetupTransport;
 };
 
 export type HandoffHost = {
@@ -55,18 +58,22 @@ let active: HandoffHost | null = null;
  */
 let retired: string[] = [];
 
-function broadcast(offer: HandoffOffer | null, ack?: HandoffAck): void {
-  if (!hasTauri) return;
-  const msg: HandoffServerMessage = { t: HANDOFF_MSG, proto: HANDOFF_PROTO, offer };
-  if (ack) msg.ack = ack;
-  void invoke("remote_ws_broadcast", { payload: JSON.stringify(msg) }).catch(() => {});
-}
-
 export function startHandoffHost(opts: HandoffHostOptions): HandoffHost {
   active?.stop();
+  function broadcast(offer: HandoffOffer | null, ack?: HandoffAck): void {
+    if (!hasTauri && !opts.transport) return;
+    const msg: HandoffServerMessage = { t: HANDOFF_MSG, proto: HANDOFF_PROTO, offer };
+    if (ack) msg.ack = ack;
+    if (opts.transport) {
+      opts.transport.publish(msg);
+      return;
+    }
+    void invoke("remote_ws_broadcast", { payload: JSON.stringify(msg) }).catch(() => {});
+  }
 
   let session: HandoffSession = createHandoffSession(opts.steps, { ttlMs: opts.ttlMs });
   let stopped = false;
+  let applying = false;
   let queue: Promise<void> = Promise.resolve();
   let timer = 0;
   const unsubs: UnlistenFn[] = [];
@@ -110,6 +117,7 @@ export function startHandoffHost(opts: HandoffHostOptions): HandoffHost {
     publish({ nonce, ok, reason });
   }
 
+  let finishNotified = false;
   async function handle(clientId: number, msg: HandoffClientMessage): Promise<void> {
     if (stopped) return;
     if (msg.proto !== HANDOFF_PROTO) {
@@ -133,6 +141,15 @@ export function startHandoffHost(opts: HandoffHostOptions): HandoffHost {
       settle(msg.nonce, r.ok, r.ok ? null : r.reason);
       return;
     }
+    if (cmd.kind === "finish") {
+      const r = session.finish(clientId, cmd.token);
+      settle(msg.nonce, r.ok, r.ok ? null : r.reason);
+      if (r.ok && !finishNotified) {
+        finishNotified = true;
+        opts.onFinish?.();
+      }
+      return;
+    }
     if (cmd.kind === "abandon") {
       const r = session.abandon(clientId, cmd.token);
       settle(msg.nonce, r.ok, r.ok ? null : r.reason);
@@ -144,13 +161,17 @@ export function startHandoffHost(opts: HandoffHostOptions): HandoffHost {
       settle(msg.nonce, false, check.reason);
       return;
     }
+    const accepted = session;
+    applying = true;
     try {
       await apply(cmd.payload);
     } catch {
       settle(msg.nonce, false, "applyFailed");
       return;
+    } finally {
+      applying = false;
     }
-    if (stopped) return;
+    if (stopped || accepted !== session) return;
     session.commitDeliver(cmd.payload);
     settle(msg.nonce, true, null);
   }
@@ -159,19 +180,27 @@ export function startHandoffHost(opts: HandoffHostOptions): HandoffHost {
     queue = queue.then(() => handle(clientId, msg)).catch(() => {});
   }
 
-  if (hasTauri) {
+  function receive(clientId: number, raw: string) {
+    if (!raw || !raw.includes(HANDOFF_MSG)) return;
+    const env = parseHandoffEnvelope(raw);
+    if (!env) return;
+    if (!env.ok) {
+      settle(env.nonce, false, "badPayload");
+      return;
+    }
+    enqueue(clientId, env.msg);
+  }
+
+  if (opts.transport) {
+    unsubs.push(
+      opts.transport.subscribe(({ event, clientId, raw }) => {
+        if (event === "frame" && raw) receive(clientId, raw);
+        if (event === "join" || (event === "leave" && session.releaseClient(clientId))) publish();
+      }),
+    );
+  } else if (hasTauri) {
     void listen<{ clientId: number; raw: string }>("remote://cmd", (e) => {
-      const raw = e.payload?.raw;
-      // Every remote frame lands here, including latency-sensitive nav. Cheap
-      // reject before paying for a JSON.parse.
-      if (!raw || !raw.includes(HANDOFF_MSG)) return;
-      const env = parseHandoffEnvelope(raw);
-      if (!env) return;
-      if (!env.ok) {
-        settle(env.nonce, false, "badPayload");
-        return;
-      }
-      enqueue(e.payload.clientId, env.msg);
+      if (e.payload) receive(e.payload.clientId, e.payload.raw);
     }).then((u) => {
       if (stopped) u();
       else unsubs.push(u);
@@ -189,9 +218,10 @@ export function startHandoffHost(opts: HandoffHostOptions): HandoffHost {
       if (stopped) u();
       else unsubs.push(u);
     });
-
+  }
+  if (hasTauri || opts.transport) {
     timer = window.setInterval(() => {
-      if (!session.needsRemint()) return;
+      if (applying || !session.needsRemint()) return;
       remint();
       publish();
     }, 1000);

@@ -3,6 +3,7 @@ __pycache__/
 /public/pdfjs/
 dist
 dist-ssr
+dist-webos/
 *.local
 *.bak
 *.bak-orig
@@ -98,6 +99,8 @@ audit-routing.txt
 docs/TV-OPEN-BACKLOG.md
 audit-rest.txt
 *.md
+!docs/webos.md
+!docs/android/dual-mode.md
 !**/AGENTS.md
 
 installer/src-tauri/payload/
@@ -144,3 +147,7 @@ src-tauri/resources/music-module/
 /launch-harbor-dev.bat
 /run_dev.ps1
 /run_harbor_debug.bat
+/src-tauri/android-tools/
+/src-tauri/android-python/
+/src-tauri/android-mpv/
+/src-tauri/android-discord/

@@ -1,3 +1,4 @@
+use crate::ytdlp_update::YtDlpOutput;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
@@ -132,13 +133,6 @@ fn download_metadata(output: &YtDlpOutput) -> Result<DownloadMetadata, String> {
         return Err("downloaded trailer has no video resolution".into());
     }
     Ok(metadata)
-}
-
-pub(crate) struct YtDlpOutput {
-    pub(crate) success: bool,
-    pub(crate) exit_code: Option<i32>,
-    pub(crate) stdout: Vec<u8>,
-    pub(crate) stderr: Vec<u8>,
 }
 
 fn yt_dlp_failure(source: &str, label: &str, output: &YtDlpOutput) -> String {

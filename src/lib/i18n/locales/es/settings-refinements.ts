@@ -1,4 +1,10 @@
 const settingsRefinements: Record<string, string> = {
+  "Answer three questions to turn off the adult content filter.":
+    "Responde a tres preguntas para desactivar el filtro de contenido para adultos.",
+  "Hides adult content and prevents adult addons and plugins from running. On by default.":
+    "Oculta el contenido para adultos e impide que se ejecuten addons y plugins para adultos. Se activa de forma predeterminada.",
+  "Turn off Hide adult content in Settings to install this addon.":
+    "Para instalar este addon, desactiva «Ocultar contenido para adultos» en Ajustes.",
   "Lock controls": "Bloquear controles",
   "Change these in Settings.": "Puedes cambiar esto en Ajustes.",
   "Hide shortcut in tooltip": "Ocultar el atajo en la ayuda emergente",
@@ -95,7 +101,6 @@ const settingsRefinements: Record<string, string> = {
   "Browse pages": "Explorar páginas",
   "Browse your anime lists in Harbor and update your episode progress as you watch. Sign in to AniList to connect.":
     "Explora tus listas de anime en Harbor y actualiza tu progreso mientras miras. Inicia sesión en AniList para conectar.",
-  "Browser details": "Detalles del navegador",
   "Build a named filter once, then apply it in the source picker to trim a noisy stream list down to exactly what you want.":
     "Crea un filtro con nombre y aplícalo en el selector de fuentes para reducir la lista de streams a lo que buscas.",
   "Buster Keaton sets off to recover his stolen locomotive.":
@@ -452,8 +457,8 @@ const settingsRefinements: Record<string, string> = {
   "Play a trailer in the featured area after a short pause.":
     "Reproduce un tráiler en el área destacada tras una breve pausa.",
   "Play preview": "Reproducir vista previa",
-  "Playback and navigation preferences stay as they are.":
-    "Las preferencias de reproducción y navegación se mantienen.",
+  "settings.hotkeys.resetEffects":
+    "Se restablecerán los atajos predeterminados. Los atajos ocultos volverán a aparecer en las descripciones emergentes que estén activadas.",
   "Playback buffering": "Búfer de reproducción",
   "Playback controls": "Controles de reproducción",
   "Please check the details you entered and try again.":
@@ -711,6 +716,9 @@ const settingsRefinements: Record<string, string> = {
   "Unknown sizes still match. Leave blank or enter 0 for any.":
     "Los tamaños desconocidos se siguen aceptando. Déjalo vacío o introduce 0 para aceptar cualquiera.",
   "Unrecognized file.": "Archivo no reconocido.",
+  "Translate missing text": "Traducir los textos que faltan",
+  "When TMDB has no translation, machine-translate titles and descriptions into the language above. Harbor sends that text to your AI Search provider, or to Google Translate without a key.":
+    "Cuando TMDB no tiene traducción, traduce automáticamente los títulos y las descripciones al idioma de arriba. Harbor envía ese texto a tu proveedor de búsqueda con IA o, sin clave, al Traductor de Google.",
   "Untranslated text stays in English. Choose a language, then select Apply and reload.":
     "El texto sin traducir permanece en inglés. Elige un idioma y selecciona Aplicar y recargar.",
   "Unwatched episodes": "Episodios no vistos",
@@ -774,8 +782,8 @@ const settingsRefinements: Record<string, string> = {
   "Your session expired. Sign in again.": "Tu sesión ha caducado. Vuelve a iniciar sesión.",
   "Your sign-in, the services that track what you watch, and your relay.":
     "Tu sesión, los servicios que registran lo que ves y tu relay.",
-  "Your {n} custom shortcuts will return to their defaults.":
-    "Tus {n} atajos personalizados volverán a sus valores predeterminados.",
+  "settings.hotkeys.resetCounts":
+    "Atajos personalizados ({bindings}) · Indicaciones ocultas ({hints})",
   code: "código",
   "each poster": "cada cartel",
   "on hover": "al pasar el cursor",
@@ -856,6 +864,12 @@ const settingsRefinements: Record<string, string> = {
     "Estos ordenadores se vincularon con este Harbor y pueden enviarle títulos con Play on.",
   "No computer has paired with this Harbor yet.":
     "Ningún ordenador se ha vinculado todavía con este Harbor.",
+  "Review theme script": "Revisar el script del tema",
+  "{name} includes JavaScript.": "{name} incluye JavaScript.",
+  "Import with script off": "Importar con el script desactivado",
+  "Import and run script": "Importar y ejecutar el script",
+  "Harbor blocked this script because the theme contains unsafe code.":
+    "Harbor bloqueó este script porque el tema contiene código no seguro.",
   "This theme's script is turned off": "El script de este tema está desactivado",
   "This theme's script is running": "El script de este tema se está ejecutando",
   "Theme scripts get full access to Harbor and your files. Only run a script from a theme you trust.":
@@ -907,8 +921,8 @@ const settingsRefinements: Record<string, string> = {
   "Open Harbor's error page with a sample error, to check how it looks.":
     "Abre la página de error de Harbor con un error de ejemplo para ver cómo se ve.",
   "Jump through video 0-9": "Saltar por el vídeo 0-9",
-  "Press 0-9 to jump to that tenth of the video (0 is the start, 5 the middle). When changing it, press any digit with the modifier you want, or Delete to turn it off.":
-    "Pulsa 0-9 para saltar a esa décima parte del vídeo (0 es el inicio, 5 la mitad). Para cambiarlo, pulsa cualquier dígito con el modificador que quieras, o Supr para desactivarlo.",
+  "Press 0-9 to jump to that tenth of the video (0 is the start, 5 the middle). When changing it, press any digit with the modifier you want.":
+    "Pulsa 0-9 para saltar a esa décima parte del vídeo (0 es el inicio, 5 la mitad). Para cambiarlo, pulsa cualquier dígito con el modificador que quieras.",
   "Write a chat message": "Escribir un mensaje de chat",
   "Open the watch-party chat box (in a Together room).":
     "Abre el cuadro de chat de la sesión compartida (en una sala Together).",

@@ -11,6 +11,7 @@ export type { SharedTitle } from "@/lib/social/shared-title-reference";
 import { readActiveStremioAuthKey } from "@/lib/auth";
 import { useSharedTitleText } from "@/lib/social/shared-title-localization";
 import { useSettings } from "@/lib/settings";
+import { smartPlayEpisode } from "@/lib/smart-play";
 import { useView } from "@/lib/view";
 import { currentAuthor, subscribeAuthor } from "@/lib/theme-auth";
 import { loadTitleRatingSummary } from "@/lib/social/title-reviews";
@@ -161,7 +162,11 @@ export function SharedTitleCard({ title: rawTitle }: { title: SharedTitle }) {
             meta={effective}
             style={hoverStyle}
             onPlay={() =>
-              effective.type === "manga" ? mangaId && openManga(mangaId) : openPicker(effective)
+              effective.type === "manga"
+                ? mangaId && openManga(mangaId)
+                : openPicker(effective, smartPlayEpisode(effective), {
+                    autoPlay: settings.instantPlay,
+                  })
             }
           />
         </div>

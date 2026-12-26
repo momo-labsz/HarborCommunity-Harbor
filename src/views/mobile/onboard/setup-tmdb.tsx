@@ -167,7 +167,7 @@ export function SetupTmdb({
               }}
               placeholder={t("Paste your v3 API key")}
               mono
-              autoFocus
+              autoFocus={!chrome.setupOnly}
               enterKeyHint="go"
               invalid={!!error}
             />

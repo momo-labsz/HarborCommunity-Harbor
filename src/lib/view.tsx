@@ -1,13 +1,19 @@
+import { sendPhonePlayback } from "./remote/phone-playback";
 import type { SportsGame } from "./sports/espn";
+import { filterKey } from "@/views/filter/filter-key";
 import type { SectionId } from "@/views/settings/shared";
 import type { EsportsMatch } from "./sports/esports-feeds";
 import {
   navigateUnderPreview,
+  playerKey,
   previewPageStack,
+  withoutPlayback,
   withoutTrailingPlayers,
 } from "./player/docked-navigation";
 import {
   createContext,
+  startTransition,
+  use,
   useCallback,
   useContext,
   useEffect,
@@ -18,19 +24,26 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { registerProfileDestination, subscribeOpenProfile } from "@/lib/social/open-profile";
+import {
+  OWN_PROFILE,
+  registerProfileDestination,
+  subscribeOpenProfile,
+} from "@/lib/social/open-profile";
 import { subscribeOpenGroup } from "@/lib/social/open-group";
 import { requestOpenUserDiscovery } from "@/lib/social/user-discovery-open";
-import { currentAuthor } from "@/lib/theme-auth";
-import { isNuvioProviderActive, loadNuvioState } from "@/lib/nuvio/nuvio-client";
-import { useBigPicture } from "@/lib/big-picture";
+import { currentAuthor, subscribeAuthor } from "@/lib/theme-auth";
+import { isNuvioProviderActive } from "@/lib/nuvio/nuvio-client";
+import { useBigPictureActive } from "@/lib/big-picture";
 import type { Meta } from "./cinemeta";
+import type { EBook } from "./ebook/api";
 import type { PeopleDept, RankSource } from "./harbor-rank";
 import { profileFromMeta, trackEvent } from "./discover";
 import type { StreamingService } from "./settings";
 import { useSettings } from "./settings";
+import { isTvBuild } from "./platform";
+import { useScenePort } from "./scene/scene-page";
 import { useSmoothWheel } from "./smooth-scroll";
-import { noteScrollActivity } from "./scroll-activity";
+import { notePagePosition, noteScrollActivity, pagePosition } from "./scroll-activity";
 import { useTogether } from "./together/provider";
 import { beginMarathonAdvance } from "./fullscreen-state";
 import { consumeBack } from "./back-intercept";
@@ -58,6 +71,7 @@ export type View =
   | "live"
   | "sports"
   | "vod"
+  | "devices"
   | "downloads"
   | "wrapped"
   | "manga"
@@ -153,6 +167,8 @@ export type PlayerStreamRef = {
   fileIdentity?: import("./streams/selection").FileIdentity;
   /** Exact media filename selected after local/torrent/debrid resolution. */
   resolvedFilename?: string | null;
+  /** `resolvedFilename` was built by Harbor for a plugin stream, so subtitle providers don't get it. */
+  filenameBuilt?: boolean;
   infoHash?: string | null;
   fileIdx?: number | null;
   addonId?: string | null;
@@ -168,9 +184,14 @@ export type PlayerStreamRef = {
   source?: string | null;
   audioLanguages?: string[] | null;
   size?: number | null;
+  /** The played file's OpenSubtitles hash and exact byte size, for subtitle addons. */
+  videoHash?: string | null;
+  videoSize?: number | null;
   bingeGroup?: string | null;
   cachedSlugs?: string[];
 };
+
+export type RemotePick = import("./remote/protocol").RemotePlayback & { onMiss?: () => void };
 
 export type PickerOptions = {
   autoPlay?: boolean;
@@ -179,9 +200,12 @@ export type PickerOptions = {
   seasonEpisodes?: PlayEpisode[];
   resume?: boolean;
   returnTo?: "previous";
+  remote?: RemotePick;
   contextRequestId?: string;
   continuation?: import("./playback-history").PlaybackContinuation;
   queueItemId?: string;
+  /** Whatever is picked starts here, as it takes over from a source that broke off. */
+  startPositionMs?: number;
 };
 
 export type GridSpec = {
@@ -223,9 +247,10 @@ export type Frame =
   | { kind: "live" }
   | { kind: "sports"; esportsEvent?: EsportsMatch }
   | { kind: "vod" }
+  | { kind: "devices" }
   | { kind: "downloads" }
   | { kind: "manga"; mangaId?: string }
-  | { kind: "ebook"; ebookId?: string }
+  | { kind: "ebook"; ebookId?: string; preview?: EBook }
   | { kind: "people"; source?: RankSource; dept?: PeopleDept; focusSource?: boolean; nonce: number }
   | { kind: "service"; service: StreamingService }
   | {
@@ -274,11 +299,16 @@ export type Frame =
       seasonEpisodes?: PlayEpisode[];
       resume?: boolean;
       returnTo?: "previous";
+      remote?: RemotePick;
       contextRequestId?: string;
       continuation?: import("./playback-history").PlaybackContinuation;
+      startPositionMs?: number;
     }
   | { kind: "player"; src: PlayerSrc }
   | { kind: "match-detail"; game: SportsGame; eventGames?: SportsGame[] };
+
+type ScrollMode = "save" | "discard";
+type ScrollSaver = (mode: ScrollMode) => void;
 
 export type ScrollSnapshot = {
   anchor?: string;
@@ -294,6 +324,8 @@ const RESTORE_RETRIES = 20;
 
 export type SettingsSection = SectionId;
 
+export type SettingsDevice = { id: string; name: string; host: string };
+
 type ViewValue = {
   sportsEvent: EsportsMatch | null;
   openGames: () => void;
@@ -304,8 +336,14 @@ type ViewValue = {
   view: View;
   setView: (v: View) => void;
   /** `anchor` is the title of the Section or SettingGroup to scroll to, so a link lands on its setting. */
-  openSettings: (section?: SettingsSection, tab?: string, anchor?: string) => void;
+  openSettings: (
+    section?: SettingsSection,
+    tab?: string,
+    anchor?: string,
+    device?: SettingsDevice,
+  ) => void;
   settingsSectionRequest: {
+    device?: SettingsDevice;
     section: SettingsSection | null;
     tab?: string;
     anchor?: string;
@@ -365,7 +403,8 @@ type ViewValue = {
   mangaId: string | null;
   openManga: (mangaId?: string) => void;
   ebookId: string | null;
-  openEBook: (ebookId?: string) => void;
+  ebookPreview?: EBook;
+  openEBook: (book?: string | EBook) => void;
   peopleInit: {
     source?: RankSource;
     dept?: PeopleDept;
@@ -402,8 +441,10 @@ type ViewValue = {
     seasonEpisodes?: PlayEpisode[];
     resume?: boolean;
     returnTo?: "previous";
+    remote?: RemotePick;
     contextRequestId?: string;
     continuation?: import("./playback-history").PlaybackContinuation;
+    startPositionMs?: number;
   } | null;
   openPicker: (meta: Meta, episode?: PlayEpisode, opts?: PickerOptions) => void;
   player: PlayerSrc | null;
@@ -425,7 +466,7 @@ type ViewValue = {
   exitPlayer: () => void;
   rememberScroll: (key: string, snap: ScrollSnapshot) => void;
   recallScroll: (key: string) => ScrollSnapshot | null;
-  registerScrollSave: (save: () => void) => () => void;
+  registerScrollSave: (save: ScrollSaver) => () => void;
   rememberRowScroll: (key: string, scrollLeft: number) => void;
   recallRowScroll: (key: string) => number | null;
   chromeHidden: boolean;
@@ -438,9 +479,23 @@ const Ctx = createContext<ViewValue | null>(null);
 // Home reads only the reset counter. Taking it from `Ctx` meant every navigation re-rendered the
 // whole home feed — measured at ~110ms per click, which was most of the click block.
 const HomeResetContext = createContext(0);
+const HomeTrailerAllowed = createContext(false);
 
-export function useHomeResetTick(): number {
-  return useContext(HomeResetContext);
+// Only the slide eligible to play needs a subscription. Adjacent slides
+// can preload artwork and trailer URLs without observing navigation.
+export function useHomeTrailerAllowed(play: boolean) {
+  return play && use(HomeTrailerAllowed);
+}
+
+// Pressing Home while on Home goes to the top. Home that is built anew after Back has its place to find.
+export function useHomeReset(ref: RefObject<HTMLElement | null>) {
+  const tick = useContext(HomeResetContext);
+  const seen = useRef(tick);
+  useEffect(() => {
+    if (seen.current === tick) return;
+    seen.current = tick;
+    ref.current?.scrollTo({ top: 0, behavior: "auto" });
+  }, [tick, ref]);
 }
 
 // Stable navigation actions for repeated children. A card reads these instead of the whole view
@@ -448,7 +503,19 @@ export function useHomeResetTick(): number {
 // that cascaded into every poster (the profiler attributed ~4,800 poster renders to it).
 type ViewActions = Pick<
   ViewValue,
-  "openMeta" | "openPicker" | "openManga" | "openGrid" | "rememberRowScroll" | "recallRowScroll"
+  | "openMeta"
+  | "openPicker"
+  | "openPlayer"
+  | "openCollection"
+  | "openCollections"
+  | "openService"
+  | "openManga"
+  | "openGrid"
+  | "rememberRowScroll"
+  | "recallRowScroll"
+  | "rememberScroll"
+  | "recallScroll"
+  | "registerScrollSave"
 >;
 
 const ViewActionsContext = createContext<ViewActions | null>(null);
@@ -459,6 +526,11 @@ export function useViewActions(): ViewActions {
   return actions;
 }
 
+/** Every row on the page writes its name and its place into `detail`, a `Map<string, number>`. */
+export const KEEP_ROW_PLACES = "harbor:keep-row-places";
+/** Every row on the page goes to the place that is kept for it, or to its start. */
+export const FIND_ROW_PLACES = "harbor:find-row-places";
+
 const STACK_MAX = 30;
 const SCROLL_MEM_MAX = 200;
 
@@ -468,6 +540,7 @@ function pushFrame(cur: Frame[], next: Frame): Frame[] {
   return [out[0], ...out.slice(out.length - STACK_MAX + 1)];
 }
 
+/** A page keeps its place under this name, and its rows keep theirs under names that begin with it. */
 function frameKey(f: Frame): string {
   switch (f.kind) {
     case "match-detail":
@@ -512,6 +585,8 @@ function frameKey(f: Frame): string {
       return "sports";
     case "vod":
       return "vod";
+    case "devices":
+      return "devices";
     case "downloads":
       return "downloads";
     case "manga":
@@ -547,7 +622,7 @@ function frameKey(f: Frame): string {
     case "collections-hub":
       return "collections-hub";
     case "filter":
-      return `filter:${f.filter.kind}:${f.filter.mediaType}:${"name" in f.filter ? f.filter.name : f.filter.value}`;
+      return filterKey(f.filter);
     case "brands":
       return `brands:${f.brand}`;
     case "grid":
@@ -569,6 +644,10 @@ function frameKey(f: Frame): string {
     case "player":
       return `player:${f.src.meta.id}:${f.src.url.slice(-32)}`;
   }
+}
+
+function rowsNamedAfter(page: string, rows: Map<string, number>) {
+  return [...rows].filter(([row]) => row.startsWith(`${page}:`));
 }
 
 function syncFrameKey(f: Frame): string {
@@ -601,29 +680,53 @@ export function ViewProvider({ children }: { children: ReactNode }) {
   const [forwardStack, setForwardStack] = useState<Frame[]>([]);
   const stackRef = useRef(stack);
   const forwardStackRef = useRef(forwardStack);
-  stackRef.current = stack;
-  forwardStackRef.current = forwardStack;
-  const [chromeHidden, setChromeHidden] = useState(false);
+  // Back and Forward must see the displayed page even when React yields
+  // halfway through rendering a replacement catalog.
+  useLayoutEffect(() => {
+    stackRef.current = stack;
+    forwardStackRef.current = forwardStack;
+  }, [stack, forwardStack]);
+  const [requestedChromeHidden, setChromeHidden] = useState(false);
   // Big Picture is its own full-screen shell, so every layout's nav stands down
   // for it. That is exactly what chromeHidden means to the chrome components,
   // and routing it through here is what finally hides them: the MinUI dock read
   // chromeHidden but nothing ever set it for Big Picture, so it kept painting
   // over the shell as a bordered box.
-  const bigPictureActive = useBigPicture().active;
+  const bigPictureActive = useBigPictureActive();
   const sectionBackActive = useSectionBackActive();
   const [homeResetTick, setHomeResetTick] = useState(0);
   const scrollMem = useRef<Map<string, ScrollSnapshot>>(new Map());
   const rowScrollMem = useRef<Map<string, number>>(new Map());
-  const scrollSavers = useRef(new Set<() => void>());
-  const registerScrollSave = useCallback((save: () => void) => {
+  const scrollSavers = useRef(new Set<ScrollSaver>());
+  const registerScrollSave = useCallback((save: ScrollSaver) => {
     const savers = scrollSavers.current;
     savers.add(save);
     return () => {
       savers.delete(save);
     };
   }, []);
-  const saveScrollBeforeNavigation = useCallback(() => {
-    for (const save of scrollSavers.current) save();
+  // A page can be open twice under one name, so every page on the way keeps its own place and those
+  // of its rows as well.
+  const places = useRef(new WeakMap<Frame, { page?: ScrollSnapshot; rows: Map<string, number> }>());
+  const saveScrollBeforeNavigation = useCallback((mode: ScrollMode = "save") => {
+    for (const save of scrollSavers.current) save(mode);
+    // The page in the menu replaces every page on the way, so nobody comes back to this one.
+    if (mode === "discard") return;
+    const page = previewPageStack(stackRef.current).at(-1)!;
+    const key = frameKey(page);
+    const shown = new Map<string, number>();
+    window.dispatchEvent(new CustomEvent(KEEP_ROW_PLACES, { detail: shown }));
+    const rows = new Map([...rowsNamedAfter(key, rowScrollMem.current), ...shown]);
+    places.current.set(page, { page: scrollMem.current.get(key), rows });
+  }, []);
+  const returnTo = useCallback((page: Frame) => {
+    const place = places.current.get(page);
+    if (!place) return;
+    const key = frameKey(page);
+    if (place.page) scrollMem.current.set(key, place.page);
+    const rows = rowScrollMem.current;
+    for (const [row] of rowsNamedAfter(key, rows)) rows.delete(row);
+    for (const [row, left] of place.rows) rows.set(row, left);
   }, []);
   const rememberRowScroll = useCallback((k: string, scrollLeft: number) => {
     rowScrollMem.current.set(k, scrollLeft);
@@ -651,6 +754,18 @@ export function ViewProvider({ children }: { children: ReactNode }) {
     return v;
   }, []);
 
+  // A page one opens begins at its top, like the pages in the menu. Only Back and Forward go to the
+  // place one left. A title has a setting for that, and the streams of one are looked through again.
+  const beginAtTop = useCallback((page: Frame) => {
+    if (page.kind === "meta" || page.kind === "picker" || page.kind === "player") return;
+    // Not opened: the way back from a book puts the books in its place.
+    if (page.kind === "ebook" && !page.ebookId) return;
+    const key = frameKey(page);
+    scrollMem.current.delete(key);
+    const rows = rowScrollMem.current;
+    for (const [row] of rowsNamedAfter(key, rows)) rows.delete(row);
+  }, []);
+
   const playbackTop = stack[stack.length - 1];
   const top =
     playbackTop.kind === "player" &&
@@ -659,6 +774,11 @@ export function ViewProvider({ children }: { children: ReactNode }) {
       ? withoutTrailingPlayers(stack).at(-1)!
       : playbackTop;
   const rootFrame = stack[0];
+  // The rows of a page that is still drawn read their places when they were built. By now the
+  // places are those of the page one came to, whichever way that was.
+  useLayoutEffect(() => {
+    window.dispatchEvent(new CustomEvent(FIND_ROW_PLACES));
+  }, [top]);
 
   const view: View = (() => {
     for (let i = stack.length - 1; i >= 0; i--) {
@@ -681,6 +801,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
       if (f.kind === "live") return "live";
       if (f.kind === "sports") return "sports";
       if (f.kind === "vod") return "vod";
+      if (f.kind === "devices") return "devices";
       if (f.kind === "downloads") return "downloads";
       if (f.kind === "manga") return "manga";
       if (f.kind === "ebook") return "ebook";
@@ -718,6 +839,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
   const mangaFrame = lastOfKind(stack, "manga");
   const mangaId = mangaFrame ? (mangaFrame.mangaId ?? null) : null;
   const ebookFrame = lastOfKind(stack, "ebook");
+  const ebookPreview = ebookFrame?.preview;
   const ebookId = ebookFrame ? (ebookFrame.ebookId ?? null) : null;
   const peopleFrame = lastOfKind(stack, "people");
   const peopleInit = useMemo(
@@ -781,8 +903,10 @@ export function ViewProvider({ children }: { children: ReactNode }) {
           seasonEpisodes: top.seasonEpisodes,
           resume: top.resume,
           returnTo: top.returnTo,
+          remote: top.remote,
           contextRequestId: top.contextRequestId,
           continuation: top.continuation,
+          startPositionMs: top.startPositionMs,
         }
       : null;
   const player = playbackTop.kind === "player" ? playbackTop.src : null;
@@ -797,11 +921,12 @@ export function ViewProvider({ children }: { children: ReactNode }) {
     saveScrollBeforeNavigation();
     const nextStack = navigateUnderPreview(cur, (frames) => frames.slice(0, -1));
     const nextForwardStack = pushFrame(forwardStackRef.current, pages[pages.length - 1]);
+    returnTo(previewPageStack(nextStack).at(-1)!);
     stackRef.current = nextStack;
     forwardStackRef.current = nextForwardStack;
     setStack(nextStack);
     setForwardStack(nextForwardStack);
-  }, [saveScrollBeforeNavigation]);
+  }, [returnTo, saveScrollBeforeNavigation]);
 
   const goForward = useCallback(() => {
     const curForward = forwardStackRef.current;
@@ -812,11 +937,12 @@ export function ViewProvider({ children }: { children: ReactNode }) {
     const nextStack = navigateUnderPreview(stackRef.current, (frames) =>
       pushFrame(frames, nextFrame),
     );
+    returnTo(nextFrame);
     stackRef.current = nextStack;
     forwardStackRef.current = nextForwardStack;
     setStack(nextStack);
     setForwardStack(nextForwardStack);
-  }, [saveScrollBeforeNavigation]);
+  }, [returnTo, saveScrollBeforeNavigation]);
 
   const clearForwardStack = useCallback(() => {
     if (forwardStackRef.current.length === 0) return;
@@ -825,36 +951,41 @@ export function ViewProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setNavStack = useCallback(
-    (updater: (s: Frame[]) => Frame[], preserveDock = true) => {
-      saveScrollBeforeNavigation();
+    (updater: (s: Frame[]) => Frame[], preserveDock = true, scroll: ScrollMode = "save") => {
+      saveScrollBeforeNavigation(scroll);
+      if (scroll === "discard") {
+        scrollMem.current.clear();
+        rowScrollMem.current.clear();
+      }
       clearForwardStack();
-      setStack((current) =>
-        preserveDock ? navigateUnderPreview(current, updater) : updater(current),
-      );
+      setStack((current) => {
+        const next = preserveDock ? navigateUnderPreview(current, updater) : updater(current);
+        const pages = previewPageStack(current);
+        const page = previewPageStack(next).at(-1)!;
+        const left = pages.at(-1)!;
+        // The page one is on stays as it is, also when it gets a new frame, like one's own profile.
+        if (frameKey(page) === frameKey(left)) return next;
+        if (pages.includes(page)) returnTo(page);
+        else beginAtTop(page);
+        return next;
+      });
     },
-    [clearForwardStack, saveScrollBeforeNavigation],
+    [beginAtTop, clearForwardStack, returnTo, saveScrollBeforeNavigation],
   );
 
-  const exitPlayback = useCallback(() => {
-    setNavStack((s) => {
-      let i = s.length - 1;
-      while (i > 0 && (s[i].kind === "player" || s[i].kind === "picker")) i--;
-      return s.slice(0, i + 1);
-    }, false);
-  }, [setNavStack]);
+  const exitPlayback = useCallback(() => setNavStack(withoutPlayback, false), [setNavStack]);
 
   /** Detached PiP yields the page without ending playback, so the frame stays on the
    *  stack and only stops being the one on screen. */
   const setPipDocked = useCallback(
     (docked: boolean) => {
       setNavStack((s) => {
-        const at = s.length - 1;
-        const frame = s[at];
+        const frame = s[s.length - 1];
         if (!frame || frame.kind !== "player") return s;
         if (!!frame.src.pipDocked === docked) return s;
-        const next = s.slice();
-        next[at] = { ...frame, src: { ...frame.src, pipDocked: docked } };
-        return next;
+        const player = { ...frame, src: { ...frame.src, pipDocked: docked } };
+        // The page that looked for the source would look for it again, and play it in here.
+        return [...(docked ? withoutPlayback(s) : s.slice(0, -1)), player];
       }, false);
     },
     [setNavStack],
@@ -880,22 +1011,23 @@ export function ViewProvider({ children }: { children: ReactNode }) {
     }, false);
   }, [setNavStack]);
 
-  const [sectionReq, setSectionReq] = useState<{
-    section: SettingsSection | null;
-    tab?: string;
-    anchor?: string;
-    nonce: number;
-  }>({
+  const [sectionReq, setSectionReq] = useState<ViewValue["settingsSectionRequest"]>({
     section: null,
     nonce: 0,
   });
+  useEffect(() => {
+    if (top.kind !== "settings" && sectionReq.device) {
+      setSectionReq((current) =>
+        current === sectionReq ? { section: null, nonce: current.nonce + 1 } : current,
+      );
+    }
+  }, [top.kind, sectionReq]);
 
   const setView = useCallback(
     (v: View) => {
       if (typeof window !== "undefined") {
         window.__harborProfiler?.recordNav(`view:${v}`);
       }
-      if (v === "home") setHomeResetTick((n) => n + 1);
       if (typeof window !== "undefined" && v !== "settings") {
         window.dispatchEvent(
           new CustomEvent("harbor:reset-row-scrolls", { detail: { prefix: `${v}:` } }),
@@ -906,127 +1038,28 @@ export function ViewProvider({ children }: { children: ReactNode }) {
         window.requestAnimationFrame(fireScrollTop);
         window.setTimeout(fireScrollTop, 60);
       }
-      setNavStack((s) => {
-        const t = s[s.length - 1];
-        if (v === "home") {
-          scrollMem.current.clear();
-          rowScrollMem.current.clear();
-          return [{ kind: "home" }];
-        }
-        if (v === "anime") {
-          scrollMem.current.clear();
-          rowScrollMem.current.clear();
-          return [{ kind: "anime" }];
-        }
-        if (v === "discover") {
-          scrollMem.current.clear();
-          rowScrollMem.current.clear();
-          return [{ kind: "discover" }];
-        }
-        if (v === "catalogs") {
-          scrollMem.current.clear();
-          rowScrollMem.current.clear();
-          return [{ kind: "catalogs" }];
-        }
-        if (v === "plugins") {
-          scrollMem.current.clear();
-          rowScrollMem.current.clear();
-          return [{ kind: "plugins" }];
-        }
-        if (v === "addons") {
-          scrollMem.current.clear();
-          rowScrollMem.current.clear();
-          return [{ kind: "addons" }];
-        }
-        if (v === "calendar") {
-          scrollMem.current.clear();
-          rowScrollMem.current.clear();
-          return [{ kind: "calendar" }];
-        }
-        if (v === "wrapped") {
-          scrollMem.current.clear();
-          rowScrollMem.current.clear();
-          return [{ kind: "wrapped" }];
-        }
-        if (v === "downloads") {
-          if (t.kind === "downloads") return s;
-          return pushFrame(s, { kind: "downloads" });
-        }
-        if (v === "movies") {
-          scrollMem.current.clear();
-          rowScrollMem.current.clear();
-          return [{ kind: "movies" }];
-        }
-        if (v === "shows") {
-          scrollMem.current.clear();
-          rowScrollMem.current.clear();
-          return [{ kind: "shows" }];
-        }
-        if (v === "music") {
-          scrollMem.current.clear();
-          rowScrollMem.current.clear();
-          return [{ kind: "music" }];
-        }
-        if (v === "games") {
-          scrollMem.current.clear();
-          rowScrollMem.current.clear();
-          return [{ kind: "games" }];
-        }
-        if (v === "kids") {
-          scrollMem.current.clear();
-          rowScrollMem.current.clear();
-          return [{ kind: "kids" }];
-        }
-        if (v === "library") {
-          scrollMem.current.clear();
-          rowScrollMem.current.clear();
-          return [{ kind: "library" }];
-        }
-        if (v === "collections-hub") {
-          scrollMem.current.clear();
-          rowScrollMem.current.clear();
-          return [{ kind: "collections-hub" }];
-        }
-        if (v === "live") {
-          scrollMem.current.clear();
-          rowScrollMem.current.clear();
-          return [{ kind: "live" }];
-        }
-        if (v === "sports") {
-          scrollMem.current.clear();
-          rowScrollMem.current.clear();
-          return [{ kind: "sports" }];
-        }
-        if (v === "vod") {
-          scrollMem.current.clear();
-          rowScrollMem.current.clear();
-          return [{ kind: "vod" }];
-        }
-        if (v === "manga") {
-          scrollMem.current.clear();
-          rowScrollMem.current.clear();
-          return [{ kind: "manga" }];
-        }
-        if (v === "ebook") {
-          scrollMem.current.clear();
-          rowScrollMem.current.clear();
-          return [{ kind: "ebook" }];
-        }
-        if (v === "people") {
-          scrollMem.current.clear();
-          rowScrollMem.current.clear();
-          return [{ kind: "people", nonce: Date.now() }];
-        }
-        if (t.kind === "settings") return s;
-        return pushFrame(s, { kind: "settings" });
-      });
+      if (v === "devices" || v === "downloads" || v === "settings" || v === "wrapped") {
+        setNavStack((s) => (s[s.length - 1].kind === v ? s : pushFrame(s, { kind: v })));
+        return;
+      }
+      // Root tabs replace the history. Measuring every outgoing anchor only
+      // to clear its position forces a full page layout during the click.
+      const root: Frame = v === "people" ? { kind: v, nonce: Date.now() } : { kind: v };
+      const replace = () => {
+        if (v === "home") setHomeResetTick((n) => n + 1);
+        setNavStack(() => [root], true, "discard");
+      };
+      // A synchronous sidebar click otherwise blocks the LG's first
+      // frame while React builds the entire next catalog.
+      if (isTvBuild()) startTransition(replace);
+      else replace();
     },
     [setNavStack],
   );
 
   const openSettings = useCallback(
-    (section?: SettingsSection, tab?: string, anchor?: string) => {
-      setSectionReq((r) => ({ section: section ?? null, tab, anchor, nonce: r.nonce + 1 }));
+    (section?: SettingsSection, tab?: string, anchor?: string, device?: SettingsDevice) => {
+      setSectionReq((r) => ({ section: section ?? null, tab, anchor, nonce: r.nonce + 1, device }));
       setNavStack((s) => {
         const t = s[s.length - 1];
         if (t.kind === "settings") return s;
@@ -1092,34 +1125,34 @@ export function ViewProvider({ children }: { children: ReactNode }) {
         });
         return;
       }
-      const push = (target: Meta, seasonEntryId?: string) => {
-        setNavStack((cur) => {
-          const t = cur[cur.length - 1];
-          if (t.kind === "meta" && t.meta.id === target.id) return cur;
-          const returningToSeries =
-            t.kind === "episode-detail" && (t.seriesMeta?.id ?? t.seriesId) === target.id;
-          if (returningToSeries) {
-            // The episode's series link returns to its parent, not another history entry.
-            for (let i = cur.length - 2; i >= 0; i--) {
-              const frame = cur[i];
-              if (frame.kind === "meta" && frame.meta.id === target.id) return cur.slice(0, i + 1);
-            }
+      const target = (cur: Frame[]): Frame[] => {
+        const t = cur[cur.length - 1];
+        if (t.kind === "meta" && t.meta.id === m.id) return cur;
+        const returningToSeries =
+          t.kind === "episode-detail" && (t.seriesMeta?.id ?? t.seriesId) === m.id;
+        if (returningToSeries) {
+          // The episode's series link returns to its parent, not another history entry.
+          for (let i = cur.length - 2; i >= 0; i--) {
+            const frame = cur[i];
+            if (frame.kind === "meta" && frame.meta.id === m.id) return cur.slice(0, i + 1);
           }
-          trackEvent(target.id, "open", profileFromMeta(target));
-          return pushFrame(returningToSeries ? cur.slice(0, -1) : cur, {
-            kind: "meta",
-            meta: target,
-            liveContext: opts?.liveContext,
-            episodeHint: opts?.episodeHint,
-            seasonEntryId: seasonEntryId ?? opts?.seasonEntryId,
-            seasonScrollTop: opts?.seasonScrollTop,
-          });
+        }
+        return pushFrame(returningToSeries ? cur.slice(0, -1) : cur, {
+          kind: "meta",
+          meta: m,
+          liveContext: opts?.liveContext,
+          episodeHint: opts?.episodeHint,
+          seasonEntryId: opts?.seasonEntryId,
+          seasonScrollTop: opts?.seasonScrollTop,
         });
       };
       if (opts?.seasonScrollTop != null) {
         rememberScroll(`meta:${m.id}`, { delta: 0, fallback: opts.seasonScrollTop });
       }
-      push(m);
+      // React may run the step below twice, so the title is noted beside it.
+      const pages = previewPageStack(stackRef.current);
+      if (!pages.includes(target(pages).at(-1)!)) trackEvent(m.id, "open", profileFromMeta(m));
+      setNavStack(target);
     },
     [setNavStack],
   );
@@ -1165,22 +1198,9 @@ export function ViewProvider({ children }: { children: ReactNode }) {
       const detail = (e as CustomEvent<{ provider?: string }>).detail;
       const nextProvider = detail?.provider || (isNuvioProviderActive() ? "nuvio" : "stremio");
 
-      let nextHandle = "";
-      if (nextProvider === "nuvio") {
-        const author = currentAuthor();
-        const ns = loadNuvioState();
-        const primary = ns.profiles.find((p) => p.profile_index === 1) || ns.profiles[0];
-        nextHandle = (
-          author?.handle ||
-          primary?.name?.toLowerCase().replace(/\s+/g, "") ||
-          ns.session?.user?.email?.split("@")[0] ||
-          "nuvio"
-        )
-          .trim()
-          .toLowerCase();
-      } else {
-        nextHandle = (currentAuthor()?.handle || "").trim().toLowerCase();
-      }
+      const nextHandle =
+        currentAuthor()?.handle?.trim().toLowerCase() ||
+        (nextProvider === "nuvio" ? OWN_PROFILE : "");
 
       setNavStack((cur) => {
         let changed = false;
@@ -1209,6 +1229,19 @@ export function ViewProvider({ children }: { children: ReactNode }) {
     window.addEventListener("harbor:account-provider-changed", onProviderChange);
     return () => window.removeEventListener("harbor:account-provider-changed", onProviderChange);
   }, [setNavStack]);
+  // Who signs in to Harbor on My profile goes on with the page of that account.
+  useEffect(
+    () =>
+      subscribeAuthor(() => {
+        const handle = currentAuthor()?.handle?.trim().toLowerCase();
+        if (!handle) return;
+        const standsIn = (f: Frame) => f.kind === "profile" && f.handle === OWN_PROFILE;
+        setNavStack((cur) =>
+          cur.some(standsIn) ? cur.map((f) => (standsIn(f) ? { ...f, handle } : f)) : cur,
+        );
+      }),
+    [setNavStack],
+  );
   useLayoutEffect(
     () => registerProfileDestination(() => (top.kind === "profile" ? top.handle : null)),
     [top],
@@ -1290,14 +1323,16 @@ export function ViewProvider({ children }: { children: ReactNode }) {
   );
 
   const openEBook = useCallback(
-    (ebookId?: string) => {
+    (book?: string | EBook) => {
+      const preview = typeof book === "object" ? book : undefined;
+      const ebookId = typeof book === "string" ? book : preview?.id;
       setNavStack((cur) => {
         const top = cur[cur.length - 1];
         if (top.kind === "ebook") {
           if (top.ebookId === ebookId) return cur;
-          return [...cur.slice(0, -1), { kind: "ebook", ebookId }];
+          return [...cur.slice(0, -1), { kind: "ebook", ebookId, preview }];
         }
-        return pushFrame(cur, { kind: "ebook", ebookId });
+        return pushFrame(cur, { kind: "ebook", ebookId, preview });
       });
     },
     [setNavStack],
@@ -1424,16 +1459,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
     (f: MetaFilter) => {
       setNavStack((cur) => {
         const t = cur[cur.length - 1];
-        if (
-          t.kind === "filter" &&
-          t.filter.kind === f.kind &&
-          t.filter.mediaType === f.mediaType &&
-          ("name" in f && "name" in t.filter
-            ? t.filter.name === f.name
-            : (t.filter as any).value === (f as any).value)
-        ) {
-          return cur;
-        }
+        if (t.kind === "filter" && filterKey(t.filter) === filterKey(f)) return cur;
         return pushFrame(cur, { kind: "filter", filter: f });
       });
     },
@@ -1487,13 +1513,20 @@ export function ViewProvider({ children }: { children: ReactNode }) {
   const openPicker = useCallback(
     (m: Meta, ep?: PlayEpisode, opts?: PickerOptions) => {
       if (m.id?.startsWith("magnet:")) {
-        setNavStack((s) => {
-          let i = s.length - 1;
-          while (i > 0 && (s[i].kind === "player" || s[i].kind === "picker")) i--;
-          return s.slice(0, i + 1);
-        });
+        setNavStack(withoutPlayback);
         return;
       }
+      if (
+        opts?.intent !== "download" &&
+        sendPhonePlayback(
+          m,
+          ep,
+          opts?.continuation?.restart ? false : opts?.resume,
+          opts?.continuation?.source,
+          opts?.startPositionMs ?? opts?.continuation?.positionMs,
+        )
+      )
+        return;
       if (opts?.autoPlay) beginMarathonAdvance();
       const pickerRevision = ++pickerRevisionRef.current;
       setNavStack((cur) => {
@@ -1513,8 +1546,10 @@ export function ViewProvider({ children }: { children: ReactNode }) {
           seasonEpisodes: opts?.seasonEpisodes,
           resume: opts?.resume,
           returnTo: opts?.returnTo,
+          remote: opts?.remote,
           contextRequestId: opts?.contextRequestId,
           continuation: opts?.continuation,
+          startPositionMs: opts?.startPositionMs,
         });
       });
     },
@@ -1530,6 +1565,16 @@ export function ViewProvider({ children }: { children: ReactNode }) {
 
   const openPlayer = useCallback(
     (src: PlayerSrc) => {
+      if (
+        sendPhonePlayback(
+          src.meta,
+          src.episode,
+          src.startFromZero ? false : src.resume,
+          src.streamRef,
+          src.startPositionMs,
+        )
+      )
+        return;
       if (src.meta.id?.startsWith("iptv:") && togetherRef.current.snapshot.state === "joined") {
         setPendingLiveSrc(src);
         return;
@@ -1562,7 +1607,10 @@ export function ViewProvider({ children }: { children: ReactNode }) {
       setNavStack((cur) => {
         const top = cur[cur.length - 1];
         if (top.kind !== "player") return cur;
-        return [...cur.slice(0, -1), { kind: "player", src }];
+        // The same player goes on in the window it has. With another one that window goes.
+        const { pipDocked } = top.src;
+        const goesOn = pipDocked && playerKey(top.src) === playerKey(src);
+        return [...cur.slice(0, -1), { kind: "player", src: goesOn ? { ...src, pipDocked } : src }];
       }, false);
     },
     [setNavStack],
@@ -1585,6 +1633,16 @@ export function ViewProvider({ children }: { children: ReactNode }) {
   const topPath = useMemo(() => syncFrameKey(top), [top]);
 
   const stackKinds = useMemo(() => stack.map((f) => f.kind), [stack]);
+
+  // The full TV player already covers navigation. Only the shared cursors
+  // in a Together session follow the transport fading in and out.
+  const soloTvPlayer =
+    !!player &&
+    !player.sportsDocked &&
+    !player.pipDocked &&
+    isTvBuild() &&
+    together.snapshot.state !== "joined";
+  const chromeHidden = requestedChromeHidden || bigPictureActive || soloTvPlayer;
 
   const value = useMemo(
     () => ({
@@ -1623,6 +1681,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
       mangaId,
       openManga,
       ebookId,
+      ebookPreview,
       openEBook,
       peopleInit,
       openPeople,
@@ -1676,7 +1735,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
       registerScrollSave,
       rememberRowScroll,
       recallRowScroll,
-      chromeHidden: chromeHidden || bigPictureActive,
+      chromeHidden,
       setChromeHidden,
       setNavStack,
     }),
@@ -1709,6 +1768,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
       mangaId,
       openManga,
       ebookId,
+      ebookPreview,
       openEBook,
       peopleInit,
       openPeople,
@@ -1763,20 +1823,53 @@ export function ViewProvider({ children }: { children: ReactNode }) {
       recallScroll,
       registerScrollSave,
       chromeHidden,
-      bigPictureActive,
       setNavStack,
     ],
   );
 
   const actions = useMemo<ViewActions>(
-    () => ({ openMeta, openPicker, openManga, openGrid, rememberRowScroll, recallRowScroll }),
-    [openMeta, openPicker, openManga, openGrid, rememberRowScroll, recallRowScroll],
+    () => ({
+      openMeta,
+      openPicker,
+      openPlayer,
+      openCollection,
+      openCollections,
+      openService,
+      openManga,
+      openGrid,
+      rememberRowScroll,
+      recallRowScroll,
+      rememberScroll,
+      recallScroll,
+      registerScrollSave,
+    }),
+    [
+      openMeta,
+      openPicker,
+      openPlayer,
+      openCollection,
+      openCollections,
+      openService,
+      openManga,
+      openGrid,
+      rememberRowScroll,
+      recallRowScroll,
+      rememberScroll,
+      recallScroll,
+      registerScrollSave,
+    ],
   );
 
   return (
     <Ctx.Provider value={value}>
       <HomeResetContext.Provider value={homeResetTick}>
-        <ViewActionsContext.Provider value={actions}>{children}</ViewActionsContext.Provider>
+        <ViewActionsContext.Provider value={actions}>
+          <HomeTrailerAllowed.Provider
+            value={value.view === "home" && !value.meta && !value.player && !value.picker}
+          >
+            {children}
+          </HomeTrailerAllowed.Provider>
+        </ViewActionsContext.Provider>
       </HomeResetContext.Provider>
     </Ctx.Provider>
   );
@@ -1786,15 +1879,8 @@ export type PlayerNavigation = Pick<
   ViewValue,
   "openMeta" | "exitPlayer" | "openPicker" | "replacePlayerSrc"
 >;
-const PlayerNavigationContext = createContext<PlayerNavigation | null>(null);
-export const PlayerNavigationProvider = PlayerNavigationContext.Provider;
-
 export function usePlayerNavigation(): PlayerNavigation {
-  const forwarded = useContext(PlayerNavigationContext);
-  const main = useContext(Ctx);
-  const navigation = forwarded ?? main;
-  if (!navigation) throw new Error("Player navigation provider is missing");
-  return navigation;
+  return useView();
 }
 
 export function useView() {
@@ -1803,9 +1889,18 @@ export function useView() {
   return v;
 }
 
+// How far a section still is from its place while it slides in.
+function entranceShift(anchor: HTMLElement): number {
+  if (anchor.getAnimations().length === 0) return 0;
+  return new DOMMatrix(getComputedStyle(anchor).transform).m42;
+}
+
 function anchorOffsetIn(scrollEl: HTMLElement, anchor: HTMLElement): number {
   return (
-    anchor.getBoundingClientRect().top - scrollEl.getBoundingClientRect().top + scrollEl.scrollTop
+    anchor.getBoundingClientRect().top -
+    entranceShift(anchor) -
+    scrollEl.getBoundingClientRect().top +
+    scrollEl.scrollTop
   );
 }
 
@@ -1839,22 +1934,34 @@ function targetForSnap(el: HTMLElement, snap: ScrollSnapshot, allowFallback = tr
   return snap.fallback >= 0 ? snap.fallback : null;
 }
 
-// A page that opens at a saved position scrolls by itself at first: the position is put back, and the
-// browser keeps its anchor while rows replace their placeholders. Counted as a gesture, that would
-// hold the new page's cards back to one per frame.
+// A page that opens at a saved position scrolls by itself at first: the position is put back, and
+// again whenever rows replace their placeholders. Counted as a gesture, that would hold the new
+// page's cards back to one per frame.
 const OPENING_MS = 1000;
 const SCROLL_INPUT = ["wheel", "pointerdown", "touchstart"] as const;
+// Pages fill in steps, and on a slow PC a second lies between two of them.
+const PAGE_AT_REST_MS = 1500;
 
 export function useScrollMemory(
   key: string,
   ref: RefObject<HTMLElement | null>,
   active: boolean = true,
   hideUntilRestored: boolean = false,
-  { followLayout = false }: { followLayout?: boolean } = {},
+  {
+    followLayout = false,
+    sceneActive = active,
+  }: {
+    followLayout?: boolean;
+    /** Said by the catalog pages. Here every page waits for its rows. */
+    rowsArriveLater?: boolean;
+    sceneActive?: boolean;
+  } = {},
 ) {
-  const { rememberScroll, recallScroll, registerScrollSave } = useView();
+  const { rememberScroll, recallScroll, registerScrollSave } = useViewActions();
   const { settings } = useSettings();
   useSmoothWheel(ref, active && settings.smoothScroll);
+  useScenePort(ref, settings, { active: sceneActive, key });
+  const pendingReset = useRef<string | null>(null);
 
   useEffect(() => {
     const onReset = (e: Event) => {
@@ -1863,6 +1970,16 @@ export function useScrollMemory(
       if (detail.view !== key) return;
       const el = ref.current;
       if (!el) return;
+      if (isTvBuild()) {
+        if (pagePosition(el) !== "moved") return;
+        // A sidebar click can precede the commit that reveals the page.
+        // Writing to a hidden scrollport forces Blink to lay it out twice.
+        if (el.closest("[data-layer-inactive]")) {
+          pendingReset.current = key;
+          return;
+        }
+      }
+      pendingReset.current = null;
       el.scrollTo({ top: 0, left: 0, behavior: "auto" });
     };
     window.addEventListener("harbor:scroll-top", onReset);
@@ -1874,19 +1991,27 @@ export function useScrollMemory(
     if (!el || !active) return;
 
     const initialSnap = recallScroll(key);
+    if (pendingReset.current === key && !initialSnap)
+      el.scrollTo({ top: 0, left: 0, behavior: "auto" });
+    pendingReset.current = null;
     const startsAtTop = initialSnap?.fallback === 0 && !initialSnap.anchor;
     // A fresh page or a saved top position needs no layout read during the commit.
     const initialHeight = initialSnap && !startsAtTop ? el.clientHeight : undefined;
     let restoring = initialSnap != null;
     let gesturesFrom = restoring && !startsAtTop ? performance.now() + OPENING_MS : 0;
-    let following = followLayout && restoring && !startsAtTop;
+    let following = restoring && !startsAtTop;
+    const openedAt = following ? performance.now() : 0;
+    let placedAt: number | null = null;
     const previousOverflowAnchor = following ? el.style.overflowAnchor : "";
     let followSettleId: number | undefined;
     let followDeadline: number | undefined;
-    const observedContent = following ? el.firstElementChild?.nextElementSibling : null;
+    const first = el.firstElementChild;
+    const content = first?.matches("[data-scene-reserved],[data-scene-scroll]")
+      ? first.nextElementSibling
+      : first;
+    const observedContent: Element[] = [];
     let settleId: number | null = null;
     let saveTimer: number | null = null;
-    let revealId: number | null = null;
     let lastScrollAt = 0;
     let parked = initialHeight === 0 || el.closest("[data-layer-inactive]") != null;
     let everVisible = initialHeight !== undefined && !parked;
@@ -1926,6 +2051,7 @@ export function useScrollMemory(
     const armSettle = () => {
       cancelSettle();
       settleId = window.setTimeout(() => {
+        stopFollowing();
         restoring = false;
         settleId = null;
         reveal();
@@ -1937,15 +2063,17 @@ export function useScrollMemory(
       following = false;
       clearTimeout(followSettleId);
       clearTimeout(followDeadline);
-      if (observedContent) ro.unobserve(observedContent);
+      for (const child of observedContent) ro.unobserve(child);
       el.style.overflowAnchor = previousOverflowAnchor;
       el.removeEventListener("wheel", cancelFollow);
       el.removeEventListener("pointerdown", cancelFollow);
       el.removeEventListener("touchstart", cancelFollow);
-      window.removeEventListener("keydown", cancelFollow);
+      window.removeEventListener("keydown", cancelFollow, true);
     };
 
-    const cancelFollow = () => {
+    const cancelFollow = (event?: Event) => {
+      // The key that went back, still on its way or held down, is not meant for this page.
+      if (event && (event.timeStamp < openedAt || (event as KeyboardEvent).repeat)) return;
       gesturesFrom = 0;
       stopFollowing();
       restoring = false;
@@ -1954,10 +2082,11 @@ export function useScrollMemory(
       reveal();
     };
 
-    const tryRestore = (clamp = false, height?: number, measuredTarget?: number | null) => {
+    const tryRestore = (clamp = false, height?: number) => {
       if (!restoring) return;
       const snap = recallScroll(key);
       if (!snap) {
+        stopFollowing();
         restoring = false;
         cancelSettle();
         cancelRetry();
@@ -1980,8 +2109,7 @@ export function useScrollMemory(
         }
         return;
       }
-      const target =
-        measuredTarget === undefined ? targetForSnap(el, snap, !following) : measuredTarget;
+      const target = targetForSnap(el, snap, !(following && followLayout));
       if (target === null) {
         if (following) return;
         restoring = false;
@@ -1991,16 +2119,28 @@ export function useScrollMemory(
         return;
       }
       const max = target === 0 ? 0 : el.scrollHeight - viewportHeight;
-      if (max < target - 4 && !clamp) return;
+      if (max < target - 4 && !clamp) {
+        if (!following || followLayout) return;
+        // Too short: the browser may have moved the page by itself, and the rest has yet to come.
+        clearTimeout(followSettleId);
+        if (placedAt !== null) placedAt = el.scrollTop;
+        if (targetForSnap(el, snap, false) === null) return;
+      }
       const offset = Math.min(target, max);
       if (following) {
+        placedAt = offset;
         if (Math.abs(el.scrollTop - offset) > 0.5) el.scrollTop = offset;
         reveal();
         clearTimeout(followSettleId);
-        followSettleId = window.setTimeout(() => {
-          stopFollowing();
-          tryRestore(true);
-        }, 450);
+        // Still to come: the saved section, or on a page that marks none, enough of the page.
+        if (snap.anchor ? targetForSnap(el, snap, false) === null : max < target - 4) return;
+        followSettleId = window.setTimeout(
+          () => {
+            stopFollowing();
+            tryRestore(true);
+          },
+          followLayout ? 450 : PAGE_AT_REST_MS,
+        );
         return;
       }
       el.scrollTop = offset;
@@ -2040,6 +2180,8 @@ export function useScrollMemory(
       }
       if (!hidden && parked) {
         parked = false;
+        // Nobody knows its place any more: it was opened again, not gone back to.
+        if (!recallScroll(key)) el.scrollTop = 0;
         restoring = true;
         armSettle();
         tryRestore(everVisible, height);
@@ -2050,9 +2192,14 @@ export function useScrollMemory(
       tryRestore(false, height);
     };
 
+    // A single LG wheel detent can take longer than 200ms. Don't measure
+    // anchors between detents. Navigation still flushes the position now.
+    const tv = isTvBuild();
+    if (tv) notePagePosition(el, initialSnap && !startsAtTop ? "moved" : "initial");
+    const saveDelay = tv ? 550 : 200;
     const saveAfterScroll = () => {
       saveTimer = null;
-      const remaining = 200 - (performance.now() - lastScrollAt);
+      const remaining = saveDelay - (performance.now() - lastScrollAt);
       if (remaining > 1) {
         saveTimer = window.setTimeout(saveAfterScroll, remaining);
         return;
@@ -2066,20 +2213,35 @@ export function useScrollMemory(
       window.removeEventListener("keydown", endOpening, true);
     };
 
+    // A focused card or code scrolls without an input. A page that got shorter only hits its end.
+    const movedAway = (place: number) => {
+      const top = el.scrollTop;
+      if (Math.abs(top - place) <= 2) return false;
+      return top > place || top < el.scrollHeight - el.clientHeight - 2;
+    };
+
+    let savedBeforeNavigation = false;
     const onScroll = () => {
+      if (tv) notePagePosition(el, "moved");
+      savedBeforeNavigation = false;
       noteScrollActivity(performance.now() >= gesturesFrom);
+      if (following && !followLayout && placedAt !== null && movedAway(placedAt)) cancelFollow();
       if (restoring || parked) return;
       lastScrollAt = performance.now();
-      saveTimer ??= window.setTimeout(saveAfterScroll, 200);
+      saveTimer ??= window.setTimeout(saveAfterScroll, saveDelay);
     };
 
     // Save while the outgoing layer still has layout, even when navigation happens
     // before the scroll timer or comes from keyboard, controller, or app code.
-    const unregisterScrollSave = registerScrollSave(flushSave);
+    const unregisterScrollSave = registerScrollSave((mode) => {
+      if (mode === "discard") cancelSave();
+      else flushSave();
+      savedBeforeNavigation = true;
+    });
 
     const ro = new ResizeObserver(onResize);
     ro.observe(el);
-    if (el.firstElementChild) ro.observe(el.firstElementChild);
+    if (content) ro.observe(content);
     if (gesturesFrom > 0) {
       for (const type of SCROLL_INPUT) el.addEventListener(type, endOpening, { passive: true });
       // A page that follows its layout listens for keys already.
@@ -2089,31 +2251,38 @@ export function useScrollMemory(
       // Let sections replace their loading placeholders without WebView picking
       // a different scroll anchor. Release the viewport on input or after layout settles.
       el.style.overflowAnchor = "none";
-      if (observedContent) ro.observe(observedContent);
-      followDeadline = window.setTimeout(() => {
-        stopFollowing();
-        tryRestore(true);
-      }, 2200);
+      // The rows of some pages stand beside a hero, not inside the first child.
+      let child = content?.nextElementSibling;
+      for (; child; child = child.nextElementSibling) {
+        observedContent.push(child);
+        ro.observe(child);
+      }
+      if (followLayout) {
+        followDeadline = window.setTimeout(() => {
+          stopFollowing();
+          tryRestore(true);
+        }, 2200);
+      }
       el.addEventListener("wheel", cancelFollow, { passive: true });
       el.addEventListener("pointerdown", cancelFollow, { passive: true });
       el.addEventListener("touchstart", cancelFollow, { passive: true });
-      window.addEventListener("keydown", cancelFollow);
+      // On the way down, because the navigation by arrow keys ends its events there.
+      window.addEventListener("keydown", cancelFollow, true);
     }
     if (initialSnap) {
       armSettle();
-      if (wantsHide && !following) revealId = window.setTimeout(reveal, 220);
-      if (!startsAtTop) tryRestore(false, initialHeight, following ? undefined : initialTarget);
+      if (!startsAtTop) tryRestore(false, initialHeight);
     }
 
     el.addEventListener("scroll", onScroll, { passive: true });
     return () => {
-      flushSave();
+      // Reading the outgoing layer again during commit forces layout of the incoming page.
+      if (!savedBeforeNavigation) flushSave();
       stopFollowing();
       cancelSave();
       cancelSettle();
       cancelRetry();
       unregisterScrollSave();
-      if (revealId !== null) clearTimeout(revealId);
       reveal();
       ro.disconnect();
       el.removeEventListener("scroll", onScroll);

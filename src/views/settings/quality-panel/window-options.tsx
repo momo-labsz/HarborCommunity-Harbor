@@ -20,7 +20,7 @@ export function PlayerWindowOptions() {
         >
           <Anchored id="set-what-fullscreen-does">
             <Anchored id="set-fullscreen-mode">
-              <SettingRow wide label={t("What fullscreen does")}>
+              <SettingRow wide desktopOnly label={t("What fullscreen does")}>
                 <select
                   aria-label={t("What fullscreen does")}
                   value={normalizeFullscreenMode(settings.fullscreenMode)}
@@ -37,12 +37,14 @@ export function PlayerWindowOptions() {
             </Anchored>
           </Anchored>
           <ToggleRow
+            desktopOnly
             label={t("Stay in fullscreen after closing the player")}
             sub={t("Keep Harbor fullscreen when you close the player.")}
             value={settings.keepFullscreenOnExit}
             onChange={(v) => update({ keepFullscreenOnExit: v })}
           />
           <ToggleRow
+            desktopOnly
             label={t("Restore window position after fullscreen")}
             sub={t("Return the window to its previous position. Turn off to center it instead.")}
             value={settings.fullscreenRestorePosition}

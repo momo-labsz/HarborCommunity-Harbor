@@ -1,6 +1,7 @@
 import { getAnimeCwId } from "@/lib/anime-cw-ids";
 import { isDetectedAnime } from "@/lib/anime-detect";
-import { pickEpisodeTitle } from "@/lib/providers/anizip";
+import { isGenericEpisodeName } from "@/lib/providers/anime-episode-build";
+import { episodeTitleMap, pickEpisodeTitle, type AniZipEpisode } from "@/lib/providers/anizip";
 import { animeMappingByKitsu } from "@/lib/providers/anime-mapping";
 import { resolveAnimeIdentity } from "@/lib/streams/anime-identity";
 import { aniZipEntryEpisode } from "@/lib/streams/anime-identity-core";
@@ -8,6 +9,15 @@ import { resolveTrackerAnimeEntry } from "@/lib/anime-tracker-entry";
 import type { PlayEpisode } from "@/lib/view";
 
 const ANIME_SCHEME = /^(kitsu|mal|anilist|anidb):/;
+
+/** The mapping's English title is often only "Episode 2" while the row, or the romaji, has the name. */
+function episodeName(ep: AniZipEpisode | undefined, known: string | null | undefined) {
+  const title = pickEpisodeTitle(ep);
+  const named = [title, known, episodeTitleMap(ep)?.["x-jat"]].find(
+    (n) => !isGenericEpisodeName(n),
+  );
+  return named ?? title ?? known ?? undefined;
+}
 
 export type CwAnimeEpisodeQuery = {
   metaId: string;
@@ -80,7 +90,7 @@ export async function resolveCwAnimePlayEpisode(
   return {
     season: query.season ?? 1,
     episode: saved ? identity.number : (query.episode ?? identity.number),
-    name: pickEpisodeTitle(azEp) ?? query.name ?? undefined,
+    name: episodeName(azEp, query.name),
     still: azEp?.image ?? undefined,
     overview: azEp?.overview || undefined,
     kitsuStreamId: identity.streamId,

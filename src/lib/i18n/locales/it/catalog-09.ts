@@ -29,7 +29,6 @@ const catalog09: Record<string, string> = {
   "Top 100 Writer": "Top 100 sceneggiatore",
   "Top 100 Writers": "Top 100 sceneggiatori",
   "Top 100 on AniList": "Top 100 su AniList",
-  "Top 250": "Top 250",
   "Top Action": "Migliori titoli d'azione",
   "Top Adventure": "Migliori avventure",
   "Top Airing on MAL": "Migliori anime in onda su MAL",
@@ -277,7 +276,6 @@ const catalog09: Record<string, string> = {
   "Two pages": "Due pagine",
   "Two paths: Harbor handles the deploy for you, or you do it yourself with wrangler.":
     "Due possibilità: Harbor gestisce la distribuzione per te oppure puoi farlo direttamente con wrangler.",
-  "Two-factor authentication code": "Codice di autenticazione a due fattori",
   Type: "Tipo",
   "Type a key on this TV": "Premi un tasto su questa TV",
   "Type a name to find their photo.": "Digita un nome per trovarne la foto.",
@@ -374,8 +372,8 @@ const catalog09: Record<string, string> = {
   "Up next from {name}": "A seguire da {name}",
   "Up next in {s}s": "A seguire tra {s} s",
   "Up {n} spots this week": "Sale di {n} posizioni questa settimana",
-  "Up {n} spots this week#few": "Sale di {n} posizioni questa settimana#few",
-  "Up {n} spots this week#one": "Sale di {n} posizione questa settimana#one",
+  "Up {n} spots this week#few": "Sale di {n} posizioni questa settimana",
+  "Up {n} spots this week#one": "Sale di {n} posizione questa settimana",
   "Up {n} this week": "Sale di {n} questa settimana",
   Upcoming: "In arrivo",
   "Upcoming Anime": "Anime in arrivo",
@@ -538,7 +536,6 @@ const catalog09: Record<string, string> = {
   Verified: "Verificato",
   "Verified status": "Stato di verifica",
   Verify: "Verifica",
-  "Verify & connect": "Verifica e connetti",
   "Verify and witness the signing": "Verifica l'identità del firmatario e ne autentica la firma",
   "Verify it works": "Verifica che funzioni",
   "Verify key": "Verifica chiave",
@@ -566,8 +563,8 @@ const catalog09: Record<string, string> = {
   "View Series": "Visualizza Serie",
   "View all": "Visualizza tutto",
   "View all {n} winners": "Visualizza tutti i {n} vincitori",
-  "View all {n} winners#few": "Visualizza tutti i {n} vincitori#few",
-  "View all {n} winners#one": "Visualizza il vincitore {n}#one",
+  "View all {n} winners#few": "Visualizza tutti i {n} vincitori",
+  "View all {n} winners#one": "Visualizza il vincitore {n}",
   "View badges": "Visualizza i badge",
   "View collection page": "Visualizza la pagina della raccolta",
   "View community award packs": "Visualizza i pacchetti di premi della community",
@@ -778,8 +775,6 @@ const catalog09: Record<string, string> = {
     "Se una versione include più tracce audio, Harbor seleziona la prima corrispondenza in questo elenco.",
   "When a subtitle runs early or late, Harbor measures the speech and corrects the timing on its own.":
     "Se un sottotitolo è in anticipo o in ritardo, Harbor analizza il parlato e ne corregge automaticamente la sincronizzazione.",
-  "When a subtitle runs early or late, Harbor measures the speech and corrects the timing on its own. Off by default.":
-    "Se un sottotitolo è in anticipo o in ritardo, Harbor analizza il parlato e ne corregge automaticamente la sincronizzazione. Disattivato per impostazione predefinita.",
   "When a title is in your local library": "Quando un titolo è nella libreria locale",
   "When an episode ends, automatically start the next one. Off lets the episode finish and stop.":
     "Alla fine di un Episodio, avvia automaticamente quello successivo. Se l'opzione è disattivata, l'Episodio termina e la riproduzione si ferma.",
@@ -993,6 +988,8 @@ const catalog09: Record<string, string> = {
   Xtream: "Xtream",
   "Xtream Codes": "Xtream Codes",
   "Xtream codes": "Codici Xtream",
+  "Your logins for Harbor, Nuvio, trackers, music and media servers, and your API and debrid keys.":
+    "I tuoi accessi a Harbor, Nuvio, servizi di tracciamento, musica e server multimediali, e le tue chiavi API e debrid.",
   "Xtream credentials were left out of this backup.":
     "Le credenziali Xtream sono state escluse da questo backup.",
   "Xtream login was rejected": "Accesso Xtream rifiutato",
@@ -1077,7 +1074,6 @@ const catalog09: Record<string, string> = {
     "Subito dopo riceverai un codice di recupero monouso.",
   "You will not be able to change it again for 14 days, and your old handle may be taken by someone else.":
     "Non potrai cambiarlo di nuovo per 14 giorni e qualcun altro potrebbe scegliere il tuo vecchio nome utente.",
-  "You ★ {rating}": "La tua valutazione: ★ {rating}",
   "You'll compete with peers for it": "Dovrai competere con i colleghi per ottenerla",
   "You'll leave the player and open the full details page.":
     "Uscirai dal lettore e aprirai la pagina completa dei dettagli.",
@@ -1104,11 +1100,11 @@ const catalog09: Record<string, string> = {
   "You've hidden every catalog that matched.": "Hai nascosto tutti i cataloghi corrispondenti.",
   "You've hidden the one catalog that matched.": "Hai nascosto l'unico catalogo corrispondente.",
   "You've reached the end · {count} titles": "Hai raggiunto la fine · {count} titoli",
-  "You've reached the end · {count} titles#few": "Hai raggiunto la fine · {count} titoli#few",
-  "You've reached the end · {count} titles#one": "Hai raggiunto la fine · {count} titolo#one",
+  "You've reached the end · {count} titles#few": "Hai raggiunto la fine · {count} titoli",
+  "You've reached the end · {count} titles#one": "Hai raggiunto la fine · {count} titolo",
   "You've reached the end · {n} addons": "Hai raggiunto la fine · {n} Add-on",
-  "You've reached the end · {n} addons#few": "Hai raggiunto la fine · {n} Add-on#few",
-  "You've reached the end · {n} addons#one": "Hai raggiunto la fine · {n} Add-on#one",
+  "You've reached the end · {n} addons#few": "Hai raggiunto la fine · {n} Add-on",
+  "You've reached the end · {n} addons#one": "Hai raggiunto la fine · {n} Add-on",
   "You've sailed these waters dry.": "Hai esplorato ogni angolo di queste acque.",
   YouTube: "YouTube",
   "YouTube, SoundCloud or Spotify link": "Link YouTube, SoundCloud o Spotify",
@@ -1129,8 +1125,6 @@ const catalog09: Record<string, string> = {
     "Hai effettuato l'accesso al tuo account Harbor sulla TV.",
   "Your IP or device is blocked. Some providers geo restrict or limit how many devices can connect at once.":
     "Il tuo IP o dispositivo è bloccato. Alcuni provider applicano restrizioni geografiche o limitano il numero di dispositivi collegabili contemporaneamente.",
-  "Your Letterboxd password": "La tua password di Letterboxd",
-  "Your Letterboxd watchlist is empty.": "La tua Lista di Letterboxd è vuota.",
   "Your Lists": "Le tue liste",
   "Your MAL Lists": "Le tue liste MAL",
   "Your MAL: {name}": "Il tuo MAL: {name}",

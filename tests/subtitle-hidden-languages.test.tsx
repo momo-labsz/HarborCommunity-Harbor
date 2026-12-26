@@ -36,12 +36,19 @@ test("the split says which tracks the preferred languages hide", () => {
   assert.equal(all.hidden.length, 0);
 });
 
-async function mountPanel(tracks: TrackInfo[], preferredLanguages: string[]) {
+async function mountPanel(
+  tracks: TrackInfo[],
+  preferredLanguages: string[],
+  resumeId?: string | null,
+) {
+  const choices: (string | null)[] = [];
   const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost" });
   const globals = {
     window: dom.window,
     document: dom.window.document,
     localStorage: dom.window.localStorage,
+    requestAnimationFrame: (run: () => void) => setTimeout(run, 0),
+    cancelAnimationFrame: (id: number) => clearTimeout(id),
     IS_REACT_ACT_ENVIRONMENT: true,
   };
   const saved = Object.keys(globals).map(
@@ -73,7 +80,8 @@ async function mountPanel(tracks: TrackInfo[], preferredLanguages: string[]) {
             tracks={tracks}
             selectedId={null}
             delaySec={0}
-            onSelect={() => {}}
+            resumeId={resumeId}
+            onSelect={(id) => choices.push(id)}
             onDelay={() => {}}
             onAddSubtitle={async () => true}
             preferredLanguages={preferredLanguages}
@@ -101,7 +109,7 @@ async function mountPanel(tracks: TrackInfo[], preferredLanguages: string[]) {
       else Reflect.deleteProperty(globalThis, name);
     }
   };
-  return { text, press, close };
+  return { text, press, close, choices };
 }
 
 test("when the language setting hides every embedded track, the panel says so and can show them", async () => {
@@ -179,5 +187,19 @@ test("the new subtitle panel texts are translated in every language", async () =
       assert.ok(catalog[key]?.trim() && catalog[key] !== key, `${code}: missing ${key}`);
     }
     assert.ok(catalog[HIDDEN_NOTE].includes("{count}"), `${code}: the count is gone`);
+  }
+});
+
+test("the phone toggle restores the last track even outside preferred languages", async () => {
+  const panel = await mountPanel(
+    [sub("1", "eng"), sub("2", "fre", { external: true })],
+    ["English"],
+    "2",
+  );
+  try {
+    await panel.press("Off");
+    assert.deepEqual(panel.choices, ["2"]);
+  } finally {
+    await panel.close();
   }
 });

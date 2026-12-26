@@ -1,3 +1,4 @@
+import { TitleLogo } from "@/components/title-logo";
 import { Fragment, useMemo } from "react";
 import { bidiIsolate } from "@/lib/bidi";
 import type { Meta } from "@/lib/cinemeta";
@@ -52,7 +53,7 @@ export function ModernSide({
   const title = named ? named.name || t("Episode {n}", { n: named.number }) : meta.name;
 
   return (
-    <section className="harbor-scroll grid min-w-0 grid-cols-[250px_minmax(0,1fr)] items-center gap-x-6 gap-y-[18px] @max-[1084px]/modern:[@media(max-height:760px)]:grid-cols-[auto_minmax(0,1fr)] @max-[1084px]/modern:[@media(max-height:760px)]:gap-y-3 @min-[1084px]/modern:sticky @min-[1084px]/modern:top-[calc(var(--modern-top)+20px)] @min-[1084px]/modern:-ms-1 @min-[1084px]/modern:-me-[14px] @min-[1084px]/modern:flex @min-[1084px]/modern:max-h-[calc(100vh-40px-var(--modern-top))] @min-[1084px]/modern:flex-col @min-[1084px]/modern:items-stretch @min-[1084px]/modern:gap-5 @min-[1084px]/modern:overflow-y-auto @min-[1084px]/modern:px-1 @min-[1084px]/modern:pb-1 @min-[1084px]/modern:[scrollbar-gutter:stable] @min-[1084px]/modern:[@media(max-height:940px)]:gap-[14px]">
+    <section className="harbor-scroll grid min-w-0 grid-cols-[250px_minmax(0,1fr)] items-center gap-x-6 gap-y-[18px] @max-[560px]/modern:grid-cols-[minmax(0,1fr)] @max-[1084px]/modern:[@media(max-height:760px)]:grid-cols-[auto_minmax(0,1fr)] @max-[1084px]/modern:[@media(max-height:760px)]:gap-y-3 @min-[1084px]/modern:sticky @min-[1084px]/modern:top-[calc(var(--modern-top)+20px)] @min-[1084px]/modern:-ms-1 @min-[1084px]/modern:-me-[14px] @min-[1084px]/modern:flex @min-[1084px]/modern:max-h-[calc(100vh-40px-var(--modern-top))] @min-[1084px]/modern:flex-col @min-[1084px]/modern:items-stretch @min-[1084px]/modern:gap-5 @min-[1084px]/modern:overflow-y-auto @min-[1084px]/modern:px-1 @min-[1084px]/modern:pb-1 @min-[1084px]/modern:[scrollbar-gutter:stable] @min-[1084px]/modern:[@media(max-height:940px)]:gap-[14px]">
       {picture && (
         <div
           data-picture={widePicture ? "wide" : "tall"}
@@ -75,11 +76,13 @@ export function ModernSide({
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/75 via-black/30 to-transparent"
               />
-              <img
+              <TitleLogo
+                keep={meta.id}
                 src={logo}
                 alt={meta.name}
                 draggable={false}
-                className="pointer-events-none absolute bottom-3 start-3.5 max-h-[32%] max-w-[58%] object-contain opacity-80"
+                className="pointer-events-none absolute bottom-3 start-3.5 max-h-[32%] max-w-[58%] object-contain object-left rtl:object-right opacity-80"
+                onDark
               />
             </>
           )}
@@ -94,7 +97,7 @@ export function ModernSide({
             {eyebrow}
           </p>
         )}
-        <h1 className="text-balance font-display text-[44px] font-medium leading-[1.02] tracking-tight text-ink [overflow-wrap:anywhere] @max-[1084px]/modern:[@media(max-height:760px)]:text-[34px]">
+        <h1 className="text-balance font-display text-[44px] font-medium leading-[1.02] @max-[560px]/modern:text-[34px] tracking-tight text-ink [overflow-wrap:anywhere] @max-[1084px]/modern:[@media(max-height:760px)]:text-[34px]">
           <bdi>{title}</bdi>
         </h1>
         <Tally

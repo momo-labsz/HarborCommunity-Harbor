@@ -54,6 +54,24 @@ const smartPicture: Record<string, string> = {
   "Running lighter": "以较轻方式运行",
   "With the mpv profile Maximum quality, Smart picture uses its own scalers and deband while it runs.":
     "mpv 配置方案为“最高画质”时，智能画质在运行期间会使用自己的缩放器和去色带设置。",
+  "shaders.load.light": "低负载",
+  "shaders.load.quality": "画质",
+  "shaders.load.heavy": "高负载",
+  "shaders.strength.light": "轻量",
+  "shaders.strength.balanced": "均衡",
+  "shaders.strength.max": "最高",
+  "shaders.variant.light": "轻量",
+  "High quality HDR to SDR tone and gamut mapping as a shader pipeline, for PQ (HDR10) sources. Use this instead of Harbor's built-in tone-mapping. Turn off the built-in HDR to SDR conversion first, it cannot run alongside this. Needs the gpu-next renderer, so it is reliable on Windows and unverified on macOS.":
+    "以着色器管线实现的高质量 HDR 转 SDR 色调与色域映射，适用于 PQ (HDR10) 片源。请用它代替 Harbor 的内置色调映射。请先关闭内置的 HDR 转 SDR 转换，两者无法同时运行。需要 gpu-next 渲染器，因此在 Windows 上稳定可靠，在 macOS 上尚未验证。",
+  "Not verified on macOS yet. It needs the gpu-next renderer, which is reliable on Windows.":
+    "尚未在 macOS 上验证。需要 gpu-next 渲染器，该渲染器在 Windows 上稳定可靠。",
+  "Shader files": "着色器文件",
+  "Downloaded and ready to use. Re-download to pick up a newer version from the author.":
+    "已下载，可以使用。重新下载可获取作者发布的较新版本。",
+  "Light on the graphics card.": "对显卡的负载较轻。",
+  "Moderate load on the graphics card.": "对显卡的负载中等。",
+  "Heavy on the graphics card.": "对显卡的负载较重。",
+  "Applies to live action when you play it.": "播放真人版时应用。",
 };
 
 export default smartPicture;

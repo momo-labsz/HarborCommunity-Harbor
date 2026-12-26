@@ -11,12 +11,8 @@
  *   "resource path binaries/yt-dlp-<triple> doesn't exist". Run this once (via
  *   `pnpm run setup`) before building.
  *
- * ----------------------------------------------------------------------------
- * SOURCES - PLEASE VERIFY THESE URLS. They are "latest/rolling" upstream builds,
- * so they are intentionally NOT checksum pinned (unlike fetch-libmpv/fetch-fonts,
- * which pin a fixed asset). They also could NOT be test-downloaded in the
- * environment that wrote this script. VERIFY EACH ONE AT RUNTIME.
- * ----------------------------------------------------------------------------
+ * Windows FFmpeg and ffprobe use the verified builds in windows-media.mjs.
+ * yt-dlp and Linux FFmpeg follow rolling releases.
  *
  * yt-dlp  (single self-contained binary, no archive)
  *   linux  x86_64 : github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux
@@ -31,16 +27,15 @@
  *                   (was johnvansickle.com, which 415-blocks CI/automated GETs. BtbN is a
  *                    static standalone build hosted on GitHub releases, same as yt-dlp above.)
  *   macOS  (both) : Homebrew's ffmpeg (native arch); macos-bundle-libmpv.py prepare relinks it for the bundle.
- *   windows x86_64: gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip
- *                   (alt: github.com/BtbN/FFmpeg-Builds latest win64-gpl zip)
+ *   windows x86_64: GyanD essentials build, or a custom zip via the URL overrides
  *
  * Extraction tools (documented external dependency):
  *   .tar.xz -> `tar -xJf`  (linux; GNU tar + xz-utils)
  *   .zip    -> windows: System32 `tar.exe` (bsdtar, built in)
  *
  * Env overrides (mirrors / air-gapped): HARBOR_YTDLP_URL, HARBOR_FFMPEG_URL,
- * HARBOR_FFPROBE_URL replace the resolved URL for the current platform (macOS uses Homebrew). Or just
- * drop the finished binary into src-tauri/binaries/<name>-<triple>[.exe] by hand.
+ * HARBOR_FFPROBE_URL replace the resolved URL for the current platform (macOS uses Homebrew).
+ * Custom Windows FFmpeg zip overrides bypass the default build pins.
  */
 
 import { execFileSync } from "node:child_process";
@@ -58,6 +53,7 @@ import {
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { installWindowsMedia } from "./windows-media.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const binDir = join(root, "src-tauri", "binaries");
@@ -75,7 +71,6 @@ const mb = (p) => (statSync(p).size / 1048576).toFixed(0);
 
 const YTDLP = "https://github.com/yt-dlp/yt-dlp/releases/latest/download";
 const BTBN = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest";
-const GYAN = "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip";
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
 
@@ -100,7 +95,7 @@ const SOURCES = {
     },
     "x86_64-apple-darwin": { kind: "brew", formula: "ffmpeg" },
     "aarch64-apple-darwin": { kind: "brew", formula: "ffmpeg" },
-    "x86_64-pc-windows-msvc": { kind: "zip", url: GYAN, member: "ffmpeg.exe" },
+    "x86_64-pc-windows-msvc": { kind: "windows-ffmpeg", member: "ffmpeg.exe" },
   },
   ffprobe: {
     "x86_64-unknown-linux-gnu": {
@@ -115,7 +110,7 @@ const SOURCES = {
     },
     "x86_64-apple-darwin": { kind: "brew", formula: "ffmpeg" },
     "aarch64-apple-darwin": { kind: "brew", formula: "ffmpeg" },
-    "x86_64-pc-windows-msvc": { kind: "zip", url: GYAN, member: "ffprobe.exe" },
+    "x86_64-pc-windows-msvc": { kind: "windows-ffmpeg", member: "ffprobe.exe" },
   },
 };
 
@@ -225,11 +220,12 @@ if (!existsSync(binDir)) mkdirSync(binDir, { recursive: true });
 let ok = true;
 for (const name of ["yt-dlp", "ffmpeg", "ffprobe"]) {
   const dest = join(binDir, `${name}-${triple}${EXE}`);
-  if (existsSync(dest) && statSync(dest).size > 0) {
+  const spec = SOURCES[name][triple];
+  const pinned = spec?.kind === "windows-ffmpeg" && !OVERRIDE[name];
+  if (!pinned && existsSync(dest) && statSync(dest).size > 0) {
     console.log(`[binaries] ${name}-${triple}${EXE} already present (${mb(dest)} MB)`);
     continue;
   }
-  const spec = SOURCES[name][triple];
   if (!spec) {
     console.error(`[binaries] no known source for ${name} on ${triple}`);
     console.error(hint(name));
@@ -237,6 +233,10 @@ for (const name of ["yt-dlp", "ffmpeg", "ffprobe"]) {
     continue;
   }
   try {
+    if (pinned) {
+      await installWindowsMedia(name, dest);
+      continue;
+    }
     if (spec.kind === "brew") {
       copyFromBrew(spec.formula, name, dest);
     } else {

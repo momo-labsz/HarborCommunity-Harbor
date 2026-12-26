@@ -93,8 +93,41 @@ jobs:
       - name: Typecheck
         run: vp run typecheck
 
+      # Stdlib-only Python tests. A case that needs macOS skips itself with skipUnless; -v prints each skip.
+      - name: Python tests
+        run: python3 -m unittest discover -s tests -p "test_*.py" -v
+
+  # The same files as `vp run test`. In one piece they take about half an hour here.
+  tests:
+    name: Tests ${{ matrix.part }} of 3
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@v1
+        with:
+          version: 1.5.1
+          node-version: 24
+          cache: true
+          run-install: |
+            args:
+              - --frozen-lockfile
+
       - name: Test
-        run: vp run test
+        run: >-
+          node --import ./scripts/node-test-environment.mjs
+          --experimental-loader ./scripts/node-test-loader.mjs
+          --test --test-shard=${{ matrix.part }}/3
+          tests/*.test.ts tests/*.test.tsx tests/*.test.mjs
 
   native:
     name: Native

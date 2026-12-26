@@ -352,8 +352,6 @@ const miscB: Record<string, string> = {
   "Let your full page background show without the top cover.":
     "Üst kapak olmadan sayfa arka planınızın tamamını gösterin.",
   "Letterboxd Reviews": "Letterboxd Yorumları",
-  "Letterboxd connection": "Letterboxd bağlantısı",
-  "Letterboxd unavailable right now.": "Letterboxd şu anda kullanılamıyor.",
   "Letterboxd, Trakt, Metacritic, and audience scores.":
     "Letterboxd, Trakt, Metacritic ve izleyici puanları.",
   "Library and addons will sync in once you're past setup.":
@@ -394,7 +392,6 @@ const miscB: Record<string, string> = {
   "Load effect": "Yükleme efekti",
   "Load more comments": "Daha fazla yorum yükle",
   "Load more threads": "Daha fazla konu yükle",
-  "Loading Letterboxd…": "Letterboxd yükleniyor…",
   "Loading book collections…": "Kitap koleksiyonları yükleniyor…",
   "Loading chapter": "Bölüm yükleniyor",
   "Loading chapter list…": "Bölüm listesi yükleniyor…",
@@ -716,8 +713,8 @@ const miscB: Record<string, string> = {
   "No story summary is available for this eBook.": "Bu eKitap için hikâye özeti bulunmuyor.",
   "No streaming sources yet": "Henüz yayın kaynağı yok",
   "No subtitle languages set": "Altyazı dili ayarlanmadı",
-  "No telemetry, no servers, no bundled keys.":
-    "Telemetri yok, sunucu yok, paketlenmiş anahtar yok.",
+  "You choose your sources. No bundled keys.":
+    "Kaynaklarını sen seçersin. Paketlenmiş anahtar yok.",
   "No themes match your search.": "Aramanızla eşleşen tema yok.",
   "No themes to share yet": "Henüz paylaşılacak tema yok",
   "No threads for this title yet.": "Bu içerik için henüz konu yok.",
@@ -741,7 +738,6 @@ const miscB: Record<string, string> = {
   "Not in this source": "Bu kaynakta yok",
   "Not out yet": "Henüz yayımlanmadı",
   "Not quit without long notice": "Uzun bir ihbar süresi vermeden işten ayrılmamayı",
-  "Not rated": "Puanlanmamış",
   "Not set": "Ayarlanmadı",
   "Not share their confidential info": "Şirketin gizli bilgilerini paylaşmamayı",
   "Not signed in to Stremio. Your library stays local.":
@@ -878,7 +874,6 @@ const miscB: Record<string, string> = {
     "Normal bir tarayıcıda açıp kurulumu orada tamamlayın, ardından geri dönerek yükleme bağlantısını aşağıya yapıştırın.",
   "Open on AniList": "AniList'te aç",
   "Open on IMDb": "IMDb'de aç",
-  "Open on Letterboxd": "Letterboxd'da aç",
   "Open on Trakt": "Trakt'ta aç",
   "Open preview": "Önizlemeyi aç",
   "Open review source": "İncelemenin kaynağını aç",
@@ -1260,7 +1255,6 @@ const miscB: Record<string, string> = {
   Rate: "Puan ver",
   "Rate on SIMKL": "SIMKL'de puanla",
   "Rate this build": "Bu sürümü değerlendirin",
-  "Rate this film": "Bu filme puan ver",
   "Rate this pack": "Bu paketi puanla",
   "Rate this theme": "Bu temayı puanla",
   "Rate {count} stars": "{count} yıldız ver",

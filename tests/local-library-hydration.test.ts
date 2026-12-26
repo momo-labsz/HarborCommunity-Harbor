@@ -60,6 +60,7 @@ function harness(initial: LocalEntry[], legacy?: LocalEntry[]) {
       {
         "@/lib/durable-store": {
           durableSetItem: (key: string, value: string) => storage.setItem(key, value),
+          durableRemoveItem: (key: string) => storage.removeItem(key),
           syncDurableStore: () => {},
         },
       },

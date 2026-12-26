@@ -923,7 +923,6 @@ const catalog: Record<string, string> = {
   "Top 100 Writer": "100 Penulis Teratas",
   "Top 100 Writers": "100 Penulis Teratas",
   "Top 100 on AniList": "100 Teratas di AniList",
-  "Top 250": "250 Teratas",
   "Top Action": "Aksi Teratas",
   "Top Adventure": "Petualangan Teratas",
   "Top Airing on MAL": "Tayangan Teratas di MAL",

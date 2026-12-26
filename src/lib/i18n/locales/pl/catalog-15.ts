@@ -115,8 +115,6 @@ const catalog15: Record<string, string> = {
     "Jeśli wydanie zawiera wiele ścieżek dźwiękowych, Harbor wybiera pierwsze dopasowanie z tej listy.",
   "When a subtitle runs early or late, Harbor measures the speech and corrects the timing on its own.":
     "Gdy napisy pojawiają się za wcześnie lub za późno, Harbor analizuje mowę i automatycznie koryguje ich synchronizację.",
-  "When a subtitle runs early or late, Harbor measures the speech and corrects the timing on its own. Off by default.":
-    "Gdy napisy pojawiają się za wcześnie lub za późno, Harbor analizuje mowę i samodzielnie koryguje ich czas. Funkcja jest domyślnie wyłączona.",
   "When a title is in your local library": "Gdy tytuł znajduje się w lokalnej bibliotece",
   "When an episode ends, automatically start the next one. Off lets the episode finish and stop.":
     "Po zakończeniu odcinka automatycznie rozpoczyna odtwarzanie następnego. Po wyłączeniu odcinek dobiegnie końca, a odtwarzanie zostanie zatrzymane.",
@@ -323,6 +321,8 @@ const catalog15: Record<string, string> = {
   Xtream: "Xtream",
   "Xtream Codes": "Xtream Codes",
   "Xtream codes": "Kody Xtream",
+  "Your logins for Harbor, Nuvio, trackers, music and media servers, and your API and debrid keys.":
+    "Twoje logowania do Harbor, Nuvio, serwisów śledzących, muzyki i serwerów multimediów oraz klucze API i debrid.",
   "Xtream credentials were left out of this backup.":
     "Dane logowania Xtream pominięto w tej kopii zapasowej.",
   "Xtream login was rejected": "Logowanie do Xtream zostało odrzucone",
@@ -392,7 +392,6 @@ const catalog15: Record<string, string> = {
     "Zaraz potem otrzymasz jednorazowy kod odzyskiwania.",
   "You will not be able to change it again for 14 days, and your old handle may be taken by someone else.":
     "Nie będzie można zmienić go ponownie przez 14 dni, a poprzedni identyfikator może zostać zajęty przez inną osobę.",
-  "You ★ {rating}": "Twoja ★ {rating}",
   "You'll leave the player and open the full details page.":
     "Opuścisz odtwarzacz i otworzysz pełną stronę szczegółów.",
   "You'll need this to access settings while controls are on.":
@@ -432,8 +431,6 @@ const catalog15: Record<string, string> = {
   "Your Harbor account is signed in on the TV.": "Konto Harbor jest zalogowane na telewizorze.",
   "Your IP or device is blocked. Some providers geo restrict or limit how many devices can connect at once.":
     "Twój adres IP lub urządzenie jest zablokowane. Niektórzy dostawcy stosują ograniczenia geograficzne lub ograniczają liczbę urządzeń, które mogą łączyć się jednocześnie.",
-  "Your Letterboxd password": "Twoje hasło do Letterboxd",
-  "Your Letterboxd watchlist is empty.": "Twoja lista do obejrzenia w Letterboxd jest pusta.",
   "Your Lists": "Twoje listy",
   "Your MAL Lists": "Twoje listy MAL",
   "Your MAL: {name}": "Twój MAL: {name}",
@@ -753,7 +750,6 @@ const catalog15: Record<string, string> = {
   "last {episode}": "ostatni: {episode}",
   "lead or co-lead of {n} acclaimed titles": "główna lub równorzędna rola w {n} uznanych tytułach",
   left: "do lewej",
-  "letterboxd.com/username/list/slug": "letterboxd.com/username/list/slug",
   "libmpv did not load, so playback falls back to HTML5 and formats like MKV may refuse to play. On Linux, install your distribution's libmpv package, then restart Harbor.":
     "Nie udało się wczytać libmpv, dlatego odtwarzanie przełączyło się na HTML5, a formaty takie jak MKV mogą nie działać. W systemie Linux zainstaluj pakiet libmpv swojej dystrybucji, a następnie uruchom ponownie Harbor.",
   like: "np.",

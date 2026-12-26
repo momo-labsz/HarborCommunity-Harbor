@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { LOCAL_STORAGE_CHARS } from "@/lib/storage-quota";
 
 let snapVersion = 0;
 const snapListeners = new Set<() => void>();
@@ -23,7 +24,13 @@ const PREFIX = "harbor.snap.";
 const INDEX_KEY = "harbor.snap.index";
 const RETENTION_KEY = "harbor.snap.retention";
 const MAX_ENTRIES = 80;
-const MAX_TOTAL_BYTES = 2.5 * 1024 * 1024;
+// Frame sizes are counted in characters, as the store counts them. A quarter of the store, so frames
+// never crowd out what the user made.
+const MAX_TOTAL_CHARS = LOCAL_STORAGE_CHARS / 4;
+// Room a frame save leaves free when the store had it before the save, the size storage recovery's
+// boot probe asks for: enough for the next settings or layout write.
+const HEADROOM_CHARS = 32 * 1024;
+const HEADROOM_PROBE_KEY = "harbor.storage.probe";
 const DEFAULT_RETENTION_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -33,7 +40,9 @@ function readIndex(): IndexEntry[] {
   try {
     const raw = localStorage.getItem(INDEX_KEY);
     if (!raw) return [];
-    return JSON.parse(raw) as IndexEntry[];
+    // Anything but a list has no filter, and the catch below reads it as empty. Callers read e.id,
+    // so null entries go; an entry without a frame of its own is dropped by liveIndex.
+    return (JSON.parse(raw) as IndexEntry[]).filter((e) => !!e);
   } catch {
     return [];
   }
@@ -89,7 +98,7 @@ function pruneExpired(index: IndexEntry[]): IndexEntry[] {
   return kept;
 }
 
-function frameBytes(id: string): number {
+function frameChars(id: string): number {
   try {
     return localStorage.getItem(PREFIX + id)?.length ?? 0;
   } catch {
@@ -97,14 +106,43 @@ function frameBytes(id: string): number {
   }
 }
 
-function enforceByteBudget(index: IndexEntry[]): IndexEntry[] {
+/** Storage recovery can delete frames to make room for other saves without updating this index. */
+function liveIndex(sizes?: Map<string, number>): IndexEntry[] {
+  return readIndex().filter((e) => {
+    const size = frameChars(e.id);
+    sizes?.set(e.id, size);
+    return size > 0;
+  });
+}
+
+function enforceCharBudget(index: IndexEntry[], sizes: Map<string, number>): IndexEntry[] {
   let total = 0;
-  for (const e of index) total += frameBytes(e.id);
-  while (total > MAX_TOTAL_BYTES && index.length > 1) {
+  for (const e of index) total += sizes.get(e.id) ?? 0;
+  while (total > MAX_TOTAL_CHARS && index.length > 1) {
     const evicted = index.shift();
     if (!evicted) break;
-    total -= frameBytes(evicted.id);
+    total -= sizes.get(evicted.id) ?? 0;
     dropEntry(evicted.id);
+  }
+  return index;
+}
+
+/** Whether the store still takes HEADROOM_CHARS more. */
+function hasHeadroom(): boolean {
+  try {
+    localStorage.setItem(HEADROOM_PROBE_KEY, "x".repeat(HEADROOM_CHARS));
+    localStorage.removeItem(HEADROOM_PROBE_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Drops the oldest frames, never the newest, until the room is back. */
+function leaveHeadroom(index: IndexEntry[]): IndexEntry[] {
+  while (index.length > 1 && !hasHeadroom()) {
+    const evicted = index.shift();
+    if (evicted) dropEntry(evicted.id);
   }
   return index;
 }
@@ -143,7 +181,11 @@ function tryReadOrphan(id: string): string | null {
 
 export function saveSnapshot(id: string, dataUrl: string): void {
   if (snapshotsDisabled()) return;
-  let index = readIndex().filter((e) => e.id !== id);
+  // A frame gives back only room it took. A store already short of it is not this save's doing,
+  // and making frames pay for every other write would empty them on a store that stays full.
+  const hadRoom = hasHeadroom();
+  const sizes = new Map<string, number>();
+  let index = liveIndex(sizes).filter((e) => e.id !== id);
   index = pruneExpired(index);
   index.push({ id, t: Date.now() });
   while (index.length > MAX_ENTRIES) {
@@ -163,7 +205,9 @@ export function saveSnapshot(id: string, dataUrl: string): void {
     }
   }
   if (saved) {
-    index = enforceByteBudget(index);
+    sizes.set(id, dataUrl.length);
+    index = enforceCharBudget(index, sizes);
+    if (hadRoom) index = leaveHeadroom(index);
   } else {
     index = index.filter((e) => e.id !== id);
   }
@@ -217,7 +261,7 @@ export function clearAllSnapshots(): number {
 }
 
 export function snapshotCount(): number {
-  return readIndex().length;
+  return liveIndex().length;
 }
 
 export function getSnapshotRetentionDays(): number {

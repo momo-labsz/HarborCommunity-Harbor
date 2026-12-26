@@ -7,7 +7,7 @@ import {
   usePlaybackDownloadedGated,
   setSeekHovering,
 } from "@/lib/player/playback-clock";
-import { useTrickplayState } from "@/lib/trickplay";
+import { BUFFER_PAD_SEC, useTrickplayState } from "@/lib/trickplay";
 import { useJumpMarksVisible } from "@/lib/player/jump-marks";
 import { useSeekrState } from "@/lib/seekr";
 import { useSkipSegmentsView } from "@/lib/skip-intro/segment-store";
@@ -17,7 +17,6 @@ import { useHoverExitGuard } from "./use-hover-exit-guard";
 import { fmtTime } from "./transport-utils";
 import type { Chapter } from "@/lib/player/bridge";
 
-const BUFFER_PAD_SEC = 4;
 const PENDING_MAX_MS = 2500;
 
 // This bar is the mouse-era scrubber and it stays that way. The ten-foot

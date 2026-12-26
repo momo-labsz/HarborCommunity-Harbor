@@ -281,7 +281,10 @@ test("global search queries only the components this installation has", () => {
   // person page. It hands that page the music link only when Music is installed, and the page
   // looks nothing up without that link.
   const overlay = read("src/components/search/search-overlay.tsx");
-  assert.match(overlay, /const gamesEnabled = installFeaturesReady && installFeatures\.games;/);
+  assert.match(
+    overlay,
+    /const gamesEnabled = !mobile && installFeaturesReady && installFeatures\.games;/,
+  );
   assert.match(overlay, /const musicEnabled = installFeaturesReady && installFeatures\.music;/);
   assert.match(overlay, /onOpenMusic=\{\s*musicEnabled\s*\?\s*\(/);
   assert.match(read("src/components/search/explore-pane.tsx"), /onOpenMusic=\{onOpenMusic\}/);
@@ -292,11 +295,9 @@ test("global search queries only the components this installation has", () => {
   // Big Picture pulses a slot only for a source that was queried, so its gate must match,
   // and what the gate is computed from must include the installation.
   const bigPicture = read("src/views/big-picture/use-bp-search.ts");
-  assert.match(
-    bigPicture,
-    /const mangaInstalled = useInstallFeaturesReady\(\) && installFeatures\.manga;/,
-  );
-  assert.match(bigPicture, /manga: settings\.mangaEnabled && mangaInstalled,/);
+  assert.match(bigPicture, /const installed = useInstallFeaturesReady\(\);/);
+  assert.match(bigPicture, /manga: settings\.mangaEnabled && installed && installFeatures\.manga,/);
   const gateDependencies = bigPicture.match(/useMemo<BpSourceGates>\([^[]*\[([^\]]*)\]/)?.[1];
-  assert.match(gateDependencies ?? "", /\bmangaInstalled\b/);
+  assert.match(gateDependencies ?? "", /\binstalled\b/);
+  assert.match(gateDependencies ?? "", /\binstallFeatures\.manga\b/);
 });

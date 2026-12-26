@@ -1,13 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Bookmark, Check, ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
+import { Bookmark, Check, ChevronLeft, ChevronRight } from "lucide-react";
 import type { Meta } from "@/lib/cinemeta";
-import {
-  CHRISTMAS_ROWS,
-  christmasPick,
-  adventDoorsOpen,
-  CHRISTMAS_ADVENT,
-  christmasRowPage,
-} from "@/lib/christmas";
+import { CHRISTMAS_ROWS, christmasRowPage } from "@/lib/christmas";
 import {
   FESTIVAL,
   festivalFilms,
@@ -16,7 +10,7 @@ import {
   christmasNightPlans,
   runtimeMinutes,
 } from "@/lib/christmas-festival";
-import { useT, useUiLanguage } from "@/lib/i18n";
+import { useT } from "@/lib/i18n";
 import { useDragScroll } from "@/lib/use-drag-scroll";
 import { useView } from "@/lib/view";
 import { useSearchActions } from "@/lib/search-context";
@@ -63,13 +57,6 @@ const icons = {
       <circle cx="16" cy="16" r="8" />
       <circle cx="16" cy="16" r="2" />
       <path d="M11 12a6 6 0 0 1 5-2m4 11a6 6 0 0 1-4 1" />{" "}
-    </>
-  ),
-  advent: (
-    <>
-      {" "}
-      <path d="M5 12 16 3l11 9v16H5zM11 28V16h10v12M16 16v12M11 22h10" />
-      <circle cx="16" cy="10" r="2" />{" "}
     </>
   ),
   plan: (
@@ -139,28 +126,19 @@ function FestivalIcon({ name, size = 30 }: { name: IconName; size?: number }) {
     </svg>
   );
 }
-export function FestivalHeading({
-  icon,
-  title,
-  children,
-}: {
-  icon: IconName;
-  title: string;
-  children?: ReactNode;
-}) {
+export function FestivalHeading({ icon, title }: { icon: IconName; title: string }) {
   return (
     <div className="xf-heading">
       <FestivalIcon name={icon} />
       <div>
         <h2>{title}</h2>
-        {children}
       </div>
     </div>
   );
 }
 const enrich = (m: Meta) => festivalMeta(m.id) ?? m;
-function Art({ src, lazy = true }: { src?: string; lazy?: boolean }) {
-  return src ? <ChristmasImage src={src} lazy={lazy} /> : null;
+function Art({ src }: { src?: string }) {
+  return src ? <ChristmasImage src={src} lazy /> : null;
 }
 function Film({ meta, onOpen }: { meta: Meta; onOpen: Open }) {
   const m = enrich(meta);
@@ -256,7 +234,7 @@ function Rail({
     </div>
   );
 }
-function Save({ meta }: { meta: Meta }) {
+export function Save({ meta }: { meta: Meta }) {
   const t = useT();
   const saved = useInWatchlist(meta.id);
   return (
@@ -277,59 +255,6 @@ function Save({ meta }: { meta: Meta }) {
     >
       {saved ? <Check size={19} /> : <Bookmark size={19} />}
     </button>
-  );
-}
-export function FestivalHero({ date, onOpen }: { date: Date; onOpen: Open }) {
-  const t = useT();
-  const today = enrich(christmasPick(date));
-  const [selected, setSelected] = useState<string>();
-  const options = [
-    today,
-    ...festivalFilms(["tt4729430", "tt3850590", "tt0338348"]).filter((m) => m.id !== today.id),
-  ].slice(0, 3);
-  const m = options.find((x) => x.id === selected) ?? today;
-  return (
-    <header className="xf-hero" data-tauri-drag-region>
-      <div className="xf-hero-art">
-        <Art src={m.background} lazy={false} />
-      </div>
-
-      <div className="xf-hero-copy">
-        <div className="xf-brand">
-          <span>Harbor</span>
-          <h1>{t("christmas.festival.title")}</h1>
-        </div>
-        <div className="xf-overline">
-          {m.id === today.id ? t("christmas.pick.eyebrow") : t("christmas.title")}
-        </div>
-        <h2>{m.name}</h2>
-        <p>
-          {[m.releaseInfo, m.runtime, ...(m.genres ?? []).map((g) => t(g))]
-            .filter(Boolean)
-            .join(" · ")}
-        </p>
-        <p className="xf-hero-tagline">{t("christmas.tagline")}</p>
-        <div className="xf-actions">
-          <button className="xf-primary" type="button" onClick={() => onOpen(m)}>
-            {t("View details")} <ArrowRight size={16} />
-          </button>
-          <Save meta={m} />
-        </div>
-      </div>
-      <div className="xf-hero-switch">
-        {options.map((x) => (
-          <button
-            key={x.id}
-            type="button"
-            aria-pressed={m.id === x.id}
-            onClick={() => setSelected(x.id)}
-          >
-            <Art src={x.background} />
-            <span>{x.name}</span>
-          </button>
-        ))}
-      </div>
-    </header>
   );
 }
 export function FestivalLaunch({ music }: { music: boolean }) {
@@ -360,174 +285,6 @@ export function FestivalLaunch({ music }: { music: boolean }) {
         );
       })}
     </nav>
-  );
-}
-export function FestivalAdvent({
-  date,
-  onOpen,
-  entryToken = 0,
-}: {
-  date: Date;
-  onOpen: Open;
-  entryToken?: number;
-}) {
-  const t = useT(),
-    lang = useUiLanguage();
-  const open = adventDoorsOpen(date);
-  const [selected, setSelected] = useState<number | null>(null);
-  const day = selected !== null && selected < open ? selected : open - 1;
-  const m = day >= 0 ? enrich(CHRISTMAS_ADVENT[day]!) : null;
-  const dateLabel = (i: number) =>
-    new Intl.DateTimeFormat(lang, { day: "numeric", month: "long" }).format(
-      new Date(date.getFullYear(), 11, i + 1),
-    );
-  return (
-    <section className="xf-advent" aria-label={t("christmas.advent.title")}>
-      <FestivalHeading icon="advent" title={t("christmas.advent.title")}>
-        <p>{t("christmas.advent.subtitle")}</p>
-      </FestivalHeading>
-      <div className="xf-cabin">
-        <div className="xf-advent-story">
-          <small>{m ? dateLabel(day) : t("christmas.title")}</small>
-          <h3>{m?.name ?? t("christmas.advent.subtitle")}</h3>
-          {m && (
-            <>
-              <p>{[m.releaseInfo, m.runtime].filter(Boolean).join(" · ")}</p>
-              <button className="xf-primary" type="button" onClick={() => onOpen(m)}>
-                {t("View details")}
-              </button>
-            </>
-          )}
-          <p>{open} / 24</p>
-        </div>
-        <ol className="xf-doors">
-          {CHRISTMAS_ADVENT.map((x, i) => (
-            <li key={x.id}>
-              {i < open ? (
-                <button
-                  type="button"
-                  className="xf-door"
-                  aria-pressed={day === i}
-                  aria-current={
-                    date.getMonth() === 11 && i === date.getDate() - 1 ? "date" : undefined
-                  }
-                  aria-label={t("christmas.advent.door", { day: i + 1, name: x.name })}
-                  onClick={() => setSelected(i)}
-                >
-                  <Art src={x.poster} />
-                  <span>{i + 1}</span>
-                  <span
-                    key={entryToken}
-                    className="xf-gift-reveal"
-                    aria-hidden="true"
-                    style={{ animationDelay: (i % 12) * 12 + "ms" }}
-                  >
-                    <svg viewBox="0 0 100 66" focusable="false" preserveAspectRatio="xMidYMid meet">
-                      <g className="xf-gift-box">
-                        <rect
-                          x="5"
-                          y="5"
-                          width="90"
-                          height="56"
-                          rx="4"
-                          fill="#723333"
-                          stroke="#a66351"
-                          strokeWidth="1.5"
-                        />
-                        <rect x="9" y="9" width="82" height="48" rx="2" fill="#241b25" />
-                        <path
-                          d="M9 9h82v48H9z"
-                          fill="none"
-                          stroke="#c79571"
-                          strokeOpacity=".5"
-                          strokeWidth="2"
-                        />
-                      </g>
-                      <g className="xf-gift-lid">
-                        <rect
-                          x="4"
-                          y="3"
-                          width="92"
-                          height="59"
-                          rx="4"
-                          fill="#a54a42"
-                          stroke="#d38b70"
-                          strokeWidth="1.4"
-                        />
-                        <path d="M8 7h84v51H8z" fill="none" stroke="#e9b394" strokeOpacity=".3" />
-                        <path
-                          d="M9 10l7 7m68-7-7 7M9 55l7-7m68 7-7-7"
-                          stroke="#e3a17d"
-                          strokeWidth="1.3"
-                          opacity=".55"
-                        />
-                        <g className="xf-ribbon-horizontal">
-                          <path d="M4 28h92v10H4z" fill="#d9b779" />
-                          <path d="M4 29h92M4 37h92" stroke="#f6dba3" strokeWidth=".7" />
-                        </g>
-                        <g className="xf-ribbon-vertical">
-                          <path d="M45 3h10v59H45z" fill="#e8c98d" />
-                          <path d="M46 3v59M54 3v59" stroke="#fff0c8" strokeWidth=".7" />
-                        </g>
-                        <g className="xf-ribbon-left">
-                          <path
-                            d="M49 33C37 16 24 18 28 29c2 5 12 7 21 4Z"
-                            fill="#e7c78a"
-                            stroke="#f7e1b2"
-                            strokeWidth="1.4"
-                          />
-                          <path d="M47 34 32 48l-3-7-8 1 23-12" fill="#d1a65f" />
-                          <path
-                            d="M47 33Q32 24 31 28"
-                            fill="none"
-                            stroke="#9c713d"
-                            strokeWidth="1.5"
-                          />
-                        </g>
-                        <g className="xf-ribbon-right">
-                          <path
-                            d="M51 33C63 16 76 18 72 29c-2 5-12 7-21 4Z"
-                            fill="#e7c78a"
-                            stroke="#f7e1b2"
-                            strokeWidth="1.4"
-                          />
-                          <path d="M53 34 68 48l3-7 8 1-23-12" fill="#d1a65f" />
-                          <path
-                            d="M53 33Q68 24 69 28"
-                            fill="none"
-                            stroke="#9c713d"
-                            strokeWidth="1.5"
-                          />
-                        </g>
-                        <rect
-                          className="xf-ribbon-knot"
-                          x="45.5"
-                          y="28.5"
-                          width="9"
-                          height="9"
-                          rx="2.5"
-                          fill="#f1d6a1"
-                          stroke="#a17b44"
-                          strokeWidth=".7"
-                        />
-                      </g>
-                    </svg>
-                  </span>
-                </button>
-              ) : (
-                <span
-                  className="xf-door xf-locked"
-                  title={t("christmas.advent.locked", { date: dateLabel(i) })}
-                  aria-label={t("christmas.advent.locked", { date: dateLabel(i) })}
-                >
-                  {i + 1}
-                </span>
-              )}
-            </li>
-          ))}
-        </ol>
-      </div>
-    </section>
   );
 }
 export function NightPlanner({ onOpen }: { onOpen: Open }) {

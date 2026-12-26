@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, type RefObject } from "react";
+import { getPlaybackPosition, subscribePlaybackClock } from "@/lib/player/playback-clock";
 import { useAuth } from "@/lib/auth";
 import { downloadText } from "@/lib/download-text";
 import { getCuesAnySource, subtitleDownloadError } from "@/lib/subtitles/extract";
 import { invoke } from "@tauri-apps/api/core";
 import { toSrt } from "@/lib/subtitles/serialize";
-import { isWindowsDesktop } from "@/lib/platform";
+import { usesAndroidMpv, isWindowsDesktop } from "@/lib/platform";
 import { isAssTrack, isImageSubTrack } from "@/lib/player/sub-format";
 import { hasCustomMpvSubtitleStyle } from "@/lib/player/mpv-tuning";
 import { clearImportedSubs } from "@/lib/player/imported-subs";
@@ -33,6 +34,7 @@ import {
 import type { PlayerSrc } from "@/lib/view";
 import { useExitSnapshot } from "./use-exit-snapshot";
 import { usePowerInhibit } from "./use-power-inhibit";
+import { useProgressSnapshot } from "./use-progress-snapshot";
 import { useResumeAutosave } from "./use-resume-autosave";
 import { useLiveScrobbleResolution } from "@/lib/identity/use-live-scrobble";
 import { useActualPlayback } from "./use-actual-playback";
@@ -92,6 +94,7 @@ export function usePlayerMedia(params: {
     episode,
   } = params;
   const watchedThresholdRatio = watchedThreshold(settings, isAnimePlayback(src), 90) / 100;
+  const progressSnap = useProgressSnapshot(src, snap, season, episode);
 
   useWebviewMemory(engine === "mpv");
   const progressRef = useRef(0);
@@ -102,7 +105,13 @@ export function usePlayerMedia(params: {
     torrentPlaybackArmedRef.current = false;
   }, [src.url]);
   useEffect(() => {
-    progressRef.current = snap.durationSec > 0 ? snap.positionSec / snap.durationSec : 0;
+    const updateProgress = () => {
+      progressRef.current = snap.durationSec > 0 ? getPlaybackPosition() / snap.durationSec : 0;
+    };
+    updateProgress();
+    return subscribePlaybackClock(updateProgress);
+  }, [src.url, snap.durationSec]);
+  useEffect(() => {
     const ready = snap.firstFrameReady || snap.positionSec > 0.3;
     if (!ready) {
       torrentPlaybackArmedRef.current = true;
@@ -240,22 +249,15 @@ export function usePlayerMedia(params: {
     prepareLiveSync,
   ]);
 
-  // Whether the video actually renders inside Harbor's webview. This mirrors the
-  // `embedActive` value the player bridge sends to mpv (use-player-bridge.ts):
-  // embedded only when mpv is set to embed AND HDR is not forcing its own opaque
-  // window. "True HDR, separate window" keeps playerMpvEmbed on but moves the
-  // video to a separate VO window, so keying only off playerMpvEmbed drew the
-  // HTML subtitle overlay on the Harbor window while mpv played elsewhere.
-  const videoInHarborWebview = engine === "mpv" && params.embedActive;
+  const phone = usesAndroidMpv();
+  const videoInHarborWebview = engine === "mpv" && (params.embedActive || phone);
   const subEmbed = engine === "mpv" && videoInHarborWebview;
   const mpvNativeWindow = engine === "mpv" && !videoInHarborWebview;
   const hdrNativeSurface =
-    engine === "mpv" &&
+    mpvNativeWindow &&
     isWindowsDesktop() &&
     !settings.playerHdrToSdr &&
-    HDR_NATIVE_GAMMAS.has(snap.hdrGamma) &&
-    (settings.playerHdrOpaqueWindow ||
-      (settings.playerMpvEmbed && settings.playerHdrStage !== "off"));
+    HDR_NATIVE_GAMMAS.has(snap.hdrGamma);
   const selectedSubTrack = snap.subtitleTracks.find((t) => t.selected) ?? null;
   const subAssOverridden = settings.subAssOverride !== "no" && settings.subAssOverride !== "scale";
   const selectedAssSub = isAssTrack(selectedSubTrack);
@@ -265,13 +267,10 @@ export function usePlayerMedia(params: {
   const subAssNative = subEmbed && selectedAssSub;
   // Advanced mpv.conf subtitle styling needs libmpv's native renderer:
   // the HTML cue overlay cannot interpret those options.
-  const customNativeSubStyle = subEmbed && hasCustomMpvSubtitleStyle(settings.mpvExtraOptions);
+  const customNativeSubStyle =
+    !phone && subEmbed && hasCustomMpvSubtitleStyle(settings.mpvExtraOptions);
   const subNativeRender =
-    hdrNativeSurface ||
-    subAssNative ||
-    mpvNativeWindow ||
-    customNativeSubStyle ||
-    (subEmbed && selectedImageSub);
+    subAssNative || mpvNativeWindow || customNativeSubStyle || (subEmbed && selectedImageSub);
   const assNativeActive = selectedAssSub && (subNativeRender || !subEmbed);
   const imageNativeActive = selectedImageSub && (subNativeRender || !subEmbed);
   const assNormalizeScale = useAssNormalize({
@@ -296,7 +295,13 @@ export function usePlayerMedia(params: {
     !selectedSubTrack?.foreignOnly &&
     sdhSafeForLanguage(selectedSubTrack?.lang);
   const hideSdh = settings.subHideSdh && sdhFilterAllowed;
-  const controlsInset = useSubtitleLiftCover(settings.subLiftAboveControls, settings.subMarginY);
+  // The HTML overlay measures its own lift. Only mpv needs that measurement
+  // propagated through the player to reposition native subtitles.
+  const controlsInset = useSubtitleLiftCover(
+    settings.subLiftAboveControls,
+    settings.subMarginY,
+    engine === "mpv",
+  );
   const subLiftPct = useSubStyleApply({
     embedActive: params.embedActive,
     engine,
@@ -316,13 +321,12 @@ export function usePlayerMedia(params: {
   });
   const captionsPopout = useCaptionsPopoutOpen();
   useEffect(() => {
-    if (!subEmbed && !hdrNativeSurface && !mpvNativeWindow) return;
+    if (!subEmbed && !mpvNativeWindow) return;
     if (!bridgeReady) return;
     bridgeRef.current?.setSubVisible(subNativeRender && !captionsPopout);
   }, [
     subEmbed,
     mpvNativeWindow,
-    hdrNativeSurface,
     subNativeRender,
     selectedSubTrack?.id,
     bridgeReady,
@@ -371,11 +375,11 @@ export function usePlayerMedia(params: {
     () => (liveScrobble.proof ? { ...src, episode: liveScrobble.proof.episode } : src),
     [src, liveScrobble.proof],
   );
-  useTraktScrobble({ src: trackerSrc, snap, liveScrobble });
-  useSimklScrobble({ src: trackerSrc, snap, liveScrobble });
-  usePublicMetaDbScrobble({ src: trackerSrc, snap, liveScrobble });
-  useMediaServerProgress({ src, snap });
-  useNuvioScrobble({ src, snap, season, episode });
+  useTraktScrobble({ src: trackerSrc, snap: progressSnap, liveScrobble });
+  useSimklScrobble({ src: trackerSrc, snap: progressSnap, liveScrobble });
+  usePublicMetaDbScrobble({ src: trackerSrc, snap: progressSnap, liveScrobble });
+  useMediaServerProgress({ src, snap: progressSnap });
+  useNuvioScrobble({ src, snap: progressSnap, season, episode });
   const download = useVideoDownload({
     url: src.url,
     meta: src.meta,
@@ -437,7 +441,7 @@ export function usePlayerMedia(params: {
   useActualPlayback(src, snap);
   useResumeAutosave({
     src,
-    snap,
+    snap: progressSnap,
     season,
     episode,
     resolvedImdbId,
@@ -446,7 +450,7 @@ export function usePlayerMedia(params: {
   });
   useStremioSync({
     src,
-    snap,
+    snap: progressSnap,
     authKey,
     resolvedImdbId,
     resolvedImdbVerified,
@@ -473,6 +477,7 @@ export function usePlayerMedia(params: {
   }, [engine, src.url, src.meta.name, src.meta.poster, src.episode, snap.durationSec]);
 
   return {
+    progressSnap,
     resolvedImdbId,
     resolvedImdbVerified,
     suspendAutoSyncForManualTiming: autoSync.suspendForManualTiming,

@@ -125,6 +125,9 @@ function search(identity: TrailerIdentity, excluded: ReadonlySet<string>): Promi
   return entry.promise;
 }
 
+const releaseYear = (meta: Meta | null) =>
+  (meta?.releaseDate ?? meta?.releaseInfo)?.match(/(?:19|20)\d{2}/)?.[0];
+
 /** Typed TMDB trailers are scoped to the exact title. Untyped addon IDs
  * require independently verified YouTube metadata. Search only on a miss. */
 export function resolveTrailerCandidates(
@@ -132,8 +135,7 @@ export function resolveTrailerCandidates(
   tmdbKey: string,
   options: ResolverOptions = {},
 ): Promise<string[]> {
-  if (!meta.id || !meta.name || !["movie", "series", "anime"].includes(meta.type))
-    return Promise.resolve([]);
+  if (!meta.id || !["movie", "series", "anime"].includes(meta.type)) return Promise.resolve([]);
   const identity: TrailerIdentity = {
     title: meta.name,
     aliases: [
@@ -143,7 +145,7 @@ export function resolveTrailerCandidates(
         ),
       ),
     ].sort(),
-    year: options.year ?? (meta.releaseDate ?? meta.releaseInfo)?.match(/(?:19|20)\d{2}/)?.[0],
+    year: options.year ?? releaseYear(meta),
     type: meta.type === "movie" ? "movie" : "series",
   };
   const policy = readMetadataSettings();
@@ -178,6 +180,14 @@ export function resolveTrailerCandidates(
         return id ? tmdbTrailerVideos(tmdbKey, id) : [];
       })().catch(() => []),
     ]);
+    // A title opened by a link is only an id: its details say what to look for, or its page does.
+    const wanted: TrailerIdentity = identity.title
+      ? identity
+      : {
+          ...identity,
+          title: full?.name || options.aliases?.at(-1) || "",
+          year: identity.year ?? releaseYear(full),
+        };
     const trusted = typed
       .filter(
         (video) =>
@@ -196,7 +206,7 @@ export function resolveTrailerCandidates(
       .slice(0, 8);
     const verified = (await Promise.all(untyped.map(inspect)))
       .filter((v): v is TrailerSearchVideo => !!v)
-      .map((video) => ({ id: video.id, score: trailerMatch(identity, video) }))
+      .map((video) => ({ id: video.id, score: trailerMatch(wanted, video) }))
       .filter((video) => video.score >= 0);
     const preferAddon = policy.metadataSources?.trailers?.[0]?.startsWith("addon:");
     const ordered = mergeTrailerCandidates(
@@ -204,8 +214,8 @@ export function resolveTrailerCandidates(
         .sort((a, b) => b.score - a.score)
         .map((video) => video.id),
     );
-    if (ordered.length) return preferEditions(ordered);
-    return preferEditions(await search(identity, excluded));
+    if (ordered.length || !wanted.title) return preferEditions(ordered);
+    return preferEditions(await search(wanted, excluded));
   };
   const entry: Cached = { expires: Date.now() + SUCCESS_TTL, promise: Promise.resolve([]) };
   entry.promise = run()

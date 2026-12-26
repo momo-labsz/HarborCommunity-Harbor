@@ -857,7 +857,7 @@ async function loadAnimeDetails(
     backdrop: anime.backdrop,
     year: anime.year,
     rating: meta.imdbRating ?? anime.rating,
-    voteCount: anime.popularityRank ?? 0,
+    voteCount: 0,
     runtime: anime.episodeLength ? `${anime.episodeLength}m` : undefined,
     status: anime.status ? (STATUS_LABELS[anime.status] ?? anime.status) : "",
     genres: anime.genres,

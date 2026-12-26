@@ -1,6 +1,7 @@
 import { addonOnlyMetadata } from "@/lib/metadata-policy";
 import { lruGet, lruSet } from "@/lib/cache";
 import type { Meta } from "@/lib/cinemeta";
+import { decodeEntities } from "@/lib/html-text";
 import { registerEvictable } from "@/lib/maintenance";
 import { safeFetch } from "@/lib/safe-fetch";
 import { adultContentHidden } from "@/lib/addons-store/adult-filter";
@@ -357,7 +358,7 @@ export async function kitsuAnime(
     slug: a.slug ?? "",
     title: a.titles?.en || a.canonicalTitle || a.titles?.en_jp || "Unknown",
     altTitles: kitsuTitles(a),
-    synopsis: a.synopsis || a.description || "",
+    synopsis: storyText(a),
     poster: pickPoster(a.posterImage),
     backdrop: pickImg(a.coverImage),
     rating: ratingToTen(a.averageRating),
@@ -379,6 +380,11 @@ export async function kitsuAnime(
   };
 }
 
+/** Plain text with a few HTML codes in it, so a "<" is a letter here and no tag. */
+function storyText(a: { synopsis?: string; description?: string }): string {
+  return decodeEntities(a.synopsis || a.description || "");
+}
+
 function kitsuTitles(a: KitsuAnimeAttrs): string[] {
   return [
     ...new Set(
@@ -397,7 +403,7 @@ function attrsToMeta(id: string, a: KitsuAnimeAttrs): Meta {
     alternateTitles: kitsuTitles(a),
     poster: pickPoster(a.posterImage),
     background: pickImg(a.coverImage),
-    description: a.synopsis || a.description || "",
+    description: storyText(a),
     releaseInfo: a.startDate ? a.startDate.slice(0, 4) : undefined,
     imdbRating: ratingToTen(a.averageRating),
   };
@@ -536,7 +542,7 @@ export async function kitsuEpisodes(
         number: a.number ?? 0,
         seasonNumber: a.seasonNumber ?? 1,
         title: a.canonicalTitle || `Episode ${a.number ?? "?"}`,
-        synopsis: a.synopsis || a.description || "",
+        synopsis: storyText(a),
         titleLanguage: episodeTextLanguage(a.canonicalTitle, "en"),
         synopsisLanguage: episodeTextLanguage(a.synopsis || a.description, "en"),
         thumbnail: pickImg(a.thumbnail) ?? null,
@@ -615,6 +621,14 @@ export async function kitsuCharacters(id: number, limit = 30): Promise<KitsuChar
 }
 
 export async function kitsuRelated(id: number, identity = false): Promise<KitsuRelated[]> {
+  return (await kitsuRelatedOrNull(id, identity)) ?? [];
+}
+
+/** null when Kitsu did not answer, for a caller that keeps what it makes of the answer. */
+export async function kitsuRelatedOrNull(
+  id: number,
+  identity = false,
+): Promise<KitsuRelated[] | null> {
   type RelAttrs = { role?: string };
   type DestAttrs = KitsuAnimeAttrs;
   const j = await get<Doc<Resource<RelAttrs>[], DestAttrs>>(
@@ -622,7 +636,7 @@ export async function kitsuRelated(id: number, identity = false): Promise<KitsuR
     undefined,
     identity,
   );
-  if (!j?.data) return [];
+  if (!j?.data) return null;
   const animeById = new Map<string, Resource<DestAttrs>>();
   for (const inc of j.included ?? []) {
     if (inc.type === "anime") animeById.set(inc.id, inc);
@@ -650,13 +664,14 @@ export async function kitsuMainTvSeries(id: number, identity = false): Promise<n
   const j = await get<
     Doc<Resource<{ role?: string }>[], { subtype?: string; episodeCount?: number }>
   >(`/anime/${id}/media-relationships?include=destination&page[limit]=20`, undefined, identity);
+  if (!j) return null;
   let best: number | null = null;
   let bestEps = -1;
   const animeById = new Map<string, { subtype?: string; episodeCount?: number }>();
-  for (const inc of j?.included ?? []) {
+  for (const inc of j.included ?? []) {
     if (inc.type === "anime") animeById.set(inc.id, inc.attributes ?? {});
   }
-  for (const rel of j?.data ?? []) {
+  for (const rel of j.data ?? []) {
     const role = (rel.attributes?.role ?? "").toLowerCase();
     if (role !== "parent_story" && role !== "full_story") continue;
     const destRef = rel.relationships?.destination?.data;

@@ -50,6 +50,7 @@ test("seek buttons handle pointer, keyboard and accessibility activation exactly
     },
     "@/lib/seek-step": seekStep,
     "./hotkey-label": { KeyChips: () => null },
+    "../menu-keys": { PlayerMenuKeys: () => null },
     "./tooltip": { Tooltip: ({ children }: { children: React.ReactNode }) => children },
   };
   const output: Record<string, any> = {};

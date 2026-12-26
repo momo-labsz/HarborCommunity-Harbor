@@ -11,7 +11,7 @@ function normDir(dir: string): string {
   return dir.replace(/\\/g, "/").replace(/\/+$/, "");
 }
 
-function conflictBlocked(entry: ShaderCatalogEntry, settings: Settings): boolean {
+export function conflictBlocked(entry: ShaderCatalogEntry, settings: Settings): boolean {
   if (!entry.conflictsWith) return false;
   return entry.conflictsWith.some((c) => {
     if (c === "hdrToSdr") return settings.playerHdrToSdr;

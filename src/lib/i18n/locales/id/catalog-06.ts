@@ -473,8 +473,7 @@ const catalog: Record<string, string> = {
     "Subtitle tidak ditemukan. Coba judul lain di atas, atau sesuaikan musim dan episode.",
   "No such captain": "Kapten tersebut tidak ada",
   "No tabs selected": "Tidak ada tab yang dipilih",
-  "No telemetry, no servers, no bundled keys.":
-    "Tanpa telemetri, tanpa server, tanpa kunci bawaan.",
+  "You choose your sources. No bundled keys.": "Kamu memilih sumbermu. Tanpa kunci bawaan.",
   "No themes match your filter.": "Tidak ada tema yang cocok dengan filter Anda.",
   "No themes match your search.": "Tidak ada tema yang cocok dengan pencarian Anda.",
   "No themes to share yet": "Belum ada tema untuk dibagikan",
@@ -548,7 +547,6 @@ const catalog: Record<string, string> = {
   "Not out yet": "Belum dirilis",
   "Not provided": "Tidak diberikan",
   "Not quit without long notice": "Tidak berhenti tanpa pemberitahuan jauh-jauh hari",
-  "Not rated": "Belum dinilai",
   "Not right?": "Bukan?",
   "Not running": "Tidak berjalan",
   "Not set": "Belum diatur",
@@ -627,9 +625,9 @@ const catalog: Record<string, string> = {
   "Nothing to send. All {n} watchlist items are anime, which Trakt can't track.":
     "Tidak ada yang bisa dikirim. Semua {n} item daftar tontonan adalah anime, yang tidak dapat dilacak Trakt.",
   "Nothing to send. All {n} watchlist items are anime, which Trakt can't track.#few":
-    "Tidak ada yang bisa dikirim. Semua {n} item daftar tontonan adalah anime, yang tidak dapat dilacak Trakt.#few",
+    "Tidak ada yang bisa dikirim. Semua {n} item daftar tontonan adalah anime, yang tidak dapat dilacak Trakt.",
   "Nothing to send. All {n} watchlist items are anime, which Trakt can't track.#one":
-    "Tidak ada yang bisa dikirim. Semua {n} item daftar tontonan adalah anime, yang tidak dapat dilacak Trakt.#one",
+    "Tidak ada yang bisa dikirim. Semua {n} item daftar tontonan adalah anime, yang tidak dapat dilacak Trakt.",
   "Nothing to set up": "Tidak ada yang perlu disiapkan",
   "Nothing to show for this person.": "Tidak ada yang bisa ditampilkan untuk orang ini.",
   "Nothing to show here right now.": "Tidak ada yang bisa ditampilkan di sini saat ini.",
@@ -690,8 +688,8 @@ const catalog: Record<string, string> = {
     "Nonaktif secara default. Izinkan pengunjung melihat apa yang telah Anda tonton",
   "Off by default. Show what you are watching right now, or your watch party, on your profile. Applies instantly":
     "Nonaktif secara default. Tampilkan apa yang sedang Anda tonton atau pesta menonton Anda di profil. Berlaku seketika",
-  "Off by default. Shows your Letterboxd name, lists and film counts on your profile for anyone who visits. Manage the connection itself in Settings, Letterboxd.":
-    "Nonaktif secara default. Menampilkan nama, daftar, dan jumlah film Letterboxd Anda di profil kepada semua pengunjung. Kelola koneksinya di Pengaturan, Letterboxd.",
+  "Off by default. Shows your Letterboxd name, lists and film counts on your profile. Only you can see them. Manage the connection itself in Settings, Letterboxd.":
+    "Nonaktif secara default. Menampilkan nama, daftar, dan jumlah film Letterboxd Anda di profil. Hanya Anda yang dapat melihatnya. Kelola koneksinya di Pengaturan, Letterboxd.",
   "Off by default. Shows your Simkl avatar, name and watch stats on your profile for anyone who visits. Manage the connection itself in Settings, Simkl.":
     "Nonaktif secara default. Menampilkan avatar, nama, dan statistik tontonan Simkl Anda di profil kepada semua pengunjung. Kelola koneksinya di Pengaturan, Simkl.",
   "Off keeps your font, background, and canvas as a private preview.":
@@ -713,7 +711,6 @@ const catalog: Record<string, string> = {
     "Di Cloudflare, klik {b1}, lalu cari {b2} dan klik {b3}.",
   "On Edge": "Di Edge",
   "On Hold": "Ditunda",
-  "On Letterboxd": "Di Letterboxd",
   "On Shelf": "Di Rak",
   "On Simkl": "Di Simkl",
   "On Stremio-Addons": "Di Stremio-Addons",
@@ -898,7 +895,6 @@ const catalog: Record<string, string> = {
   "Open manga details": "Buka detail manga",
   "Open on AniList": "Buka di AniList",
   "Open on IMDb": "Buka di IMDb",
-  "Open on Letterboxd": "Buka di Letterboxd",
   "Open on Trakt": "Buka di Trakt",
   "Open on computer": "Buka di komputer",
   "Open or close the episode panel.": "Buka atau tutup panel episode.",

@@ -1,8 +1,16 @@
-// The HDR choice "Automatic, match the display" (Windows).
 const hdrAuto: Record<string, string> = {
-  "Automatic, match the display": "Automático, según la pantalla",
-  'Plays like "True HDR, embedded" while HDR is turned on in Windows for the display, and like "Tonemap to SDR" while it is off. Follows the display during playback too. With Line-free video mode on, HDR that is turned on in the middle of a video takes effect after you close the player and open it again.':
-    "Reproduce como «HDR real, integrado» mientras el HDR esté activado en Windows para la pantalla, y como «Convertir tonos a SDR» mientras esté desactivado. Cambia por sí solo, también durante la reproducción. Con «Modo de video sin líneas» activado, el HDR que se activa a mitad de un video se aplica después de cerrar el reproductor y volver a abrirlo.",
+  "Force SDR": "Forzar SDR",
+  "mpv follows Windows HDR. When HDR is off, Harbor tone maps HDR video to SDR.":
+    "mpv sigue el ajuste de HDR de Windows. Si está desactivado, Harbor adapta los tonos del vídeo HDR a SDR.",
+  "Always tone map HDR video to SDR, even when Windows HDR is on.":
+    "Convertir siempre el vídeo HDR a SDR, incluso si HDR está activado en Windows.",
+  "Video output": "Salida de vídeo",
+  Interop: "Interoperabilidad",
+  "Pixel format": "Formato de píxel",
+  "Source transfer": "Transferencia de origen",
+  "HDR output": "Salida HDR",
+  "Output transfer": "Transferencia de salida",
+  "Playback stats": "Estadísticas de reproducción",
 };
 
 export default hdrAuto;

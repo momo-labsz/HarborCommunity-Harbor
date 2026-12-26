@@ -230,7 +230,6 @@ const coverage: Record<string, string> = {
   "Couldn't load rankings": "रैंकिंग लोड नहीं हो सकीं",
   "Couldn't load this title.": "यह शीर्षक लोड नहीं हो सका।",
   "Couldn't load your catalogs": "आपके कैटलॉग लोड नहीं हो सके",
-  "Couldn't reach Letterboxd. Try refreshing.": "Letterboxd से संपर्क नहीं हो सका। रीफ़्रेश करके देखें।",
   "Couldn't save the playlist. Free up storage space in Settings and try again.":
     "प्लेलिस्ट सेव नहीं की जा सकी। सेटिंग्स में स्टोरेज खाली करें और फिर कोशिश करें।",
   Country: "देश",
@@ -1050,7 +1049,6 @@ const coverage: Record<string, string> = {
   "You'll compete with peers for it": "इसके लिए आपकी प्रतिस्पर्धा अपने साथियों से होगी",
   'You\'re given "power of attorney" for a relative. You can:':
     'आपको किसी रिश्तेदार की "पावर ऑफ अटॉर्नी" दी जाती है। आप:',
-  "Your Letterboxd watchlist is empty.": "आपकी Letterboxd वॉचलिस्ट खाली है।",
   'Your account goes "overdrawn". What happened?': 'आपका अकाउंट "ओवरड्रॉन" हो गया है। क्या हुआ?',
   'Your addons answered for "{q}", but nothing in the results opens here.':
     'आपके ऐडऑन ने "{q}" के लिए नतीजे दिए, लेकिन उनमें से कुछ भी यहाँ नहीं खुलता।',

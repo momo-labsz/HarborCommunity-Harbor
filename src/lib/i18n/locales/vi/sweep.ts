@@ -118,8 +118,6 @@ const sweep: Record<string, string> = {
   "All categories": "Tất cả danh mục",
   "All details": "Tất cả chi tiết",
   "All movies": "Tất cả phim điện ảnh",
-  "All of them start on. Take off the ones you do not pay for.":
-    "Ban đầu tất cả đều được bật. Hãy bỏ chọn những dịch vụ bạn không trả phí.",
   "All selected": "Đã chọn tất cả",
   "All set. Everything below came over from your phone.":
     "Đã xong. Mọi thứ bên dưới đã được chuyển từ điện thoại của bạn.",
@@ -798,7 +796,6 @@ const sweep: Record<string, string> = {
   "Leave this blank to use Harbor's own community server, or enter the address of a server you run yourself.":
     "Để trống để dùng máy chủ cộng đồng của Harbor hoặc nhập địa chỉ máy chủ do bạn tự vận hành.",
   "Let the TV keep its own theme": "Giữ nguyên giao diện riêng của TV",
-  "Letterboxd connection": "Kết nối Letterboxd",
   "Letterboxd, Trakt, Metacritic, and audience scores.":
     "Điểm Letterboxd, Trakt, Metacritic và khán giả.",
   "Library, watch progress, and addons are syncing.":
@@ -1807,6 +1804,7 @@ const sweep: Record<string, string> = {
   "{n} channels": "{n} kênh",
   "{n} characters": "{n} nhân vật",
   "{n} min left": "Còn {n} phút",
+  "1 more detail": "1 chi tiết khác",
   "{n} more details": "{n} chi tiết khác",
   "{n} ms round trip": "{n} ms khứ hồi",
   "{n} nominations": "{n} đề cử",

@@ -87,7 +87,9 @@ export function InvitePanel({
       </p>
       {/* Friends first, link second: an invitation in Harbor notifies one person and
           can be accepted from inside the app, which a pasted URL cannot. */}
-      {relayUrl && <FriendInvitePicker room={room} relayUrl={relayUrl} mediaTitle={mediaTitle} />}
+      {relayUrl && (
+        <FriendInvitePicker key={room} room={room} relayUrl={relayUrl} mediaTitle={mediaTitle} />
+      )}
     </div>
   );
 }

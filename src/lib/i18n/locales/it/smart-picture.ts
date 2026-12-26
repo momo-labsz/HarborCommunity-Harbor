@@ -58,6 +58,24 @@ const smartPicture: Record<string, string> = {
   "Running lighter": "Funzionamento più leggero",
   "With the mpv profile Maximum quality, Smart picture uses its own scalers and deband while it runs.":
     "Con il profilo mpv Qualità massima, Immagine intelligente usa i propri filtri di scalatura e il proprio debanding mentre è in funzione.",
+  "shaders.load.light": "Leggero",
+  "shaders.load.quality": "Qualità",
+  "shaders.load.heavy": "Pesante",
+  "shaders.strength.light": "Leggera",
+  "shaders.strength.balanced": "Bilanciata",
+  "shaders.strength.max": "Massima",
+  "shaders.variant.light": "Leggera",
+  "High quality HDR to SDR tone and gamut mapping as a shader pipeline, for PQ (HDR10) sources. Use this instead of Harbor's built-in tone-mapping. Turn off the built-in HDR to SDR conversion first, it cannot run alongside this. Needs the gpu-next renderer, so it is reliable on Windows and unverified on macOS.":
+    "Mappatura dei toni e del gamut da HDR a SDR di alta qualità come catena di shader, per fonti PQ (HDR10). Usala al posto della mappatura dei toni integrata di Harbor. Disattiva prima la conversione integrata da HDR a SDR: non può funzionare insieme a questa. Richiede il renderer gpu-next, quindi è affidabile su Windows e non verificata su macOS.",
+  "Not verified on macOS yet. It needs the gpu-next renderer, which is reliable on Windows.":
+    "Non ancora verificato su macOS. Richiede il renderer gpu-next, che è affidabile su Windows.",
+  "Shader files": "File dello shader",
+  "Downloaded and ready to use. Re-download to pick up a newer version from the author.":
+    "Scaricato e pronto all'uso. Scaricalo di nuovo per ottenere una versione più recente dall'autore.",
+  "Light on the graphics card.": "Carico leggero per la scheda grafica.",
+  "Moderate load on the graphics card.": "Carico moderato per la scheda grafica.",
+  "Heavy on the graphics card.": "Carico elevato per la scheda grafica.",
+  "Applies to live action when you play it.": "Si applica al live action durante la riproduzione.",
 };
 
 export default smartPicture;

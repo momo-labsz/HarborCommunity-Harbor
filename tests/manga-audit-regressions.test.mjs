@@ -1,3 +1,4 @@
+import { JSDOM } from "jsdom";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
@@ -126,6 +127,86 @@ test("chapter-scoped remote dispatch rejects stale and unscoped commands", async
   assert.equal(calls.length, 6);
 });
 
+test("HTML sources release parsed trees after extracting titles, chapters and pages", async (t) => {
+  const { window } = new JSDOM();
+  const docs = [];
+  const prior = Object.getOwnPropertyDescriptor(globalThis, "DOMParser");
+  globalThis.DOMParser = class extends window.DOMParser {
+    parseFromString(...args) {
+      const parsed = super.parseFromString(...args);
+      docs.push(parsed);
+      return parsed;
+    }
+  };
+  t.after(() => {
+    if (prior) Object.defineProperty(globalThis, "DOMParser", prior);
+    else delete globalThis.DOMParser;
+    window.close();
+  });
+  const { makeHtmlProvider } = load("src/lib/manga/sources/html.ts", {
+    "./html-list-client": { parseHtmlListOffThread: async () => null },
+    "./html-list": load("src/lib/manga/sources/html-list.ts", {}),
+    "@/lib/safe-fetch": {
+      safeFetch: async () =>
+        new Response(
+          '<h1>Example</h1><a href="/series">Example</a><section><a href="/read">Chapter 2</a></section><img src="/page.png">',
+        ),
+    },
+    "@/lib/manga/types": { MANGA_PAGE: 32, mangaThrottle: () => (fn) => fn() },
+  });
+  const source = makeHtmlProvider("sample", {
+    name: "Sample",
+    baseUrl: "https://example.org",
+    popularPath: "/browse",
+    list: { item: "body > a", link: "@href" },
+    detail: { title: "h1" },
+    chapters: { item: "section", link: "a@href", number: "a" },
+    pages: { image: "img@src" },
+  });
+  assert.equal((await source.popular(0))[0].id, "/series");
+  assert.equal((await source.detail("/series")).title, "Example");
+  assert.equal((await source.chapters("/series"))[0].chapter, "2");
+  assert.deepEqual(await source.pageUrls("/read"), ["https://example.org/page.png"]);
+  assert.equal(docs.length, 4);
+  for (const doc of docs) assert.equal(doc.documentElement.childElementCount, 0);
+});
+
+test("chapter grids share one storage read per turn without retaining idle chapters", async (t) => {
+  let reads = 0;
+  let manifest = "{}";
+  const prior = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: {
+      getItem(key) {
+        reads++;
+        return key === "harbor.manga.downloads.v1" ? manifest : null;
+      },
+    },
+  });
+  t.after(() => {
+    if (prior) Object.defineProperty(globalThis, "localStorage", prior);
+    else delete globalThis.localStorage;
+  });
+  const api = load("src/lib/manga-downloads.ts", {
+    react: { useSyncExternalStore: (_, snapshot) => snapshot() },
+    "@/lib/durable-store": {},
+    "@/lib/manga/api": {},
+    "@/lib/manga/sources/suwayomi/auth-registry": {},
+    "./manga/plugins/adapter": {},
+    "./manga/upscale/download-policy": {},
+    "./manga/download-integrity": {},
+  });
+  const idle = api.useMangaDownloadGroup(["c1"]);
+  for (let i = 0; i < 1000; i++) assert.equal(api.useMangaDownloadGroup(["c" + i]), idle);
+  assert.equal(reads, 2);
+  await Promise.resolve();
+  manifest = JSON.stringify({ c1: ["page.png"] });
+  assert.equal(api.useMangaDownloadGroup(["c1"]).status, "done");
+  assert.equal(api.useMangaDownloadGroup(["c2"]), idle);
+  assert.equal(api.useMangaDownloadGroup(["c2", "c1"]).status, "done");
+});
+
 test("offline validation rejects corrupt bytes and a valid but modified page", async () => {
   const d = load("src/lib/manga/download-integrity.ts", {});
   const original = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3, 4]);
@@ -153,6 +234,7 @@ test("offline validation rejects corrupt bytes and a valid but modified page", a
   try {
     const m = load("src/lib/manga-downloads.ts", {
       react: {},
+      "@/lib/durable-store": { durableSetItem: (k, v) => values.set(k, v) },
       "@/lib/manga/api": {},
       "@/lib/manga/sources/suwayomi/auth-registry": {},
       "./manga/plugins/adapter": {},
@@ -222,6 +304,7 @@ test("repair keeps healthy matching pages and refetches both corrupt and revised
   try {
     const m = load("src/lib/manga-downloads.ts", {
       react: {},
+      "@/lib/durable-store": { durableSetItem: (k, v) => values.set(k, v) },
       "@/lib/manga/api": {
         chapterPages: async (_id, refresh) => {
           refreshed = refresh;
@@ -345,6 +428,7 @@ test("completed chapter queues optional offline pre-upscale without delaying or 
   try {
     const m = load("src/lib/manga-downloads.ts", {
       react: {},
+      "@/lib/durable-store": { durableSetItem: (k, v) => values.set(k, v) },
       "@/lib/manga/api": { chapterPages: async () => ["https://fixture.invalid/page.png"] },
       "@/lib/manga/sources/suwayomi/auth-registry": {},
       "./manga/plugins/adapter": { pageHeadersFor: () => ({}) },

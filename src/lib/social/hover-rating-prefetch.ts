@@ -2,6 +2,7 @@ import { useEffect, type RefObject } from "react";
 import { inferRatingMediaType } from "@/lib/ratings/types";
 import { captureSessionScope } from "@/lib/theme-auth";
 import { observeWithin } from "@/lib/visibility";
+import { runAfterScroll } from "@/lib/scroll-activity";
 import { ensureMarksForTitle } from "./friend-review-index";
 
 const queue: Array<() => Promise<void>> = [];
@@ -46,7 +47,9 @@ export function useHoverRatingPrefetch(
     if (!element || !enabled) return;
     let timer: number | undefined;
     let cancel: (() => void) | undefined;
+    let visibilityRevision = 0;
     const stop = () => {
+      visibilityRevision++;
       window.clearTimeout(timer);
       cancel?.();
     };
@@ -56,13 +59,16 @@ export function useHoverRatingPrefetch(
       (entry) => {
         stop();
         if (!entry.isIntersecting) return;
-        timer = window.setTimeout(() => {
+        const revision = visibilityRevision;
+        const prefetch = () => {
+          if (revision !== visibilityRevision) return;
           const mediaType = inferRatingMediaType(itemKey, {
             type: kind,
             isAnime: /^(kitsu|mal|anilist|anidb):/i.test(itemKey),
           });
           cancel = prefetchHoverRatings(mediaType, itemKey);
-        }, 200);
+        };
+        timer = window.setTimeout(() => runAfterScroll(prefetch), 200);
       },
       null,
     );

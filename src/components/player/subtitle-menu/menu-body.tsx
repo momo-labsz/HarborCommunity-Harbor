@@ -1,3 +1,4 @@
+import { CaptionProcessing } from "@/components/device-center";
 import {
   Check,
   FolderOpen,
@@ -29,17 +30,27 @@ import {
   EmptyState,
   HiddenLanguagesNote,
   ImportBanner,
+  SourceSection,
   Tab,
   ToggleChip,
 } from "./menu-body-parts";
 import type { SubtitleMenuProps } from "./types";
 import { subtitleTrackLanguageLabel } from "@/lib/subtitles/track-label";
-import { groupByLang, isVeryNewRelease, variantTitle } from "./utils";
+import {
+  groupByLang,
+  groupBySource,
+  isVeryNewRelease,
+  readBySource,
+  variantTitle,
+  writeBySource,
+} from "./utils";
 
 type SourceFilter = "all" | "embedded" | "external";
 const ALL_LANGS = "__all__";
 
-export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
+export function MenuBody(
+  props: SubtitleMenuProps & { onClose: () => void; resumeId?: string | null },
+) {
   const tr = useT();
   const { tracks, selectedId, onSelect, onClose, delaySec, metaReleaseDate, onOpenStyleBar } =
     props;
@@ -67,11 +78,19 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
         return (
           isImportedTrack(t) ||
           t.id === props.selectedId ||
+          t.id === props.resumeId ||
           t.secondary === true ||
           isGeneratedLangLabel(t.lang)
         );
       }),
-    [tracks, preferredLanguages, showOtherLanguages, props.selectedId, isImportedTrack],
+    [
+      tracks,
+      preferredLanguages,
+      showOtherLanguages,
+      props.selectedId,
+      props.resumeId,
+      isImportedTrack,
+    ],
   );
   const sortedLanguageTracks = useMemo(() => {
     const grouped = groupByLang(languageTracks);
@@ -97,6 +116,8 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
   const [hideHI, setHideHI] = useState(false);
   const [forcedOnly, setForcedOnly] = useState(false);
+  const [bySource, setBySource] = useState(readBySource);
+  const [closedSources, setClosedSources] = useState<ReadonlySet<string>>(new Set());
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchFocusLang, setSearchFocusLang] = useState<string | null>(null);
   const [justImported, setJustImported] = useState<string | null>(null);
@@ -137,9 +158,28 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
     });
   }, [allLangs, sortedLanguageTracks, activeGroup, sourceFilter, hideHI, forcedOnly]);
 
+  const sourceGroups = useMemo(
+    () =>
+      bySource
+        ? groupBySource(visibleVariants, (track) =>
+            isImportedTrack(track)
+              ? tr("Imported")
+              : track.external
+                ? track.provider?.trim() || tr("External")
+                : tr("Embedded"),
+          )
+        : null,
+    [bySource, visibleVariants, isImportedTrack, tr],
+  );
+
   const totalEmbedded = languageTracks.filter((t) => !t.external).length;
   const totalExternal = languageTracks.filter((t) => t.external).length;
   const offSelected = selectedId == null;
+  const resumeTrack =
+    props.resumeId === undefined
+      ? undefined
+      : (languageTracks.find((track) => track.id === props.resumeId && !track.secondary) ??
+        sortedLanguageTracks.find((track) => !track.secondary));
   const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
   const [localError, setLocalError] = useState<string | null>(null);
   const delayNonZero = delaySec !== 0;
@@ -195,6 +235,29 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
     }
   };
 
+  const renderVariant = (t: TrackInfo, index: number) => {
+    const verdict = verdictByTrack.get(t.id);
+    return (
+      <VariantRow
+        key={t.id}
+        track={t}
+        rank={index + 1}
+        compatibilityPercent={verdict?.compatibilityPercent}
+        matchReasons={verdict?.reasons}
+        selected={t.id === selectedId}
+        isSecondary={t.id === secondaryTrack?.id}
+        onPick={() => {
+          onSelect(t.id);
+        }}
+        onPickSecondary={
+          canBeSecondarySub(t)
+            ? () => pickSecondary(t.id === secondaryTrack?.id ? null : t.id)
+            : undefined
+        }
+      />
+    );
+  };
+
   return (
     <div className="flex h-full flex-col overflow-hidden">
       <MenuHeader
@@ -223,16 +286,17 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
       {/* ── Body ── */}
       <div className="flex min-h-0 flex-1">
         {/* Language sidebar */}
-        <aside className="flex w-[128px] shrink-0 flex-col gap-0.5 overflow-y-auto border-e border-edge-soft bg-canvas/30 p-2">
+        <aside className="flex w-[152px] shrink-0 flex-col gap-0.5 overflow-y-auto border-e border-edge-soft bg-canvas/30 p-2">
           <button
+            data-tv-initial-focus
             onClick={() => {
-              if (offSelected) return;
-              onSelect(null);
+              if (offSelected && !resumeTrack) return;
+              onSelect(offSelected ? resumeTrack!.id : null);
               onClose();
             }}
-            disabled={offSelected}
+            disabled={offSelected && !resumeTrack}
             className={`flex items-center gap-2 rounded-md px-2.5 py-2 text-start text-[12.5px] font-semibold transition-colors ${
-              offSelected
+              offSelected && !resumeTrack
                 ? "text-ink-subtle"
                 : "bg-elevated text-ink ring-1 ring-edge hover:bg-raised"
             }`}
@@ -275,6 +339,7 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
           )}
           {groups.length > 1 && (
             <button
+              data-tv-initial-focus={allLangs || undefined}
               onClick={() => {
                 setActiveLang(ALL_LANGS);
                 setSearchFocusLang(null);
@@ -287,7 +352,9 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
               }`}
             >
               <Languages size={14} strokeWidth={2} className="shrink-0" />
-              <span className="flex-1 truncate">{tr("All languages")}</span>
+              <span className="min-w-0 flex-1 break-words leading-tight">
+                {tr("All languages")}
+              </span>
               <span className="text-[10.5px] tabular-nums text-ink-subtle">
                 {languageTracks.length}
               </span>
@@ -299,6 +366,7 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
             return (
               <button
                 key={g.langKey}
+                data-tv-initial-focus={isActive || undefined}
                 onClick={() => {
                   setActiveLang(g.langKey);
                   setSearchFocusLang(null);
@@ -311,7 +379,9 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
                 }`}
               >
                 <Flag language={g.langDisplay} size="sm" showLabel={false} />
-                <span className="flex-1 truncate font-medium">{g.langDisplay}</span>
+                <span className="min-w-0 flex-1 break-words font-medium leading-tight">
+                  {g.langDisplay}
+                </span>
                 {hasSelected && <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-accent" />}
                 <span className="text-[10.5px] tabular-nums text-ink-subtle">
                   {g.variants.length}
@@ -338,7 +408,9 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
                   }`}
                 >
                   <Sparkles size={14} strokeWidth={2} className="shrink-0" />
-                  <span className="flex-1 truncate font-medium">{option.label}</span>
+                  <span className="min-w-0 flex-1 break-words font-medium leading-tight">
+                    {option.label}
+                  </span>
                   <span className="text-[10.5px] tabular-nums text-ink-subtle">{option.count}</span>
                 </button>
               ))}
@@ -348,6 +420,7 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
 
         {/* Track list section */}
         <section className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {props.engine === "html5" && <CaptionProcessing />}
           {!searchOpen && languageTracks.length > 0 && (activeGroup || allLangs) && (
             <div className="flex flex-wrap items-center gap-1.5 border-b border-edge-soft bg-canvas/15 px-3 py-2">
               <Tab active={sourceFilter === "all"} onClick={() => setSourceFilter("all")}>
@@ -368,6 +441,14 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
                 {tr("External")} <Count value={totalExternal} />
               </Tab>
               <span className="ms-auto flex items-center gap-1">
+                <ToggleChip
+                  active={bySource}
+                  onClick={() => {
+                    writeBySource(!bySource);
+                    setBySource(!bySource);
+                  }}
+                  label={tr("Sort by source")}
+                />
                 <ToggleChip
                   active={!hideHI}
                   onClick={() => setHideHI((v) => !v)}
@@ -427,9 +508,9 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
           {(externalMpv || (searchIdle && totalExternal === 0)) && (
             <div
               role="status"
-              className="flex shrink-0 items-center gap-3 border-b border-edge-soft px-3 py-2 text-[11.5px] text-ink-muted"
+              className="flex shrink-0 flex-wrap items-center gap-3 border-b border-edge-soft px-3 py-2 text-[11.5px] text-ink-muted"
             >
-              <span className="min-w-0 flex-1">
+              <span className="min-w-0 flex-1 basis-32">
                 {externalMpv
                   ? tr(
                       "Harbor sends its subtitles to your mpv. Pick one in mpv's own subtitle menu.",
@@ -476,28 +557,29 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
                 </p>
               ) : (
                 <div className="flex flex-col gap-0.5 p-2">
-                  {visibleVariants.map((t, index) => {
-                    const verdict = verdictByTrack.get(t.id);
-                    return (
-                      <VariantRow
-                        key={t.id}
-                        track={t}
-                        rank={index + 1}
-                        compatibilityPercent={verdict?.compatibilityPercent}
-                        matchReasons={verdict?.reasons}
-                        selected={t.id === selectedId}
-                        isSecondary={t.id === secondaryTrack?.id}
-                        onPick={() => {
-                          onSelect(t.id);
-                        }}
-                        onPickSecondary={
-                          canBeSecondarySub(t)
-                            ? () => pickSecondary(t.id === secondaryTrack?.id ? null : t.id)
-                            : undefined
-                        }
-                      />
-                    );
-                  })}
+                  {sourceGroups
+                    ? sourceGroups.map((group) => {
+                        const open = !closedSources.has(group.source);
+                        return (
+                          <SourceSection
+                            key={group.source}
+                            source={group.source}
+                            count={group.tracks.length}
+                            open={open}
+                            hasSelected={group.tracks.some((t) => t.id === selectedId)}
+                            onToggle={() =>
+                              setClosedSources((closed) => {
+                                const next = new Set(closed);
+                                if (!next.delete(group.source)) next.add(group.source);
+                                return next;
+                              })
+                            }
+                          >
+                            {group.tracks.map(renderVariant)}
+                          </SourceSection>
+                        );
+                      })
+                    : visibleVariants.map(renderVariant)}
                   {search && (
                     <button
                       type="button"

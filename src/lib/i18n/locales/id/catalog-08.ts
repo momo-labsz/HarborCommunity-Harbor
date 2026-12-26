@@ -129,9 +129,9 @@ const catalog: Record<string, string> = {
   "Remove this folder and its {n} items? Files on your disk are not deleted.":
     "Hapus folder ini beserta {n} itemnya? File di disk Anda tidak akan dihapus.",
   "Remove this folder and its {n} items? Files on your disk are not deleted.#few":
-    "Hapus folder ini beserta {n} itemnya? File di disk Anda tidak akan dihapus.#few",
+    "Hapus folder ini beserta {n} itemnya? File di disk Anda tidak akan dihapus.",
   "Remove this folder and its {n} items? Files on your disk are not deleted.#one":
-    "Hapus folder ini beserta {n} itemnya? File di disk Anda tidak akan dihapus.#one",
+    "Hapus folder ini beserta {n} itemnya? File di disk Anda tidak akan dihapus.",
   "Remove your community photo": "Hapus foto komunitas Anda",
   "Remove {alias}": "Hapus {alias}",
   "Remove {font}": "Hapus {font}",
@@ -141,9 +141,9 @@ const catalog: Record<string, string> = {
   "Remove {n} items from your library? Files on your disk are not deleted.":
     "Hapus {n} item dari perpustakaan Anda? File di disk Anda tidak akan dihapus.",
   "Remove {n} items from your library? Files on your disk are not deleted.#few":
-    "Hapus {n} item dari perpustakaan Anda? File di disk Anda tidak akan dihapus.#few",
+    "Hapus {n} item dari perpustakaan Anda? File di disk Anda tidak akan dihapus.",
   "Remove {n} items from your library? Files on your disk are not deleted.#one":
-    "Hapus {n} item dari perpustakaan Anda? File di disk Anda tidak akan dihapus.#one",
+    "Hapus {n} item dari perpustakaan Anda? File di disk Anda tidak akan dihapus.",
   "Remove {query}": "Hapus {query}",
   "Remove?": "Hapus?",
   Removed: "Dihapus",
@@ -372,11 +372,11 @@ const catalog: Record<string, string> = {
   "Rising Stars": "Bintang yang Sedang Naik Daun",
   "Rising star": "Bintang yang sedang naik daun",
   "Rising · +{n} star in 24h": "Sedang naik · +{n} bintang dalam 24 jam",
-  "Rising · +{n} star in 24h#few": "Sedang naik · +{n} bintang dalam 24 jam#few",
-  "Rising · +{n} star in 24h#one": "Sedang naik · +{n} bintang dalam 24 jam#one",
+  "Rising · +{n} star in 24h#few": "Sedang naik · +{n} bintang dalam 24 jam",
+  "Rising · +{n} star in 24h#one": "Sedang naik · +{n} bintang dalam 24 jam",
   "Rising · +{n} stars in 24h": "Sedang naik · +{n} bintang dalam 24 jam",
-  "Rising · +{n} stars in 24h#few": "Sedang naik · +{n} bintang dalam 24 jam#few",
-  "Rising · +{n} stars in 24h#one": "Sedang naik · +{n} bintang dalam 24 jam#one",
+  "Rising · +{n} stars in 24h#few": "Sedang naik · +{n} bintang dalam 24 jam",
+  "Rising · +{n} stars in 24h#one": "Sedang naik · +{n} bintang dalam 24 jam",
   "Roku changed its OS to block the built-in Media Player from accepting video from other apps. Media Assistant is a free channel built to take over that job. One-time install on your Roku and casting works.":
     "Roku mengubah OS-nya sehingga Media Player bawaan tidak dapat menerima video dari aplikasi lain. Media Assistant adalah kanal gratis yang dibuat untuk mengambil alih fungsi tersebut. Cukup instal sekali di Roku Anda, lalu casting akan berfungsi.",
   Roles: "Peran",
@@ -569,9 +569,9 @@ const catalog: Record<string, string> = {
   "Saved harbor-anime-diagnostics.txt ({n} entries). Send us that file.":
     "harbor-anime-diagnostics.txt tersimpan ({n} entri). Kirim file tersebut kepada kami.",
   "Saved harbor-anime-diagnostics.txt ({n} entries). Send us that file.#few":
-    "harbor-anime-diagnostics.txt tersimpan ({n} entri). Kirim file tersebut kepada kami.#few",
+    "harbor-anime-diagnostics.txt tersimpan ({n} entri). Kirim file tersebut kepada kami.",
   "Saved harbor-anime-diagnostics.txt ({n} entries). Send us that file.#one":
-    "harbor-anime-diagnostics.txt tersimpan ({n} entri). Kirim file tersebut kepada kami.#one",
+    "harbor-anime-diagnostics.txt tersimpan ({n} entri). Kirim file tersebut kepada kami.",
   "Saved locally. Connect Trakt in Settings to sync.":
     "Disimpan secara lokal. Hubungkan Trakt di Pengaturan untuk menyinkronkan.",
   "Saved locally; AniList sync is pending": "Disimpan secara lokal; sinkronisasi AniList tertunda",
@@ -602,9 +602,9 @@ const catalog: Record<string, string> = {
   "Saved {n} entries to {path}. Send us that file.":
     "Menyimpan {n} entri ke {path}. Kirimkan file tersebut kepada kami.",
   "Saved {n} entries to {path}. Send us that file.#few":
-    "Menyimpan {n} entri ke {path}. Kirimkan file tersebut kepada kami.#few",
+    "Menyimpan {n} entri ke {path}. Kirimkan file tersebut kepada kami.",
   "Saved {n} entries to {path}. Send us that file.#one":
-    "Menyimpan {n} entri ke {path}. Kirimkan file tersebut kepada kami.#one",
+    "Menyimpan {n} entri ke {path}. Kirimkan file tersebut kepada kami.",
   "Saved {when} from Harbor {app}.": "Disimpan {when} dari Harbor {app}.",
   "Saved {when} from Harbor {app}. Your Stremio sign-in stays as is.":
     "Disimpan {when} dari Harbor {app}. Status masuk Stremio Anda tetap seperti semula.",
@@ -751,18 +751,18 @@ const catalog: Record<string, string> = {
   "Search {language}": "Cari {language}",
   "Search {name}": "Cari {name}",
   "Search {n} EPG channels": "Cari {n} channel EPG",
-  "Search {n} EPG channels#few": "Cari {n} channel EPG#few",
-  "Search {n} EPG channels#one": "Cari {n} channel EPG#one",
+  "Search {n} EPG channels#few": "Cari {n} channel EPG",
+  "Search {n} EPG channels#one": "Cari {n} channel EPG",
   "Search {n} channel": "Cari {n} channel",
   "Search {n} channels": "Cari {n} channel",
-  "Search {n} channels#few": "Cari {n} channel#few",
-  "Search {n} channels#one": "Cari {n} channel#one",
+  "Search {n} channels#few": "Cari {n} channel",
+  "Search {n} channels#one": "Cari {n} channel",
   "Search {n} favorite": "Cari {n} favorit",
-  "Search {n} favorite#few": "Cari {n} favorit#few",
-  "Search {n} favorite#one": "Cari {n} favorit#one",
+  "Search {n} favorite#few": "Cari {n} favorit",
+  "Search {n} favorite#one": "Cari {n} favorit",
   "Search {n} favorites": "Cari {n} favorit",
-  "Search {n} favorites#few": "Cari {n} favorit#few",
-  "Search {n} favorites#one": "Cari {n} favorit#one",
+  "Search {n} favorites#few": "Cari {n} favorit",
+  "Search {n} favorites#one": "Cari {n} favorit",
   "Searches and streams directly off Easynews. No debrid needed. Just your Easynews login.":
     "Mencari dan melakukan stream langsung dari Easynews. Tidak perlu debrid. Cukup gunakan info masuk Easynews Anda.",
   "Searches when you stop typing": "Mencari saat Anda berhenti mengetik",
@@ -774,8 +774,8 @@ const catalog: Record<string, string> = {
   "Searching works without a key. A key lets Harbor line subtitles up with the audio automatically.":
     "Pencarian dapat digunakan tanpa kunci. Dengan kunci, Harbor dapat menyelaraskan subtitle dengan audio secara otomatis.",
   "Searching {count} sources…": "Mencari di {count} sumber…",
-  "Searching {count} sources…#few": "Mencari di {count} sumber…#few",
-  "Searching {count} sources…#one": "Mencari di {count} sumber…#one",
+  "Searching {count} sources…#few": "Mencari di {count} sumber…",
+  "Searching {count} sources…#one": "Mencari di {count} sumber…",
   "Searching...": "Mencari...",
   "Searching…": "Mencari…",
   Season: "Musim",

@@ -1,10 +1,16 @@
+import { useKeepAlive } from "@/lib/use-keep-alive";
+import { DeviceRoot, PairedDestination } from "@/components/device-center";
+import { ProfileSyncRunner } from "@/lib/profile-sync/sync-runner";
 import { startNuvioMutationRetry } from "@/lib/nuvio/nuvio-sync";
 import { useNuvioSyncLoop } from "@/lib/nuvio/nuvio-sync-runtime";
 import { GAMES_IN_NAV } from "@/chrome/nav-items";
 import { GameAccessProvider } from "@/views/games/game-access-context";
 import { GameLibraryDock } from "@/views/games/game-library-dock";
 import { GameDockWelcome } from "@/views/games/game-dock-welcome";
+import { loadGamesStyles } from "@/lib/games-styles";
+import { HarborLoader } from "@/components/harbor-loader";
 import { GameRouteLoading } from "@/views/games/game-route-loading";
+import { onBackButtonPress } from "@tauri-apps/api/app";
 import { hasBackHandlers } from "@/lib/back-intercept";
 import { useSportsEnabled } from "@/lib/sports/enabled";
 import { usePlaylists } from "@/lib/iptv/playlists-store";
@@ -25,8 +31,11 @@ import {
   type ReactNode,
 } from "react";
 import { lazyView as lazy, preloadableView } from "@/lib/lazy-view";
+import { sceneHomeEnabled, supportsSceneTheme, SuspendScene } from "@/lib/scene/scene-page";
+import { StandardHome } from "@/views/home/standard-home";
 import { startIdleAway } from "@/lib/social/idle-away";
-import { requestAppBack } from "@/lib/app-back";
+import { hasInPageBack, requestAppBack, stepBack, subscribeInPageBack } from "@/lib/app-back";
+import { closeTopBackLayer, topBackLayer, watchBackLayers } from "@/lib/back-layer";
 import { FloatingBack } from "@/chrome/floating-back";
 import { ensureStaticHeroArt } from "@/lib/providers/anime-hero-art-static";
 import { ensureCuratedLogos } from "@/lib/curated-logos";
@@ -36,6 +45,8 @@ import { HybridTitleBar } from "@/chrome/hybrid-title-bar";
 import { WindowResizeEdges } from "@/chrome/window-resize-edges";
 import { MinUIDock } from "@/chrome/minui-dock";
 import { Sidebar } from "@/chrome/sidebar";
+import { useSidebarRoom } from "@/chrome/sidebar/use-sidebar-room";
+import { MobileDesktopNavigation } from "@/chrome/mobile-desktop-navigation";
 import { DraculaSidebar } from "@/chrome/dracula-sidebar";
 import { NordSidebar } from "@/chrome/nord-sidebar";
 import { ForestSidebar } from "@/chrome/forest-sidebar";
@@ -50,10 +61,12 @@ import { startMaintenance, subscribeMemoryPressure } from "@/lib/maintenance";
 import { startupMarkOnce } from "@/lib/startup-trace";
 import { MiddleClickScroll } from "@/lib/use-middle-click-scroll";
 import { exitWindowFullscreenOnPlayerClose, toggleWindowFullscreen } from "@/lib/fullscreen-state";
+import { playerKey, playsInHarbor } from "@/lib/player/docked-navigation";
+import { useWholeWindow } from "@/lib/player/use-whole-window";
 import { flushCloudSync } from "@/views/player/hooks/use-stremio-sync";
 import { flushDurableStore } from "@/lib/durable-store";
+import { startMarksRetry } from "@/lib/stremio-marks-retry";
 import { startWriteQueueFlusher } from "@/lib/stremio-write-queue";
-import { expungeLeachedNuvioItemsFromStremio } from "@/lib/stremio";
 import {
   mediaServerConnections,
   mediaServerRefreshIntervalMs,
@@ -64,9 +77,18 @@ import { synchronizeMediaServer } from "@/lib/media-server/sync";
 import { setNativeMemoryActive } from "@/lib/native-memory";
 import { notifyTrackerStatusChanged } from "@/lib/tracker-status-events";
 import { useOverlayPinned } from "@/lib/overlay-pin";
-import { isMobileWeb, isRemoteRoute } from "@/lib/platform";
+import { usePageHandover } from "@/lib/page-handover";
+import {
+  isAndroid,
+  isAndroidTvBuild,
+  isTvBuild,
+  isMobilePhoneLayout,
+  isRemoteRoute,
+} from "@/lib/platform";
+import { usePhoneShell } from "@/hooks/use-phone-shell";
 import { makeSafeTauriUnlisten } from "@/lib/tauri-unlisten";
-import { activeLayout } from "@/lib/theme";
+import { activeLayout, syncThemeLayout } from "@/lib/theme";
+import { paintAndroidBars } from "@/lib/android-bars";
 import { useThemePreview } from "@/lib/theme-preview";
 import { DevErrorTrigger } from "@/components/dev-error-trigger";
 import { ErrorView } from "@/components/error-view";
@@ -80,6 +102,7 @@ import { HoverPreview } from "@/components/hover-preview";
 import { CustomHoverCssMount } from "@/components/custom-hover-css-mount";
 import { EmbedViewportRoot } from "@/components/embed-viewport";
 import { InstallerViewportRoot } from "@/components/installer-viewport";
+import { NewLookRoot } from "@/components/new-look-root";
 import { UpdateRoot } from "@/components/update/update-root";
 import { VoyageRoot } from "@/components/voyage/voyage-root";
 import { ScreensaverRoot } from "@/components/screensaver/screensaver-root";
@@ -113,6 +136,7 @@ import { ThemeBackdrop } from "@/components/theme-backdrop";
 import { TopRankModal } from "@/components/top-rank-modal";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { listMangaProgress } from "@/lib/manga-progress";
+import { useMusicOfWhoeverIsThere } from "@/lib/music/use-music-profile";
 import { ProfilesProvider, useProfiles } from "@/lib/profiles";
 import { syncProfileStats } from "@/lib/social/stats-sync";
 import { useSharesWatchActivity } from "@/lib/social/watch-sharing";
@@ -120,6 +144,7 @@ import { useFeaturedListsSync } from "@/lib/social/use-featured-sync";
 import { useRatingsSync } from "@/lib/social/use-ratings-sync";
 import { useActivitySync } from "@/lib/social/use-activity-sync";
 import { authToken, currentAuthor } from "@/lib/theme-auth";
+import { startAddonListRepair } from "@/lib/account/late-addon-list";
 import { startSessionRefresh } from "@/lib/account/session-refresh-runner";
 import { useAutoDownloadRunner } from "@/lib/auto-download/runner";
 import { RemindersRunner } from "@/lib/reminders-runner";
@@ -138,6 +163,7 @@ import { SettingsProfileBridge } from "@/lib/settings-profile-bridge";
 import { TrackerProfileBridge } from "@/lib/tracker-profile-bridge";
 import { ProfilePickerModal } from "@/components/profile-picker/picker-modal";
 import { ConfirmActionModal } from "@/components/confirm-action-modal";
+import { UnfinishedRestoreNotice } from "@/components/unfinished-restore-notice";
 import { WatchlistSync } from "@/lib/watchlist-sync";
 import { ContextMenuProvider } from "@/lib/context-menu";
 import { PageContextNavigationDialogs } from "@/chrome/context-page-navigation";
@@ -158,6 +184,7 @@ import { CharacterFavoritesProvider } from "@/lib/character-favorites";
 import { MangaFavoritesProvider } from "@/lib/manga-favorites";
 import { LocalWatchlistProvider } from "@/lib/local-watchlist";
 import { useSettings } from "@/lib/settings";
+import { updateBootHints } from "@/lib/boot-splash/hints";
 import { mountHarborCursor } from "@/lib/harbor-cursor";
 import { ensureIdentityPack, installIdentityDebug, setIdentityFlags } from "@/lib/identity";
 import {
@@ -183,12 +210,12 @@ import { profileMediaMeta } from "@/lib/social/profile-media-meta";
 import { useDiscordPresence } from "@/lib/discord/use-discord-presence";
 import { useWatchShare } from "@/lib/social/watch-presence";
 import { usePluginCataloguesAvailable } from "@/lib/streams/plugins/available";
-import { SpooktoberHome } from "@/views/spooktober/spooktober-home";
 
 // Shell re-renders on its own state (idle-evict timers, memory pressure, immersive, games nav).
 // Memoizing the view stops that from cascading into a full re-render of the home feed, which the
 // profiler measured rendering ~18 times a second while the user was on other tabs.
-const MemoSpooktoberHome = memo(SpooktoberHome);
+if (!isTvBuild()) void StandardHome.preload().catch(() => {});
+const MemoSpooktoberHome = memo(StandardHome);
 import { useInstallFeatures, useInstallFeaturesReady } from "@/lib/features/install";
 import { ParentalProvider } from "@/lib/parental";
 import { TraktProvider } from "@/lib/trakt/provider";
@@ -196,25 +223,31 @@ import { AnilistProvider } from "@/lib/anilist/provider";
 import { MalProvider } from "@/lib/mal/provider";
 import { SimklProvider } from "@/lib/simkl/provider";
 import { PublicMetaDbProvider } from "@/lib/publicmetadb/provider";
-import { LetterboxdProvider } from "@/lib/stremboxd/provider";
 import {
   useKeyboardNavigation,
   tvFocus,
   focusTvPageDefault,
+  turnTvPage,
+  settleFocusAfterPress,
   isVisible,
 } from "@/lib/keyboard-navigation";
-import { enterBigPicture, useBigPicture } from "@/lib/big-picture";
+import { isEditable } from "@/lib/keyboard-navigation/geometry";
+import { enterBigPicture, useBigPictureActive, useBigPictureReturn } from "@/lib/big-picture";
 import { moveMainToMonitor } from "@/lib/monitors";
 import { BpErrorBoundary } from "@/views/big-picture/bp-error-boundary";
 import { shouldAutoStartBigPicture, shouldOfferBigPicture } from "@/views/big-picture/bp-logic";
 import { BigPictureEntryButton } from "@/views/big-picture/bp-entry-button";
 import { releaseBigPictureFullscreen } from "@/views/big-picture/use-bp-fullscreen";
+import { afterFocusLayout } from "@/lib/keyboard-navigation/focus-layout";
 import { getNavFocusTarget } from "@/lib/keyboard-navigation/geometry";
 import { SFX } from "@/lib/sfx";
 import { QueueBasket } from "@/components/queue-basket/queue-basket";
 
 // Keep the Music UI outside the core startup graph. These chunks are not loaded
 // at all when the installer reports Music as unavailable.
+const SyncCopyOffer = lazy(() =>
+  import("@/components/sync-copy-offer").then((m) => ({ default: m.SyncCopyOffer })),
+);
 const MusicDock = lazy(() =>
   import("@/components/music/music-dock").then((m) => ({ default: m.MusicDock })),
 );
@@ -226,6 +259,46 @@ const MusicSurprisePrompt = lazy(() =>
 const MusicVideoMini = lazy(() =>
   import("@/components/music/music-video-mini").then((m) => ({ default: m.MusicVideoMini })),
 );
+
+// The webOS shell also hosts background music. Load the full dock, video
+// controls and discovery prompt on entry or first playback, including tracks
+// started remotely while another tab is open.
+function MusicControls({ browsing }: { browsing: boolean }) {
+  const [mounted, setMounted] = useState(() => !isTvBuild() || browsing);
+  useEffect(() => {
+    if (mounted) return;
+    if (browsing) {
+      setMounted(true);
+      return;
+    }
+    let alive = true;
+    let stop: (() => void) | undefined;
+    void import("@/lib/music/player")
+      .then(({ getMusicState, subscribeMusic }) => {
+        if (!alive) return;
+        const sync = () => {
+          if (getMusicState().current) setMounted(true);
+        };
+        stop = subscribeMusic(sync);
+        sync();
+      })
+      .catch(() => {
+        if (alive) setMounted(true);
+      });
+    return () => {
+      alive = false;
+      stop?.();
+    };
+  }, [mounted, browsing]);
+  if (!mounted && !browsing) return null;
+  return (
+    <Suspense fallback={null}>
+      <MusicDock />
+      <MusicVideoMini />
+      <MusicSurprisePrompt />
+    </Suspense>
+  );
+}
 
 class ThemeErrorBoundary extends Component<
   { fallback: ReactNode; children: ReactNode; onError?: () => void },
@@ -276,25 +349,34 @@ const importService = () => import("@/views/service");
 const importSettings = () => import("@/views/settings");
 const importShows = () => import("@/views/shows");
 const importMusic = () => import("@/views/music");
-const importGames = () => import("@/views/games");
+const importGames = () => {
+  const route = import("@/views/games");
+  if (!import.meta.env.HARBOR_TV) return route;
+  return Promise.all([route, loadGamesStyles()]).then(([module]) => module);
+};
 const importLibrary = () => import("@/views/library");
 const importCommunityCollections = () => import("@/views/collections/community-hub");
 const importSports = () => import("@/views/sports");
 const importLive = () => import("@/views/live");
 const importMatchDetail = () => import("@/views/live/match-detail-view");
 const importVod = () => import("@/views/playlist-vod");
+const DevicesView = lazy(() => import("@/views/devices"));
 const importDownloads = () => import("@/views/downloads");
 const importOnboarding = () => import("@/components/onboarding");
 
 const AnimeView = preloadableView<
   Parameters<Awaited<ReturnType<typeof importAnime>>["AnimeView"]>[0]
 >(() => importAnime().then((m) => m.AnimeView));
-const CalendarView = lazy(() => importCalendar().then((m) => ({ default: m.CalendarView })));
+const CalendarView = preloadableView<
+  Parameters<Awaited<ReturnType<typeof importCalendar>>["CalendarView"]>[0]
+>(() => importCalendar().then((m) => m.CalendarView));
 const WrappedView = lazy(() => importWrapped().then((m) => ({ default: m.WrappedView })));
 const DetailView = preloadableView<
   Parameters<Awaited<ReturnType<typeof importDetail>>["DetailView"]>[0]
 >(() => importDetail().then((m) => m.DetailView));
-const AddonsView = lazy(() => importAddons().then((m) => ({ default: m.AddonsView })));
+const AddonsView = preloadableView<
+  Parameters<Awaited<ReturnType<typeof importAddons>>["AddonsView"]>[0]
+>(() => importAddons().then((m) => m.AddonsView));
 const PreloadedDiscover = preloadableView<
   Parameters<Awaited<ReturnType<typeof importDiscover>>["Discover"]>[0]
 >(() => importDiscover().then((m) => m.Discover));
@@ -334,51 +416,96 @@ const EpisodeDetailView = lazy(() =>
 const CollectionsView = lazy(() =>
   import("@/views/collections").then((m) => ({ default: m.CollectionsView })),
 );
-const CommunityCollectionsView = lazy(() =>
-  importCommunityCollections().then((m) => ({ default: m.CommunityCollectionsView })),
-);
+const CommunityCollectionsView = preloadableView<
+  Parameters<Awaited<ReturnType<typeof importCommunityCollections>>["CommunityCollectionsView"]>[0]
+>(() => importCommunityCollections().then((m) => m.CommunityCollectionsView));
 const PlayPicker = lazy(() => importPlayPicker().then((m) => ({ default: m.PlayPicker })));
-const PlayerView = lazy(() => importPlayer().then((m) => ({ default: m.PlayerView })));
+// Evicting a parked page updates the shell while the player is still running.
+const PlayerView = memo(lazy(() => importPlayer().then((m) => ({ default: m.PlayerView }))));
 const PreloadedMovies = preloadableView<
   Parameters<Awaited<ReturnType<typeof importMovies>>["Movies"]>[0]
 >(() => importMovies().then((m) => m.Movies));
 const Movies = memo(PreloadedMovies);
-const Kids = lazy(() => importKids().then((m) => ({ default: m.Kids })));
+const Kids = preloadableView<Parameters<Awaited<ReturnType<typeof importKids>>["Kids"]>[0]>(() =>
+  importKids().then((m) => m.Kids),
+);
 const KidsDetailView = lazy(() =>
   import("@/views/kids-detail").then((m) => ({ default: m.KidsDetailView })),
 );
 const QueueView = lazy(() => importQueue().then((m) => ({ default: m.QueueView })));
 const ServiceView = lazy(() => importService().then((m) => ({ default: m.ServiceView })));
-const Settings = lazy(() => importSettings().then((m) => ({ default: m.Settings })));
+const Settings = preloadableView<
+  Parameters<Awaited<ReturnType<typeof importSettings>>["Settings"]>[0]
+>(() => importSettings().then((m) => m.Settings));
 const Shows = preloadableView<Parameters<Awaited<ReturnType<typeof importShows>>["Shows"]>[0]>(() =>
   importShows().then((m) => m.Shows),
 );
-const LibraryView = lazy(() => importLibrary().then((m) => ({ default: m.LibraryView })));
-const MusicView = lazy(() => importMusic().then((m) => ({ default: m.MusicView })));
+const LibraryView = preloadableView<
+  Parameters<Awaited<ReturnType<typeof importLibrary>>["LibraryView"]>[0]
+>(() => importLibrary().then((m) => m.LibraryView));
+const MusicView = preloadableView<
+  Parameters<Awaited<ReturnType<typeof importMusic>>["MusicView"]>[0]
+>(() => importMusic().then((m) => m.MusicView));
 const GamesView = lazy(() => importGames().then((m) => ({ default: m.GamesView })));
-const LiveView = lazy(() => importLive().then((m) => ({ default: m.LiveView })));
+const LiveView = preloadableView<Parameters<Awaited<ReturnType<typeof importLive>>["LiveView"]>[0]>(
+  () => importLive().then((m) => m.LiveView),
+);
 const MatchDetailView = lazy(() =>
   importMatchDetail().then((m) => ({ default: m.MatchDetailView })),
 );
 const PlaylistVodView = lazy(() => importVod().then((m) => ({ default: m.PlaylistVodView })));
 const SportsView = lazy(() => importSports().then((m) => ({ default: m.SportsView })));
-const DownloadsView = lazy(() => importDownloads().then((m) => ({ default: m.DownloadsView })));
-const MangaView = lazy(() => import("@/views/manga").then((m) => ({ default: m.MangaView })));
-const EBookView = lazy(() => import("@/views/ebook").then((m) => ({ default: m.EBookView })));
+const DownloadsView = preloadableView<
+  Parameters<Awaited<ReturnType<typeof importDownloads>>["DownloadsView"]>[0]
+>(() => importDownloads().then((m) => m.DownloadsView));
+const MangaView = preloadableView<object>(() => import("@/views/manga").then((m) => m.MangaView));
+const EBookView = preloadableView<object>(() => import("@/views/ebook").then((m) => m.EBookView));
+const mobileViewPreloaders: Partial<Record<View, () => Promise<unknown>>> = {
+  addons: AddonsView.preload,
+  anime: AnimeView.preload,
+  calendar: CalendarView.preload,
+  catalogs: PreloadedCatalogs.preload,
+  "collections-hub": CommunityCollectionsView.preload,
+  discover: PreloadedDiscover.preload,
+  downloads: DownloadsView.preload,
+  ebook: EBookView.preload,
+  kids: Kids.preload,
+  library: LibraryView.preload,
+  live: LiveView.preload,
+  manga: MangaView.preload,
+  movies: PreloadedMovies.preload,
+  music: MusicView.preload,
+  settings: Settings.preload,
+  shows: Shows.preload,
+};
+
+function preloadMobileView(view: View) {
+  return mobileViewPreloaders[view]?.();
+}
+
 const OnboardingModal = lazy(() =>
   importOnboarding().then((m) => ({ default: m.OnboardingModal })),
 );
-const BigPictureShell = lazy(() =>
-  import("@/views/big-picture/bp-shell").then((m) => ({ default: m.BigPictureShell })),
+
+const BigPictureShell = preloadableView<object>(() =>
+  import("@/views/big-picture/bp-shell").then((m) => m.BigPictureShell),
 );
+
+export function preloadWebOsHome(bigPicture: boolean) {
+  if (!bigPicture) return StandardHome.preload();
+  void import("@/views/big-picture/bp-home-cache")
+    .then(({ warmBpHomeCache }) => warmBpHomeCache())
+    .catch(() => {});
+  return BigPictureShell.preload();
+}
 const importMidnightShell = () => import("@/themes/midnight/MidnightShell");
 let MidnightShellLazy = lazy(importMidnightShell);
 
-function useViewPreloader(tmdbKey: string) {
+function useViewPreloader(tmdbKey: string, suspended = false) {
   const keyRef = useRef(tmdbKey);
   keyRef.current = tmdbKey;
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (suspended || typeof window === "undefined") return;
     let cancelled = false;
     const win = window as Window & {
       requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number;
@@ -389,41 +516,45 @@ function useViewPreloader(tmdbKey: string) {
     const schedule = (cb: () => void) => {
       handle = idle ? win.requestIdleCallback!(cb, { timeout: 2500 }) : window.setTimeout(cb, 1200);
     };
-    const preloaders: Array<() => Promise<unknown>> = [
-      DetailView.preload,
-      PreloadedDiscover.preload,
-      PreloadedMovies.preload,
-      Shows.preload,
-      AnimeView.preload,
-      PreloadedCatalogs.preload,
-      importPlayPicker,
-      importPlayer,
-      importSettings,
-      importAddons,
-      importPerson,
-      importPeople,
-      importFilter,
-      importCalendar,
-      importLive,
-      importQueue,
-      importAward,
-      importAnimeAward,
-      importService,
-      importOnboarding,
-      importPlugins,
-      importLibrary,
-      importCommunityCollections,
-      importDownloads,
-      importGrid,
-      importWrapped,
-      importKids,
-      async () => {
-        if (keyRef.current) {
-          const m = await import("@/lib/feed/pool");
-          if (!cancelled) await m.getPool(keyRef.current);
-        }
-      },
-    ];
+    // Keep the webOS working set small while warming the routes reached
+    // directly from the shelves. Never fetch catalogs in the background here.
+    const preloaders: Array<() => Promise<unknown>> = isTvBuild()
+      ? [DetailView.preload, AnimeView.preload, PreloadedMovies.preload, Shows.preload]
+      : [
+          DetailView.preload,
+          PreloadedDiscover.preload,
+          PreloadedMovies.preload,
+          Shows.preload,
+          AnimeView.preload,
+          PreloadedCatalogs.preload,
+          importPlayPicker,
+          importPlayer,
+          Settings.preload,
+          AddonsView.preload,
+          importPerson,
+          importPeople,
+          importFilter,
+          CalendarView.preload,
+          LiveView.preload,
+          importQueue,
+          importAward,
+          importAnimeAward,
+          importService,
+          importOnboarding,
+          importPlugins,
+          LibraryView.preload,
+          CommunityCollectionsView.preload,
+          DownloadsView.preload,
+          importGrid,
+          importWrapped,
+          Kids.preload,
+          async () => {
+            if (keyRef.current) {
+              const m = await import("@/lib/feed/pool");
+              if (!cancelled) await m.getPool(keyRef.current);
+            }
+          },
+        ];
     let next = 0;
     const warmNext = () => {
       if (cancelled || next >= preloaders.length) return;
@@ -441,13 +572,14 @@ function useViewPreloader(tmdbKey: string) {
       if (idle) win.cancelIdleCallback?.(handle);
       else window.clearTimeout(handle);
     };
-  }, []);
+  }, [suspended]);
 }
 
-const KEEP_ALIVE_MS = 1500;
 // Allow a short return from a child page before unmounting its parent view.
 const IDLE_EVICT_MS = 10 * 1000;
 const PRESSURE_EVICT_MS = 1500;
+// Back leads to these pages, so rebuilding one is something the viewer waits for.
+const STACKED_EVICT_MS = 5 * 60 * 1000;
 const UI_SCALE_MIN = 0.8;
 const UI_SCALE_MAX = 1.6;
 const UI_SCALE_STEP = 0.05;
@@ -455,23 +587,6 @@ const UI_SCALE_ACTIVITY_EVENT = "harbor:ui-scale-activity";
 
 function clampUiScale(scale: number): number {
   return Math.max(UI_SCALE_MIN, Math.min(UI_SCALE_MAX, Math.round(scale * 100) / 100));
-}
-
-function useKeepAlive(active: boolean, requested: boolean, pin = false): boolean {
-  const [mounted, setMounted] = useState(active && requested);
-  useEffect(() => {
-    if (!requested) {
-      setMounted(false);
-      return;
-    }
-    if (active || pin) {
-      setMounted(true);
-      return;
-    }
-    const t = setTimeout(() => setMounted(false), KEEP_ALIVE_MS);
-    return () => clearTimeout(t);
-  }, [active, requested, pin]);
-  return requested && (mounted || active || pin);
 }
 
 /**
@@ -499,24 +614,47 @@ function AfterFirstPaint({ children, delayMs = 0 }: { children: ReactNode; delay
   return ready ? <>{children}</> : null;
 }
 
-function useIdleEvict(active: boolean, pin = false, keepInactive = true): boolean {
-  const [alive, setAlive] = useState(active);
-  const [pressure, setPressure] = useState(false);
-  useEffect(() => subscribeMemoryPressure(setPressure), []);
+function useIdleEvict(active: boolean, pin = false, keepInactive = true, stacked = false): boolean {
+  const visible = active || pin;
+  const [alive, setAlive] = useState(visible);
+  const retained = visible || (keepInactive && alive);
+  // Synchronize during this render. A passive state update here commits
+  // the whole shell a second time just as the new catalog starts painting.
+  if (alive !== retained) setAlive(retained);
+
   useEffect(() => {
-    if (active || pin) {
-      setAlive(true);
-      return;
-    }
-    if (!alive) return;
-    if (!keepInactive) {
-      setAlive(false);
-      return;
-    }
-    const t = setTimeout(() => setAlive(false), pressure ? PRESSURE_EVICT_MS : IDLE_EVICT_MS);
-    return () => clearTimeout(t);
-  }, [active, alive, pressure, pin, keepInactive]);
-  return active || pin || (keepInactive && alive);
+    if (!retained || visible) return;
+    // Only parked screens need an eviction clock. The subscription
+    // immediately reports the current memory pressure.
+    let timer: ReturnType<typeof setTimeout>;
+    const unsubscribe = subscribeMemoryPressure((pressure) => {
+      clearTimeout(timer);
+      const idle = stacked ? STACKED_EVICT_MS : IDLE_EVICT_MS;
+      timer = setTimeout(() => setAlive(false), pressure ? PRESSURE_EVICT_MS : idle);
+    });
+    return () => {
+      unsubscribe();
+      clearTimeout(timer);
+    };
+  }, [retained, visible, stacked]);
+  return retained;
+}
+
+// Keeping eviction state local avoids repeating the shell render on every
+// catalog switch. A parked catalog can also expire without waking its siblings.
+function CatalogLifetime({
+  active,
+  keepInactive,
+  stacked = false,
+  children,
+}: {
+  active: boolean;
+  keepInactive: boolean;
+  /** The page is below the current one, so Back returns to it. */
+  stacked?: boolean;
+  children: ReactNode;
+}) {
+  return useIdleEvict(active, false, keepInactive, stacked) ? children : null;
 }
 
 function HarborMouseCursor() {
@@ -539,14 +677,14 @@ function HarborMouseCursor() {
 
 export function App({ onReady }: { onReady?: () => void }) {
   useEffect(() => {
-    if (isMobileWeb() || isRemoteRoute() || !("__TAURI_INTERNALS__" in window)) return;
+    if (isRemoteRoute() || !("__TAURI_INTERNALS__" in window)) return;
     void import("@/lib/manga/upscale/queue")
       .then(({ startChapterUpscaleQueue }) => startChapterUpscaleQueue())
       .catch((error) => console.warn("[manga-upscale] queue startup failed", error));
   }, []);
   return (
     <SettingsProvider syncTorrentEnginePolicy>
-      {!isMobileWeb() && !isRemoteRoute() && <HarborMouseCursor />}
+      {!isRemoteRoute() && <HarborMouseCursor />}
       <ProfilesProvider>
         <ParentalProvider>
           <TraktProvider>
@@ -554,141 +692,150 @@ export function App({ onReady }: { onReady?: () => void }) {
               <MalProvider>
                 <SimklProvider>
                   <PublicMetaDbProvider>
-                    <LetterboxdProvider>
-                      <RankingsProvider>
-                        <AuthProvider>
-                          <OnboardingProvider>
-                            <TogetherProvider>
-                              <ViewProvider>
-                                <ListenTogetherProvider>
-                                  <SearchProvider>
-                                    <DvrProvider>
-                                      <FavoritesProvider>
-                                        <MediaFavoritesProvider>
-                                          <CharacterFavoritesProvider>
-                                            <MangaFavoritesProvider>
-                                              <LocalWatchlistProvider>
-                                                <ContextMenuProvider>
-                                                  <TopRankModalProvider>
-                                                    <HarborErrorBoundary>
-                                                      <ProfileIdentitySync />
-                                                      <HarborAvatarSync />
-                                                      <HarborNameSync />
-                                                      <SettingsProfileBridge />
-                                                      <TrackerProfileBridge />
-                                                      <AnilistAvatarSync />
-                                                      <MalAvatarSync />
-                                                      <MiddleClickScroll />
-                                                      <ThemeBackdrop />
-                                                      <Profiled id="startup.watchlist-sync">
-                                                        <WatchlistSync />
-                                                      </Profiled>
-                                                      {isMobileWeb() || isRemoteRoute() ? (
-                                                        <>
-                                                          <Suspense fallback={null}>
-                                                            <MobileShell />
-                                                          </Suspense>
-                                                          <RevealOnMount onReady={onReady} />
-                                                        </>
-                                                      ) : (
-                                                        <Profiled id="shell">
-                                                          <Shell onReady={onReady} />
-                                                        </Profiled>
-                                                      )}
-                                                      {!isMobileWeb() && !isRemoteRoute() && (
+                    <RankingsProvider>
+                      <AuthProvider>
+                        <OnboardingProvider>
+                          <TogetherProvider>
+                            <ViewProvider>
+                              <ListenTogetherProvider>
+                                <SearchProvider>
+                                  <DvrProvider>
+                                    <FavoritesProvider>
+                                      <MediaFavoritesProvider>
+                                        <CharacterFavoritesProvider>
+                                          <MangaFavoritesProvider>
+                                            <LocalWatchlistProvider>
+                                              <ContextMenuProvider>
+                                                <TopRankModalProvider>
+                                                  <HarborErrorBoundary>
+                                                    <ProfileIdentitySync />
+                                                    <HarborAvatarSync />
+                                                    <HarborNameSync />
+                                                    <SettingsProfileBridge />
+                                                    <TrackerProfileBridge />
+                                                    <AnilistAvatarSync />
+                                                    <MalAvatarSync />
+                                                    <MiddleClickScroll />
+                                                    <ThemeBackdrop />
+                                                    <Profiled id="startup.watchlist-sync">
+                                                      <WatchlistSync />
+                                                    </Profiled>
+                                                    {isRemoteRoute() ? (
+                                                      <>
                                                         <Suspense fallback={null}>
-                                                          <OnboardingModal />
+                                                          <MobileShell />
                                                         </Suspense>
+                                                        <RevealOnMount onReady={onReady} />
+                                                      </>
+                                                    ) : (
+                                                      <Profiled id="shell">
+                                                        <Shell onReady={onReady} />
+                                                      </Profiled>
+                                                    )}
+                                                    {!isRemoteRoute() && !isTvBuild() && (
+                                                      <Suspense fallback={null}>
+                                                        <OnboardingModal />
+                                                      </Suspense>
+                                                    )}
+                                                    <TogetherInviteToast />
+                                                    <TogetherHostMoveGuard />
+                                                    <TogetherRejoinToast />
+                                                    <TogetherFloater />
+                                                    <TogetherHostLeavingPrompt />
+                                                    <TogetherSummonToast />
+                                                    <TogetherParticipantLeftToast />
+                                                    <AnilistSyncToast />
+                                                    <MalSyncToast />
+                                                    <MangaSyncToast tracker="anilist" />
+                                                    <MangaSyncToast tracker="mal" />
+                                                    <ListToastHost />
+                                                    <DiagnosticsConsentHost />
+                                                    <TogetherLeaveForLiveModal />
+                                                    <AfterFirstPaint>
+                                                      <TogetherLocationPublisher />
+                                                      <IdleAwayRunner />
+                                                      <SessionRefreshRunner />
+                                                      <AddonListRepairRunner />
+                                                      <NuvioSyncLoopRunner />
+                                                      <DeviceRoot />
+                                                      <RemoteHostMount />
+                                                      <RemoteOpenBridge />
+                                                    </AfterFirstPaint>
+                                                    <AfterFirstPaint delayMs={1500}>
+                                                      <StatsSyncRunner />
+                                                      <FeaturedListsSyncRunner />
+                                                      <RatingsSyncRunner />
+                                                      {!isRemoteRoute() && (
+                                                        <>
+                                                          <ProfileSyncRunner />
+                                                          <Suspense fallback={null}>
+                                                            <SyncCopyOffer />
+                                                          </Suspense>
+                                                        </>
                                                       )}
-                                                      <TogetherInviteToast />
-                                                      <TogetherHostMoveGuard />
-                                                      <TogetherRejoinToast />
-                                                      <TogetherFloater />
-                                                      <TogetherHostLeavingPrompt />
-                                                      <TogetherSummonToast />
-                                                      <TogetherParticipantLeftToast />
-                                                      <AnilistSyncToast />
-                                                      <MalSyncToast />
-                                                      <MangaSyncToast tracker="anilist" />
-                                                      <MangaSyncToast tracker="mal" />
-                                                      <ListToastHost />
-                                                      <DiagnosticsConsentHost />
-                                                      <TogetherLeaveForLiveModal />
-                                                      <AfterFirstPaint>
-                                                        <TogetherLocationPublisher />
-                                                        <IdleAwayRunner />
-                                                        <SessionRefreshRunner />
-                                                        <StremioLeachedExpungeRunner />
-                                                        <NuvioSyncLoopRunner />
-                                                        <RemoteHostMount />
-                                                        <RemoteOpenBridge />
-                                                      </AfterFirstPaint>
-                                                      <AfterFirstPaint delayMs={1500}>
-                                                        <StatsSyncRunner />
-                                                        <FeaturedListsSyncRunner />
-                                                        <RatingsSyncRunner />
-                                                        <ActivitySyncRunner />
-                                                      </AfterFirstPaint>
-                                                      <AfterFirstPaint>
-                                                        <MediaServerSyncRunner />
-                                                        <IdentityStartupRunner />
-                                                        <NuvioMutationRetryRunner />
-                                                        <AutoDownloadRunner />
-                                                        <RemindersRunner />
-                                                        <GameDownloadNotificationsRunner />
-                                                        <GameSourceAlertsRunner />
-                                                        <MangaTrackingRunner />
-                                                      </AfterFirstPaint>
-                                                      <PlayOnModal />
-                                                      <GamepadRunner />
-                                                      <ControllerConnectedToast />
-                                                      <AfterFirstPaint>
-                                                        <DiscordPresence />
-                                                        <WatchPresenceRunner />
-                                                      </AfterFirstPaint>
-                                                      <Profiled id="startup.context-menu">
-                                                        <ContextMenu />
-                                                      </Profiled>
-                                                      <PageContextNavigationDialogs />
-                                                      <AnnouncementGlobal />
-                                                      <WatchLocalModal />
-                                                      <LocalEpisodesModal />
-                                                      <LocalVersionsModal />
-                                                      <HoverPreview />
-                                                      <CustomHoverCssMount />
-                                                      <TopRankModal />
-                                                      <ProfilePickerModal />
-                                                      <ConfirmActionModal />
-                                                      <CurfewGuard />
-                                                      <Profiled id="search.overlay">
-                                                        <SearchOverlay />
-                                                      </Profiled>
-                                                      <SearchHotkey />
-                                                      <LinkOutInterstitial />
-                                                      <EmbedViewportRoot />
-                                                      <InstallerViewportRoot />
-                                                      <UpdateRoot />
-                                                      <VoyageRoot />
-                                                      <ScreensaverRoot />
-                                                    </HarborErrorBoundary>
-                                                    <ErrorView />
-                                                    <DevErrorTrigger />
-                                                  </TopRankModalProvider>
-                                                </ContextMenuProvider>
-                                              </LocalWatchlistProvider>
-                                            </MangaFavoritesProvider>
-                                          </CharacterFavoritesProvider>
-                                        </MediaFavoritesProvider>
-                                      </FavoritesProvider>
-                                    </DvrProvider>
-                                  </SearchProvider>
-                                </ListenTogetherProvider>
-                              </ViewProvider>
-                            </TogetherProvider>
-                          </OnboardingProvider>
-                        </AuthProvider>
-                      </RankingsProvider>
-                    </LetterboxdProvider>
+                                                      <ActivitySyncRunner />
+                                                    </AfterFirstPaint>
+                                                    <AfterFirstPaint>
+                                                      <MediaServerSyncRunner />
+                                                      <IdentityStartupRunner />
+                                                      <NuvioMutationRetryRunner />
+                                                      <AutoDownloadRunner />
+                                                      <RemindersRunner />
+                                                      <GameDownloadNotificationsRunner />
+                                                      <GameSourceAlertsRunner />
+                                                      <MangaTrackingRunner />
+                                                    </AfterFirstPaint>
+                                                    <PlayOnModal />
+                                                    <GamepadRunner />
+                                                    <ControllerConnectedToast />
+                                                    <AfterFirstPaint>
+                                                      <DiscordPresence />
+                                                      <WatchPresenceRunner />
+                                                    </AfterFirstPaint>
+                                                    <Profiled id="startup.context-menu">
+                                                      <ContextMenu />
+                                                    </Profiled>
+                                                    <PageContextNavigationDialogs />
+                                                    <AnnouncementGlobal />
+                                                    <WatchLocalModal />
+                                                    <LocalEpisodesModal />
+                                                    <LocalVersionsModal />
+                                                    <HoverPreview />
+                                                    <CustomHoverCssMount />
+                                                    <TopRankModal />
+                                                    <ProfilePickerModal />
+                                                    <ConfirmActionModal />
+                                                    <UnfinishedRestoreNotice />
+                                                    <CurfewGuard />
+                                                    <Profiled id="search.overlay">
+                                                      <SearchOverlay />
+                                                    </Profiled>
+                                                    <SearchHotkey />
+                                                    <LinkOutInterstitial />
+                                                    <EmbedViewportRoot />
+                                                    <InstallerViewportRoot />
+                                                    <UpdateRoot />
+                                                    <NewLookRoot />
+                                                    <VoyageRoot />
+                                                    <ScreensaverRoot />
+                                                  </HarborErrorBoundary>
+                                                  <ErrorView />
+                                                  <DevErrorTrigger />
+                                                </TopRankModalProvider>
+                                              </ContextMenuProvider>
+                                            </LocalWatchlistProvider>
+                                          </MangaFavoritesProvider>
+                                        </CharacterFavoritesProvider>
+                                      </MediaFavoritesProvider>
+                                    </FavoritesProvider>
+                                  </DvrProvider>
+                                </SearchProvider>
+                              </ListenTogetherProvider>
+                            </ViewProvider>
+                          </TogetherProvider>
+                        </OnboardingProvider>
+                      </AuthProvider>
+                    </RankingsProvider>
                   </PublicMetaDbProvider>
                 </SimklProvider>
               </MalProvider>
@@ -837,10 +984,8 @@ function SessionRefreshRunner() {
   return null;
 }
 
-function StremioLeachedExpungeRunner() {
-  useEffect(() => {
-    void expungeLeachedNuvioItemsFromStremio().catch(() => {});
-  }, []);
+function AddonListRepairRunner() {
+  useEffect(startAddonListRepair, []);
   return null;
 }
 
@@ -864,7 +1009,7 @@ function StatsSyncRunner() {
   const { activeId } = useProfiles();
   const sharing = useSharesWatchActivity();
   useEffect(() => {
-    if (!authToken()) return;
+    if (!authToken() || !sharing) return;
     const pid = activeId ?? "default";
     let last = 0;
     let alive = true;
@@ -885,11 +1030,7 @@ function StatsSyncRunner() {
       window.clearInterval(every);
       window.removeEventListener("focus", onFocus);
     };
-  }, [authKey, activeId]);
-  useEffect(() => {
-    if (sharing && authToken())
-      syncProfileStats(authKey, listMangaProgress(activeId ?? "default").length).catch(() => {});
-  }, [sharing, authKey, activeId]);
+  }, [authKey, activeId, sharing]);
   return null;
 }
 
@@ -1038,6 +1179,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
     player,
     setView,
     openSettings,
+    navDepth,
     canGoBack,
     goBack,
     canGoForward,
@@ -1052,15 +1194,16 @@ function Shell({ onReady }: { onReady?: () => void }) {
     openSportsEvent,
     stackKinds,
     chromeHidden,
+    exitPickerToDetail,
   } = useView();
   const { settings, update } = useSettings();
   const searchOpen = useSearchOpen();
   const { setOpen: setSearchOpen } = useSearchActions();
-  const bigPicture = useBigPicture().active;
+  const bigPicture = useBigPictureActive();
+  useBigPictureReturn(topKind);
   const bigPictureBootChecked = useRef(false);
   const uiScaleRef = useRef(settings.uiScale);
   const { activeProfile } = useProfiles();
-  const activeProfileForMusic = activeProfile?.id ?? null;
   const kid = activeProfile?.kid ?? null;
   const preview = useThemePreview();
   useEffect(() => {
@@ -1086,27 +1229,126 @@ function Shell({ onReady }: { onReady?: () => void }) {
     () => (preview ? preview.layout : activeLayout(settings.theme)),
     [preview, settings.theme],
   );
-  const layout = kid ? "sidebar" : baseLayout;
+  const touchApp = isMobilePhoneLayout();
+  const mobilePreview = usePhoneShell();
+  const layout = mobilePreview ? "mobile-preview" : kid ? "sidebar" : baseLayout;
+  const { room: sidebarRoom } = useSidebarRoom();
   const themeHasTopbar =
+    mobilePreview ||
     layout === "sidebar" ||
     layout === "dracula" ||
     layout === "nord" ||
     layout === "forest" ||
     layout === "stremio";
-  useViewPreloader(settings.tmdbKey);
+
+  // Avoid mounting a second feed underneath Big Picture, including the first
+  // render before the launch effect enters it. Standard still mounts on exit.
+  const standardCovered = isTvBuild() && bigPicture && !picker;
+  const skipStandardHome =
+    isTvBuild() &&
+    (bigPicture ||
+      shouldAutoStartBigPicture({
+        autoStart: settings.bigPictureAutoStart,
+        alreadyBooted: bigPictureBootChecked.current,
+        kidProfileActive: kid !== null,
+      }));
+  // Big Picture warms its own routes. Loading the Standard screens too
+  // spends LG's first idle frames parsing a second set of views.
+  useViewPreloader(settings.tmdbKey, skipStandardHome);
 
   useEffect(() => {
-    if (topKind === "home") return;
+    if (topKind === "home" && !skipStandardHome) return;
     onReady?.();
-  }, [onReady, topKind]);
+  }, [onReady, topKind, skipStandardHome]);
 
-  const handleTvBack = useCallback(() => {
-    if (canGoBack || topKind !== "home" || hasBackHandlers()) {
-      goBack();
-      return true;
-    }
-    return false;
-  }, [goBack, canGoBack, topKind]);
+  useEffect(() => {
+    if (!isAndroid() || (!touchApp && !isAndroidTvBuild())) return;
+    const bpBack = bigPicture && !player && !picker;
+    // Back from any other tab leads Home. Home, or a child's start page, leaves Android's own
+    // task switching in place.
+    const atHome = topKind === (kid ? "kids" : "home");
+    let listener: ReturnType<typeof onBackButtonPress> | undefined;
+    const stop = () => {
+      void listener?.then((handle) => handle.unregister()).catch(() => {});
+      listener = undefined;
+    };
+    const sync = () => {
+      // Tabs such as Manga keep their own pages, which are not in the view stack.
+      if (!bpBack && !searchOpen && !canGoBack && atHome && !hasInPageBack() && !topBackLayer())
+        return stop();
+      listener ??= onBackButtonPress(() => {
+        // The big-screen player keeps its menus on the same stack. An Escape sent into one closed
+        // it and then left the film as well.
+        if (bpBack || (bigPicture && document.querySelector("[data-bp-player-surface]")))
+          void import("@/views/big-picture/bp-back").then(({ runBpBack }) => runBpBack());
+        else {
+          // Android's Back is not a key press, so nothing else checks where the highlight went.
+          settleFocusAfterPress();
+          const leave = () => {
+            if (searchOpen) setSearchOpen(false);
+            else if (!requestAppBack(canGoBack || hasBackHandlers(), goBack) && !atHome)
+              setView(kid ? "kids" : "home");
+          };
+          if (!closeTopBackLayer(leave)) leave();
+        }
+      });
+      void listener.catch(() => {});
+    };
+    sync();
+    const unsubscribe = subscribeInPageBack(sync);
+    const unwatch = watchBackLayers(sync);
+    return () => {
+      unsubscribe();
+      unwatch();
+      stop();
+    };
+  }, [
+    touchApp,
+    bigPicture,
+    player,
+    picker,
+    canGoBack,
+    goBack,
+    searchOpen,
+    setSearchOpen,
+    setView,
+    topKind,
+    kid,
+  ]);
+
+  const backFromPage = useCallback(() => {
+    // As "Back" in the source list, which ends on the title and not where playback began.
+    if (picker && !hasBackHandlers()) exitPickerToDetail(picker.meta);
+    else goBack();
+  }, [goBack, picker, exitPickerToDetail]);
+
+  // Where page navigation is switched off, Escape in the source list needs its own way out.
+  const listOnTop = topKind === "picker" && !bigPicture;
+  useEffect(() => {
+    if (!listOnTop) return;
+    let covered = false;
+    const before = () => {
+      covered = topBackLayer() !== null;
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || covered) return;
+      event.preventDefault();
+      const field = event.target instanceof HTMLElement ? event.target : null;
+      if (isEditable(field)) field?.blur();
+      else stepBack(true, backFromPage);
+    };
+    window.addEventListener("keydown", before, true);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", before, true);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [listOnTop, backFromPage]);
+
+  const handleTvBack = useCallback(
+    () => stepBack(canGoBack, backFromPage),
+    [canGoBack, backFromPage],
+  );
 
   const handleTvBackToNav = useCallback(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "smooth" });
@@ -1143,23 +1385,47 @@ function Shell({ onReady }: { onReady?: () => void }) {
       return;
     }
     enterBigPicture();
-  }, [settings.bigPictureAutoStart, settings.bigPictureDisplay, kid]);
+  }, [settings.bigPictureAutoStart, settings.bigPictureDisplay, kid, mobilePreview]);
+
+  // The splash runs before settings load: it reads the scale and the autostart from these hints.
+  useEffect(() => {
+    updateBootHints({
+      uiScale: settings.uiScale,
+      bigPicture: shouldAutoStartBigPicture({
+        autoStart: settings.bigPictureAutoStart,
+        alreadyBooted: false,
+        kidProfileActive: kid !== null,
+      }),
+    });
+  }, [settings.uiScale, settings.bigPictureAutoStart, kid]);
 
   useKeyboardNavigation({
-    enabled: settings.tvNavigation && !player && !picker && !bigPicture,
+    enabled: settings.tvNavigation && !playsInHarbor(player) && !bigPicture,
     wrap: false,
     onBack: handleTvBack,
     onBackToNav: handleTvBackToNav,
   });
 
+  const page = `${topKind} ${meta?.id ?? ""}`;
+  const lastPage = useRef({ page, navDepth });
   useEffect(() => {
+    const last = lastPage.current;
+    lastPage.current = { page, navDepth };
+    turnTvPage(
+      navDepth,
+      navDepth < last.navDepth || (navDepth === last.navDepth && page === last.page),
+    );
     if (!settings.tvNavigation || searchOpen || topKind === "player" || picker || bigPicture)
       return;
     const active = document.activeElement;
-    if (active instanceof HTMLElement && (!isVisible(active) || active === document.body)) {
+    const webOS = isTvBuild();
+    if (
+      !webOS &&
+      active instanceof HTMLElement &&
+      (active === document.body || !isVisible(active))
+    ) {
       active.blur();
     }
-    let frameId: number | null = null;
     let timerId: number | null = null;
     let attempts = 0;
 
@@ -1168,22 +1434,24 @@ function Shell({ onReady }: { onReady?: () => void }) {
       if (current instanceof HTMLElement && current !== document.body && isVisible(current)) {
         return;
       }
-      focusTvPageDefault();
+      if (webOS && current instanceof HTMLElement && current !== document.body) current.blur();
+      // A page drawn anew needs a moment until it stands where it was scrolled to.
+      focusTvPageDefault({ wait: attempts < 15, navFallback: attempts >= 10 });
       const after = document.activeElement;
       if (
         (!after || after === document.body || !isVisible(after as HTMLElement)) &&
-        attempts++ < 10
+        attempts++ < 25
       ) {
         timerId = window.setTimeout(tryFocus, 100);
       }
     };
 
-    frameId = window.requestAnimationFrame(tryFocus);
+    const cancelFocus = afterFocusLayout(document.documentElement, tryFocus);
     return () => {
-      if (frameId !== null) window.cancelAnimationFrame(frameId);
+      cancelFocus();
       if (timerId !== null) window.clearTimeout(timerId);
     };
-  }, [settings.tvNavigation, topKind, meta?.id, searchOpen, picker, bigPicture]);
+  }, [settings.tvNavigation, topKind, navDepth, page, searchOpen, picker, bigPicture]);
 
   useEffect(() => {
     SFX.setTheme(settings.soundTheme);
@@ -1268,6 +1536,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
     startWriteQueueFlusher();
     return startMaintenance();
   }, []);
+  useEffect(startMarksRetry, []);
 
   useEffect(() => {
     const onMouseDown = (e: MouseEvent) => {
@@ -1383,7 +1652,8 @@ function Shell({ onReady }: { onReady?: () => void }) {
       if (!shouldHandleGlobalKeyboardEvent(e)) return;
       if (findHotkeyMatch(e, settings.hotkeys ?? {}, "Global") !== "globalSettingsOpen") return;
       e.preventDefault();
-      if (player || document.querySelector('[data-harbor-multiview-active="true"]')) return;
+      if (playsInHarbor(player)) return;
+      if (document.querySelector('[data-harbor-multiview-active="true"]')) return;
       e.stopPropagation();
       if (e.repeat) return;
       openSettings();
@@ -1420,8 +1690,15 @@ function Shell({ onReady }: { onReady?: () => void }) {
         await Promise.all([
           flushCloudSync().catch(() => {}),
           flushPendingTorrentRemovals().catch(() => {}),
-          flushDurableStore(),
         ]);
+        const durableFlush = await flushDurableStore();
+        if (durableFlush === "failed") {
+          console.error(
+            "[durable-store] could not flush before close; user-data.json may be stale",
+          );
+        }
+        // A failed durable flush is logged, but the window must still acknowledge the close or
+        // the native side waits forever.
         const { invoke } = await import("@tauri-apps/api/core");
         await invoke("harbor_flush_done").catch(() => {});
       }).then((rawUnlisten) => {
@@ -1470,7 +1747,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
       onUnread: (cb: (count: number) => void) =>
         typeof cb === "function" ? subscribeUnread(cb) : () => {},
     };
-  }, [setView, goBack, setSearchOpen, kid, settings.bigPictureButton]);
+  }, [setView, goBack, setSearchOpen, kid, mobilePreview, settings.bigPictureButton]);
 
   useEffect(() => {
     if (topKind !== "live") {
@@ -1573,7 +1850,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
   }, [topKind, settings.hideContent.anime, setView]);
 
   useEffect(() => {
-    if (!kid || player) return;
+    if (!kid || playsInHarbor(player)) return;
     const allowed =
       topKind === "kids" ||
       topKind === "meta" ||
@@ -1604,6 +1881,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
     if (!playerActive) void exitWindowFullscreenOnPlayerClose();
   }, [playerActive]);
   const pickerTop = topKind === "picker";
+  useWholeWindow(!playerActive && !pickerTop);
   const personTop = topKind === "person";
   const profileTop = topKind === "profile";
   const feedTop = topKind === "feed";
@@ -1644,7 +1922,10 @@ function Shell({ onReady }: { onReady?: () => void }) {
   const installFeaturesReady = useInstallFeaturesReady();
   const musicEnabled = installFeaturesReady && installFeatures.music;
   const musicTop = topKind === "music" && musicEnabled;
-  const gamesTop = topKind === "games" && installFeatures.games;
+  const gamesTop = !touchApp && topKind === "games" && installFeatures.games;
+  useEffect(() => {
+    if (touchApp && topKind === "games") setView("home");
+  }, [touchApp, setView, topKind]);
   const [gamesNavigationOpen, setGamesNavigationOpen] = useState(false);
 
   useEffect(() => {
@@ -1682,6 +1963,8 @@ function Shell({ onReady }: { onReady?: () => void }) {
   const standaloneLive = liveTop && liveHasSources;
   const matchDetailTop = topKind === "match-detail";
   const vodTop = topKind === "vod";
+  const devicesTop = topKind === "devices";
+  const devicesAlive = useIdleEvict(devicesTop);
   const downloadsTop = topKind === "downloads";
   const mangaTop = topKind === "manga" && installFeatures.manga;
   const ebookTop = topKind === "ebook" && installFeatures.ebook;
@@ -1710,6 +1993,12 @@ function Shell({ onReady }: { onReady?: () => void }) {
     });
   }, [topKind]);
 
+  const pagesRef = useRef<HTMLDivElement>(null);
+  // A TV keeps the old page by itself while the next one is built (setView), and both laid out at
+  // once are too much for it.
+  const handsOver = !isTvBuild() && !playerActive && !pickerTop && !bigPicture && !immersive;
+  usePageHandover(pagesRef, handsOver);
+
   const layer = (top: boolean) => (top ? "contents harbor-layer-active" : "hidden");
   const parkLayer = (top: boolean) =>
     top
@@ -1722,11 +2011,35 @@ function Shell({ onReady }: { onReady?: () => void }) {
     "data-layer-inactive": !top ? "" : undefined,
   });
 
-  const parkLayerProps = (top: boolean) => ({
-    className: parkLayer(top),
-    inert: !top,
-    "data-layer-inactive": !top ? "" : undefined,
-  });
+  const parkLayerProps = (top: boolean, keepCatalog = false) => {
+    // Changing classes or inherited pointer-events makes older webOS
+    // recalculate the entire catalog. Keep the flex layer stable while
+    // content-visibility removes its children from focus and hit testing.
+    if (
+      !top &&
+      keepCatalog &&
+      CSS.supports("content-visibility", "hidden") &&
+      CSS.supports("clip-path", "inset(100%)")
+    ) {
+      return {
+        className: parkLayer(true),
+        "data-layer-inactive": "",
+        "aria-hidden": true,
+        style: {
+          position: "absolute",
+          inset: 0,
+          contentVisibility: "hidden",
+          clipPath: "inset(100%)",
+          opacity: 0,
+        } as const,
+      };
+    }
+    return {
+      className: parkLayer(top),
+      inert: !top,
+      "data-layer-inactive": !top ? "" : undefined,
+    };
+  };
 
   useEffect(() => {
     if (!musicEnabled) return;
@@ -1747,26 +2060,39 @@ function Shell({ onReady }: { onReady?: () => void }) {
       );
     }
   }, [musicEnabled, settings.musicArtworkAppIcon]);
-  useEffect(() => {
-    if (musicEnabled) {
-      void import("@/lib/music/player").then(({ resetMusicForProfile }) => resetMusicForProfile());
-    }
-  }, [musicEnabled, activeProfileForMusic]);
+  useMusicOfWhoeverIsThere(musicEnabled);
 
   const overlayPinned = useOverlayPinned();
-  // Sidebar switches replace the root. Keep a catalog warm only while Back can reach it.
-  const homeAlive = useIdleEvict(homeTop, false, stackKinds.includes("home"));
+  // A quick return from a sidebar catalog can reuse Home's feeds and
+  // carousel. Release its drawing surface and honor the usual idle and
+  // pressure timers. A stacked Home keeps its original scroll and focus.
+  const homeStacked = stackKinds.includes("home");
+  // Settings pushes onto the stack. Keep the existing focus and scroll
+  // targets without asking the webOS inert polyfill to visit every card.
+  const settingsOverHome =
+    settingsTop &&
+    homeStacked &&
+    !skipStandardHome &&
+    sceneHomeEnabled() &&
+    supportsSceneTheme(settings);
+  const keepHomeData =
+    !homeStacked &&
+    !skipStandardHome &&
+    (moviesTop || showsTop || animeTop) &&
+    sceneHomeEnabled() &&
+    supportsSceneTheme(settings);
   const settingsAlive = useIdleEvict(settingsTop, overlayPinned);
-  const animeAlive = useIdleEvict(animeTop, false, stackKinds.includes("anime"));
-  const discoverAlive = useIdleEvict(discoverTop, false, stackKinds.includes("discover"));
   const musicAlive = useIdleEvict(musicTop);
-  const gamesAlive = useIdleEvict(gamesTop, stackKinds.includes("games"));
-  const catalogsAlive = useIdleEvict(catalogsTop, false, stackKinds.includes("catalogs"));
+  // Leaving these pages via the sidebar can otherwise keep library scans
+  // and large animated subtrees alive behind the next webOS screen.
+  const keepUnstacked = !isTvBuild();
+  const gamesAlive = useIdleEvict(gamesTop, stackKinds.includes("games"), keepUnstacked);
   const pluginsAlive = useIdleEvict(pluginsTop);
   const addonsAlive = useIdleEvict(addonsTop);
   const calendarAlive = useIdleEvict(
     calendarTop,
     stackKinds.includes("calendar") && stackKinds.includes("games"),
+    keepUnstacked || stackKinds.includes("calendar"),
   );
   const wrappedAlive = useIdleEvict(wrappedTop);
   const queueAlive = useKeepAlive(queueTop, queueTop);
@@ -1810,9 +2136,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
   const animeAwardAlive = useKeepAlive(animeAwardTop, animeAwardTop && !!animeAwardSource);
   const curatedListAlive = useKeepAlive(curatedListTop, curatedListTop && !!curatedListId);
   const pickerAlive = useKeepAlive(pickerTop, !!picker);
-  const moviesAlive = useIdleEvict(moviesTop, false, stackKinds.includes("movies"));
   const kidsAlive = useIdleEvict(kidsTop);
-  const showsAlive = useIdleEvict(showsTop, false, stackKinds.includes("shows"));
   const libraryAlive = useIdleEvict(libraryTop);
   const collectionsHubAlive = useIdleEvict(collectionsHubTop);
   const sportsAlive = useIdleEvict(sportsTop);
@@ -1825,20 +2149,47 @@ function Shell({ onReady }: { onReady?: () => void }) {
 
   const quickLibraryVisible =
     !kid && !kidsTop && !playerActive && !pickerTop && !bigPicture && !immersive && !chromeHidden;
-  const sidebarShown =
-    !settingsTop && !playerActive && !standaloneLive && !pickerTop && layout === "sidebar";
+  const mobileNavigationVisible =
+    mobilePreview && !playerActive && !pickerTop && !bigPicture && !immersive && !chromeHidden;
+  // Keep portal-based controls aligned with the phone dock without asking CSS
+  // to search the entire page for a descendant on every catalog update.
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.toggleAttribute("data-harbor-phone-layout", mobilePreview);
+    root.toggleAttribute("data-harbor-phone-nav", mobileNavigationVisible);
+    syncThemeLayout();
+    return () => {
+      root.removeAttribute("data-harbor-phone-layout");
+      root.removeAttribute("data-harbor-phone-nav");
+    };
+  }, [mobilePreview, mobileNavigationVisible]);
+  useEffect(() => {
+    if (!touchApp || !isAndroid()) return;
+    // The settings provider applies the theme after this effect.
+    const frame = requestAnimationFrame(paintAndroidBars);
+    return () => cancelAnimationFrame(frame);
+  }, [touchApp, settings.theme, kid]);
+  // A hidden sidebar still subscribes to navigation and starts its animations.
+  // The picker can expose Standard even while Big Picture is active.
+  const showStandardNav = !skipStandardHome || !!picker;
+  const standardSidebar =
+    showStandardNav && !playerActive && !standaloneLive && !pickerTop && layout === "sidebar";
+  const sidebarShown = standardSidebar && !settingsTop;
   return (
     <GameAccessProvider
       profile={activeProfile?.id ?? "default"}
-      enabled={installFeatures.games && !kid && !bigPicture && !playerActive}
+      enabled={!touchApp && installFeatures.games && !kid && !bigPicture && !playerActive}
       gamesActive={gamesTop}
       onNavigate={openGames}
       onLeave={goBack}
     >
       <div
         data-harbor-shell
+        data-mobile-desktop={mobilePreview ? "" : undefined}
+        data-mobile-chrome={mobileNavigationVisible ? "" : undefined}
+        data-mobile-page={mobilePreview ? topKind : undefined}
         data-sidebar-rail={
-          sidebarShown && settings.sidebarCollapsed && !chromeHidden ? "" : undefined
+          sidebarShown && sidebarRoom === "strip" && !chromeHidden ? "" : undefined
         }
         data-games-library={gamesTop ? "" : undefined}
         data-games-layout={gamesTop ? layout : undefined}
@@ -1862,111 +2213,143 @@ function Shell({ onReady }: { onReady?: () => void }) {
           }
         }}
         data-kids={kidsTop || kid ? "on" : undefined}
-        className="relative flex h-full"
+        data-row-cards={settings.rowCardStyle}
+        className={`relative flex h-full ${mobilePreview ? "flex-col" : ""}`}
       >
-        <div data-harbor-native-backdrop className="relative flex h-full min-w-0 flex-1">
-          {sidebarShown && <Sidebar />}
-          {!settingsTop &&
-            !playerActive &&
-            !standaloneLive &&
-            !pickerTop &&
-            layout === "dracula" && <DraculaSidebar />}
-          {!settingsTop && !playerActive && !standaloneLive && !pickerTop && layout === "nord" && (
-            <NordSidebar />
+        {/* Keep catalog effects alive so returning from Big Picture doesn't
+            clear fetched pages. Its portal and the player live outside here. */}
+        <div
+          data-harbor-native-backdrop
+          data-standard-covered={standardCovered || undefined}
+          style={standardCovered ? { display: "none" } : undefined}
+          className={`relative flex min-w-0 flex-1 ${mobilePreview ? "min-h-0" : "h-full"}`}
+        >
+          {standardSidebar && (!settingsTop || settingsOverHome) && (
+            <Sidebar parked={settingsTop} />
           )}
-          {!settingsTop &&
-            !playerActive &&
-            !standaloneLive &&
-            !pickerTop &&
-            layout === "forest" && <ForestSidebar />}
-          {!settingsTop &&
-            !playerActive &&
-            !standaloneLive &&
-            !pickerTop &&
-            layout === "stremio" && <StremioRail />}
-          {!settingsTop && !playerActive && !pickerTop && layout === "midnight" && !immersive && (
-            <ThemeErrorBoundary
-              key={settings.theme.preset}
-              fallback={<TopDock />}
-              onError={() => {
-                MidnightShellLazy = lazy(importMidnightShell);
-              }}
-            >
-              <Suspense fallback={null}>
-                <MidnightShellLazy />
-              </Suspense>
-            </ThemeErrorBoundary>
+          {showStandardNav && (
+            <>
+              {!settingsTop &&
+                !playerActive &&
+                !standaloneLive &&
+                !pickerTop &&
+                layout === "dracula" && <DraculaSidebar />}
+              {!settingsTop &&
+                !playerActive &&
+                !standaloneLive &&
+                !pickerTop &&
+                layout === "nord" && <NordSidebar />}
+              {!settingsTop &&
+                !playerActive &&
+                !standaloneLive &&
+                !pickerTop &&
+                layout === "forest" && <ForestSidebar />}
+              {!settingsTop &&
+                !playerActive &&
+                !standaloneLive &&
+                !pickerTop &&
+                layout === "stremio" && <StremioRail />}
+              {!settingsTop &&
+                !playerActive &&
+                !pickerTop &&
+                layout === "midnight" &&
+                !immersive && (
+                  <ThemeErrorBoundary
+                    key={settings.theme.preset}
+                    fallback={<TopDock />}
+                    onError={() => {
+                      MidnightShellLazy = lazy(importMidnightShell);
+                    }}
+                  >
+                    <Suspense fallback={null}>
+                      <MidnightShellLazy />
+                    </Suspense>
+                  </ThemeErrorBoundary>
+                )}
+              {!settingsTop &&
+                !playerActive &&
+                !pickerTop &&
+                layout === "topdock" &&
+                !immersive && <TopDock />}
+              {!settingsTop &&
+                !playerActive &&
+                !pickerTop &&
+                layout === "cinematic" &&
+                !immersive && <CinematicOverlay />}
+              {!settingsTop && !playerActive && !pickerTop && layout === "royal" && !immersive && (
+                <RoyalTopbar />
+              )}
+              {!settingsTop && !playerActive && !pickerTop && layout === "rail" && !immersive && (
+                <SideRail />
+              )}
+              {!playerActive && !pickerTop && layout === "minui" && !immersive && <MinUIDock />}
+              {!playerActive &&
+                !pickerTop &&
+                (layout === "topdock" || layout === "midnight") &&
+                !immersive && (
+                  <div className={gamesTop ? "games-library-back" : "contents"}>
+                    <FloatingBack offsetTop={92} />
+                  </div>
+                )}
+              {!playerActive && !pickerTop && layout === "cinematic" && !immersive && (
+                <div className={gamesTop ? "games-library-back" : "contents"}>
+                  <FloatingBack offsetTop={92} />
+                </div>
+              )}
+              {!playerActive && !pickerTop && layout === "royal" && !immersive && (
+                <div className={gamesTop ? "games-library-back" : "contents"}>
+                  <FloatingBack offsetTop={92} />
+                </div>
+              )}
+              {!playerActive && !pickerTop && layout === "rail" && !immersive && (
+                <div className={gamesTop ? "games-library-back" : "contents"}>
+                  <FloatingBack offsetLeft={settings.sidebarCollapsed ? 88 : 220} offsetTop={28} />
+                </div>
+              )}
+              {!playerActive && !pickerTop && layout === "custom" && !immersive && (
+                <div className={gamesTop ? "games-library-back" : "contents"}>
+                  <FloatingBack offsetLeft={20} offsetTop={20} />
+                </div>
+              )}
+              {!playerActive && !pickerTop && layout === "custom" && !immersive && (
+                <div className="fixed end-3 top-3 z-[120]">
+                  <WindowControls />
+                </div>
+              )}
+            </>
           )}
-          {!settingsTop && !playerActive && !pickerTop && layout === "topdock" && !immersive && (
-            <TopDock />
-          )}
-          {!settingsTop && !playerActive && !pickerTop && layout === "cinematic" && !immersive && (
-            <CinematicOverlay />
-          )}
-          {!settingsTop && !playerActive && !pickerTop && layout === "royal" && !immersive && (
-            <RoyalTopbar />
-          )}
-          {!settingsTop && !playerActive && !pickerTop && layout === "rail" && !immersive && (
-            <SideRail />
-          )}
-          {!playerActive && !pickerTop && layout === "minui" && !immersive && <MinUIDock />}
-          {!playerActive &&
-            !pickerTop &&
-            (layout === "topdock" || layout === "midnight") &&
-            !immersive && (
-              <div className={gamesTop ? "games-library-back" : "contents"}>
-                <FloatingBack offsetTop={92} />
-              </div>
-            )}
-          {!playerActive && !pickerTop && layout === "cinematic" && !immersive && (
-            <div className={gamesTop ? "games-library-back" : "contents"}>
-              <FloatingBack offsetTop={92} />
-            </div>
-          )}
-          {!playerActive && !pickerTop && layout === "royal" && !immersive && (
-            <div className={gamesTop ? "games-library-back" : "contents"}>
-              <FloatingBack offsetTop={92} />
-            </div>
-          )}
-          {!playerActive && !pickerTop && layout === "rail" && !immersive && (
-            <div className={gamesTop ? "games-library-back" : "contents"}>
-              <FloatingBack offsetLeft={settings.sidebarCollapsed ? 88 : 220} offsetTop={28} />
-            </div>
-          )}
-          {!playerActive && !pickerTop && layout === "custom" && !immersive && (
-            <div className={gamesTop ? "games-library-back" : "contents"}>
-              <FloatingBack offsetLeft={20} offsetTop={20} />
-            </div>
-          )}
-          {!playerActive && !pickerTop && layout === "custom" && !immersive && (
-            <div className="fixed end-3 top-3 z-[120]">
-              <WindowControls />
-            </div>
-          )}
-          {musicEnabled && (
-            <Suspense fallback={null}>
-              <MusicDock />
-              <MusicVideoMini />
-              <MusicSurprisePrompt />
-            </Suspense>
-          )}
+          {musicEnabled && <MusicControls browsing={musicTop} />}
           <DmLauncher playing={playerActive} />
           <UserDiscoveryHost />
           <ShareToDmHost />
           <PartyInviteCenter />
-          {!playerActive && <WindowResizeEdges />}
+          {!touchApp && !isTvBuild() && !playerActive && <WindowResizeEdges />}
           {!playerActive && !pickerTop && !immersive && !chromeHidden && <QueueBasket />}
-          <HybridTitleBar suppressed={playerActive || immersive || chromeHidden} />
+          {!mobilePreview && (
+            <HybridTitleBar suppressed={playerActive || immersive || chromeHidden} />
+          )}
           <div
+            ref={pagesRef}
+            data-webos-starting-home={skipStandardHome && topKind === "home" ? "" : undefined}
             className={`relative flex min-h-0 min-w-0 flex-1 flex-col ${playerActive ? "invisible" : ""}`}
           >
-            {homeAlive && (
-              <div {...parkLayerProps(homeTop)}>
-                <Profiled id="view.home">
-                  <MemoSpooktoberHome active={homeTop} onReady={onReady} />
-                </Profiled>
-              </div>
-            )}
+            <CatalogLifetime
+              active={homeTop}
+              keepInactive={mobilePreview || homeStacked || keepHomeData}
+              stacked={homeStacked && !isTvBuild()}
+            >
+              {!skipStandardHome && (
+                <div {...parkLayerProps(homeTop, keepHomeData || settingsOverHome)}>
+                  <Profiled id="view.home">
+                    <Suspense fallback={null}>
+                      <SuspendScene.Provider value={keepHomeData}>
+                        <MemoSpooktoberHome active={homeTop} onReady={onReady} />
+                      </SuspendScene.Provider>
+                    </Suspense>
+                  </Profiled>
+                </div>
+              )}
+            </CatalogLifetime>
             {settingsAlive && (
               <div {...layerProps(settingsTop)}>
                 <Suspense fallback={null}>
@@ -1974,14 +2357,22 @@ function Shell({ onReady }: { onReady?: () => void }) {
                 </Suspense>
               </div>
             )}
-            {animeAlive && (
+            <CatalogLifetime
+              active={animeTop}
+              keepInactive={stackKinds.includes("anime")}
+              stacked={!isTvBuild()}
+            >
               <div {...layerProps(animeTop)}>
                 <Suspense fallback={null}>
                   <AnimeView active={animeTop} />
                 </Suspense>
               </div>
-            )}
-            {discoverAlive && (
+            </CatalogLifetime>
+            <CatalogLifetime
+              active={discoverTop}
+              keepInactive={mobilePreview || stackKinds.includes("discover")}
+              stacked={stackKinds.includes("discover") && !isTvBuild()}
+            >
               <div {...parkLayerProps(discoverTop)}>
                 <Suspense fallback={null}>
                   <Profiled id="view.discover">
@@ -1989,8 +2380,12 @@ function Shell({ onReady }: { onReady?: () => void }) {
                   </Profiled>
                 </Suspense>
               </div>
-            )}
-            {catalogsAlive && (
+            </CatalogLifetime>
+            <CatalogLifetime
+              active={catalogsTop}
+              keepInactive={stackKinds.includes("catalogs")}
+              stacked={!isTvBuild()}
+            >
               <div {...layerProps(catalogsTop)}>
                 <Suspense fallback={null}>
                   <Profiled id="view.catalogs">
@@ -1998,7 +2393,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
                   </Profiled>
                 </Suspense>
               </div>
-            )}
+            </CatalogLifetime>
             {pluginsAlive && (
               <div {...layerProps(pluginsTop)}>
                 <Suspense fallback={null}>
@@ -2018,7 +2413,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
                 <Suspense fallback={null}>
                   <CalendarView
                     active={calendarTop}
-                    gamesAllowed={!kid && GAMES_IN_NAV && installFeatures.games}
+                    gamesAllowed={!touchApp && !kid && GAMES_IN_NAV && installFeatures.games}
                   />
                 </Suspense>
               </div>
@@ -2030,7 +2425,11 @@ function Shell({ onReady }: { onReady?: () => void }) {
                 </Suspense>
               </div>
             )}
-            {moviesAlive && (
+            <CatalogLifetime
+              active={moviesTop}
+              keepInactive={stackKinds.includes("movies")}
+              stacked={!isTvBuild()}
+            >
               <div {...layerProps(moviesTop)}>
                 <Suspense fallback={null}>
                   <Profiled id="view.movies">
@@ -2038,7 +2437,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
                   </Profiled>
                 </Suspense>
               </div>
-            )}
+            </CatalogLifetime>
             {kidsAlive && (
               <div {...layerProps(kidsTop)}>
                 <Suspense fallback={null}>
@@ -2046,13 +2445,17 @@ function Shell({ onReady }: { onReady?: () => void }) {
                 </Suspense>
               </div>
             )}
-            {showsAlive && (
+            <CatalogLifetime
+              active={showsTop}
+              keepInactive={stackKinds.includes("shows")}
+              stacked={!isTvBuild()}
+            >
               <div {...layerProps(showsTop)}>
                 <Suspense fallback={null}>
                   <Shows active={showsTop} />
                 </Suspense>
               </div>
-            )}
+            </CatalogLifetime>
             {musicAlive && (
               <div className={layer(musicTop)}>
                 <Suspense fallback={null}>
@@ -2070,7 +2473,15 @@ function Shell({ onReady }: { onReady?: () => void }) {
             )}
             {gamesAlive && (
               <div {...layerProps(gamesTop)}>
-                <Suspense fallback={<GameRouteLoading />}>
+                <Suspense
+                  fallback={
+                    import.meta.env.HARBOR_TV ? (
+                      <HarborLoader className="flex-1" />
+                    ) : (
+                      <GameRouteLoading />
+                    )
+                  }
+                >
                   <GameDockWelcome
                     eligible={gamesTop && quickLibraryVisible && !gamesNavigationOpen}
                   />
@@ -2150,6 +2561,13 @@ function Shell({ onReady }: { onReady?: () => void }) {
               <div className={parkLayer(sportsTop)}>
                 <Suspense fallback={null}>
                   <SportsView active={sportsTop} />
+                </Suspense>
+              </div>
+            )}
+            {devicesAlive && (
+              <div {...layerProps(devicesTop)}>
+                <Suspense fallback={null}>
+                  <DevicesView active={devicesTop} />
                 </Suspense>
               </div>
             )}
@@ -2423,7 +2841,9 @@ function Shell({ onReady }: { onReady?: () => void }) {
                     intent={picker.intent}
                     seasonEpisodes={picker.seasonEpisodes}
                     resume={picker.resume}
+                    remote={picker.remote}
                     continuation={picker.continuation}
+                    startPositionMs={picker.startPositionMs}
                     playerActive={playerActive}
                   />
                 </Suspense>
@@ -2437,10 +2857,12 @@ function Shell({ onReady }: { onReady?: () => void }) {
             {!immersive && !settingsTop && (
               <div
                 aria-hidden
-                className="pointer-events-none absolute inset-x-0 top-0 z-30 h-24 bg-gradient-to-b from-canvas/85 via-canvas/40 to-transparent"
+                className="pointer-events-none absolute inset-x-0 top-0 z-[31] h-24 bg-gradient-to-b from-canvas/85 via-canvas/40 to-transparent"
               />
             )}
-            {!immersive &&
+            {showStandardNav &&
+              !mobilePreview &&
+              !immersive &&
               (themeHasTopbar || (settingsTop && layout !== "minui" && layout !== "custom")) && (
                 <Topbar />
               )}
@@ -2457,18 +2879,17 @@ function Shell({ onReady }: { onReady?: () => void }) {
             {!immersive && layout === "rail" && !settingsTop && (
               <div
                 aria-hidden
-                className="pointer-events-none absolute inset-x-0 top-0 z-10 h-20 bg-gradient-to-b from-canvas/90 via-canvas/40 to-transparent"
+                className="pointer-events-none absolute inset-x-0 top-0 z-[31] h-20 bg-gradient-to-b from-canvas/90 via-canvas/40 to-transparent"
               />
             )}
           </div>
         </div>
-        <GameLibraryDock visible={quickLibraryVisible && !gamesTop} />
+        {mobileNavigationVisible && <MobileDesktopNavigation preloadView={preloadMobileView} />}
+        {!kid && <PairedDestination key={activeProfile?.id ?? null} />}
+        {!touchApp && <GameLibraryDock visible={quickLibraryVisible && !gamesTop} />}
         {player && (
           <Suspense fallback={null}>
-            <PlayerView
-              key={player.meta.id.startsWith("iptv:") ? "player-live" : `player-${player.meta.id}`}
-              src={player}
-            />
+            <PlayerView key={playerKey(player)} src={player} />
           </Suspense>
         )}
         {bigPicture && (
@@ -2478,13 +2899,13 @@ function Shell({ onReady }: { onReady?: () => void }) {
             </Suspense>
           </BpErrorBoundary>
         )}
-        <CustomCodeMount />
+        <CustomCodeMount phone={mobilePreview} />
         <ThemeChromeBridge />
         <WebhookLoopMount />
         <SportsReminderLoop />
         <MemoryHud />
         <TabHotkeys />
-        {!player && <OfflineBanner />}
+        <OfflineBanner isHidden={playsInHarbor(player)} />
       </div>
     </GameAccessProvider>
   );

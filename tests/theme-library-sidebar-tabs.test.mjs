@@ -6,6 +6,10 @@ import * as jsx from "react/jsx-runtime";
 import { createRoot } from "react-dom/client";
 import { JSDOM } from "jsdom";
 import ts from "typescript";
+import { getStarterTemplate, parseThemeJson } from "../src/lib/custom-themes.ts";
+import * as harborStyle from "../src/lib/harborstyle.ts";
+import * as consent from "../src/lib/theme-js-consent.ts";
+import { scanTheme } from "../src/lib/theme-scan.js";
 
 function load(file, resolve) {
   const source = readFileSync(new URL(file, import.meta.url), "utf8")
@@ -42,32 +46,64 @@ function mountThemePage() {
     IS_REACT_ACT_ENVIRONMENT: true,
   });
   const noop = () => () => {};
-  const settings = { settings: { theme: { preset: "cool-grey" } }, update: () => {} };
+  const saved = [];
+  const settings = {
+    settings: { theme: { preset: "cool-grey" } },
+    update: (patch) => Object.assign(settings.settings, patch),
+  };
   const shared = {
     react: React,
     "react/jsx-runtime": jsx,
     "@/lib/i18n": { useT: () => (text) => text },
     "@/lib/settings": { useSettings: () => settings },
-    "@/lib/custom-themes": { getCustomThemes: () => [], subscribeCustomThemes: noop },
+    "@/lib/custom-themes": {
+      parseThemeJson,
+      getCustomThemes: () => saved,
+      subscribeCustomThemes: noop,
+      saveCustomTheme: (theme) => saved.push(theme),
+    },
+    "@/lib/harborstyle": harborStyle,
+    "@/lib/theme-background": { nextBackgroundImage: () => null },
+    "@/lib/theme-scan": { scanTheme },
+    "../../kit": {
+      SettingsModal: ({ children, actions, onClose }) =>
+        React.createElement(
+          "div",
+          { role: "dialog" },
+          React.createElement("button", { onClick: onClose }),
+          children,
+          actions,
+        ),
+      ModalButton: ({ children, onClick }) => React.createElement("button", { onClick }, children),
+    },
     "@/lib/theme": {
       FEATURED_CUSTOM_THEMES: [],
       TEMPLATE_THEMES: [],
       THEME_PRESETS: {},
       getThemeById: () => null,
     },
-    "@/lib/theme-js-consent": { subscribeThemeJsConsent: noop },
+    "@/lib/theme-js-consent": consent,
     "@/lib/discord/activity-hint": { pushActivityHint: noop },
   };
   const store = load("../src/views/settings/theme-panel/library-open-store.ts", (name) => {
     assert.equal(name, "react");
     return React;
   });
+  shared["./custom-themes-section/theme-script-consent"] = load(
+    "../src/views/settings/theme-panel/custom-themes-section/theme-script-consent.tsx",
+    (name) => shared[name] ?? blank,
+  );
   const section = load("../src/views/settings/theme-panel/custom-themes-section.tsx", (name) => {
     if (name === "./library-open-store") return store;
     if (name === "./custom-themes-section/hero-cards") {
       return {
-        HeroCards: ({ onOpenLibrary }) =>
-          React.createElement("button", { "data-page": "your-themes", onClick: onOpenLibrary }),
+        HeroCards: ({ onOpenLibrary, onImport }) =>
+          React.createElement(
+            "div",
+            {},
+            React.createElement("button", { "data-page": "your-themes", onClick: onOpenLibrary }),
+            React.createElement("button", { "data-import": "", onClick: onImport }),
+          ),
       };
     }
     if (name === "./custom-themes-section/library-browser") {
@@ -103,6 +139,18 @@ function mountThemePage() {
   const page = () => document.querySelector("[data-page]")?.getAttribute("data-page");
   return {
     page,
+    saved,
+    preset: () => settings.settings.theme.preset,
+    async importScript(js) {
+      const text = JSON.stringify({ ...JSON.parse(getStarterTemplate()), js });
+      dom.window.HTMLInputElement.prototype.click = function () {
+        Object.defineProperty(this, "files", {
+          value: [{ name: "theme.json", text: async () => text }],
+        });
+        this.onchange();
+      };
+      await React.act(async () => document.querySelector("[data-import]").click());
+    },
     highlighted: () => live()?.value ?? null,
     async show() {
       await React.act(() =>
@@ -179,6 +227,50 @@ test("My library in the sidebar opens the Theme Library and the other tabs leave
     assert.equal(f.page(), "theme");
     assert.equal(f.highlighted(), "theme");
   } finally {
+    await f.close();
+  }
+});
+
+test("scripted imports wait for review and only run on explicit approval", async () => {
+  const f = mountThemePage();
+  const source = 'console.log("<em>plain text</em>")';
+  const dialog = () => document.querySelector('[role="dialog"]');
+  const choose = async (index) =>
+    React.act(() => dialog().querySelectorAll("button")[index].click());
+  try {
+    await f.show();
+    await f.clickSidebar("library");
+    const original = f.preset();
+    await f.importScript(source);
+    assert.equal(f.saved.length, 0);
+    assert.equal(f.preset(), original);
+    assert.equal(dialog().querySelector("code").textContent, source);
+    assert.equal(dialog().querySelector("em"), null);
+    await choose(0);
+    assert.equal(dialog(), null);
+    assert.equal(f.saved.length, 0);
+    assert.equal(f.preset(), original);
+
+    await f.importScript(source);
+    await choose(1);
+    assert.equal(f.preset(), f.saved[0].id);
+    assert.equal(consent.needsThemeJsConsent(f.saved[0]), true);
+
+    await f.importScript(source);
+    await choose(2);
+    assert.equal(f.preset(), f.saved[1].id);
+    assert.equal(consent.hasThemeJsConsent(f.saved[1]), true);
+
+    await f.importScript('import("https://example.org/theme.js")');
+    assert.equal(dialog().querySelectorAll("button").length, 2, "blocked code has no run action");
+    await choose(1);
+    assert.equal(consent.needsThemeJsConsent(f.saved[2]), true);
+
+    await f.importScript("  ");
+    assert.equal(dialog(), null);
+    assert.equal(f.preset(), f.saved[3].id);
+  } finally {
+    for (const theme of f.saved) consent.revokeThemeJsConsent(theme.id);
     await f.close();
   }
 });

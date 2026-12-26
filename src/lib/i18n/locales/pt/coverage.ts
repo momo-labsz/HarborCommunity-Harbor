@@ -98,8 +98,6 @@ const coverage: Record<string, string> = {
   "Control who can see your friends, activity, and stats.":
     "Controle quem pode ver seus amigos, atividade e estatísticas.",
   "Could not upload image.": "Não foi possível enviar a imagem.",
-  "Couldn't reach Letterboxd. Try refreshing.":
-    "Não foi possível acessar o Letterboxd. Tente atualizar.",
   Country: "País",
   "Cover image": "Imagem de capa",
   Created: "Criado",
@@ -426,7 +424,6 @@ const coverage: Record<string, string> = {
   "You can change your handle": "Você pode alterar seu identificador",
   "You will not be able to change it again for 14 days, and your old handle may be taken by someone else.":
     "Você não poderá alterá-lo de novo por 14 dias, e seu identificador antigo pode ser pego por outra pessoa.",
-  "Your Letterboxd watchlist is empty.": "Sua watchlist do Letterboxd está vazia.",
   "Your avatar, banner, and how the whole profile is styled.":
     "Seu avatar, banner e o estilo de todo o perfil.",
   "Your name and the details shown at the top of your profile.":

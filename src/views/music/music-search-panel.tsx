@@ -1,3 +1,4 @@
+import { musicVideosAvailable } from "@/lib/music/phone-limits";
 import { musicSearchTop } from "@/lib/music/search-ranking";
 import { searchPlaybackQueue } from "@/lib/music/search-playback-queue";
 import {
@@ -72,7 +73,7 @@ export function MusicSearchPanel({
   const [category, setCategory] = useState("all");
   const consent = useMusicSourceConsent();
   const videoAllowed = !!consent.acceptedAt && consent.sources.youtube;
-  const videoSearch = variant === "search" && !!query.trim();
+  const videoSearch = musicVideosAvailable && variant === "search" && !!query.trim();
   const [videoRetry, setVideoRetry] = useState(0);
   const [videoResult, setVideoResult] = useState<{
     query: string;

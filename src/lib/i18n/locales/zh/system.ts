@@ -362,7 +362,6 @@ const system: Record<string, string> = {
     "连接到电视所在的同一网络，而不是访客网络。",
   "Leave setup": "退出设置流程",
   "Leave setup?": "退出设置流程？",
-  "Letterboxd connection": "Letterboxd 连接",
   "Loads a backup file and restores exactly what it contains, without touching the rest of your setup. Your Stremio sign-in on this device stays as is.":
     "加载备份文件，并完全按其内容恢复，不影响其他设置。此设备上的 Stremio 登录状态保持不变。",
   "Lost the connection to your TV. Reconnecting.": "与电视的连接已断开，正在重新连接。",

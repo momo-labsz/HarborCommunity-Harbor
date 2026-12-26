@@ -14,6 +14,74 @@ import { setItemWithRecovery } from "@/lib/storage-recovery";
 const LEGACY_KEY = "harbor.settings.v1";
 const PROFILE_KEY = /^harbor\.settings\.(?:default|p_[a-z0-9]+_[a-z0-9]+)$/;
 
+// Both run in the page, with all that Harbor may do.
+const CODE_FIELDS = ["customJs", "customHtml"] as const;
+type Code = Partial<Record<(typeof CODE_FIELDS)[number], string>>;
+
+function codeOf(raw: string | null | undefined): Code {
+  try {
+    const blob = decode(raw ?? "{}");
+    const code = CODE_FIELDS.map((field) => {
+      const value = blob[field];
+      // Harbor writes only text there. Anything else is no reason to overlook the other field.
+      const text = typeof value === "string" ? value : value == null ? "" : JSON.stringify(value);
+      return [field, text.trim() ? text : ""];
+    });
+    return Object.fromEntries(code) as Code;
+  } catch {
+    return {};
+  }
+}
+
+/** Whether Harbor could read the settings of somebody from there: a file can name anybody. */
+export function isSettingsKey(key: string): boolean {
+  return key === MIRROR_KEY || key.startsWith(`${MIRROR_KEY}.`);
+}
+
+/** The code among the settings of this PC, by the name of the settings. */
+export function settingsCodeHere(): Record<string, Code> {
+  return Object.fromEntries(
+    Object.keys(localStorage)
+      .filter(isSettingsKey)
+      .map((key) => [key, codeOf(localStorage.getItem(key))]),
+  );
+}
+
+const isHere = (here: Record<string, Code>, field: (typeof CODE_FIELDS)[number], code: string) =>
+  Object.values(here).some((known) => known[field] === code);
+
+/** Whether the settings of a backup bring code along that is not on this PC. */
+export function bringsCode(data: Record<string, string>): boolean {
+  const here = settingsCodeHere();
+  return Object.keys(data).some((key) => {
+    if (!isSettingsKey(key)) return false;
+    const code = codeOf(data[key]);
+    return CODE_FIELDS.some((field) => code[field] && !isHere(here, field, code[field]));
+  });
+}
+
+/** The restored settings with the code that was in their place here instead of an unknown one. */
+export function withoutNewCode(raw: string, target: string, here: Record<string, Code>): string {
+  const code = codeOf(raw);
+  const back = CODE_FIELDS.filter((field) => code[field] && !isHere(here, field, code[field]));
+  if (back.length === 0) return raw;
+  const kept = back.map((field) => [field, here[target]?.[field] ?? ""]);
+  return JSON.stringify({ ...decode(raw), ...Object.fromEntries(kept) });
+}
+
+/** The poster services of this PC, by the name of the settings. A file can lack them, for the key. */
+export function posterServicesHere(): Record<string, unknown> {
+  const here: Record<string, unknown> = {};
+  for (const key of Object.keys(localStorage).filter(isSettingsKey)) {
+    try {
+      here[key] = decode(localStorage.getItem(key) ?? "{}").posterBaseUrl;
+    } catch {
+      // Settings that cannot be read have nothing to keep.
+    }
+  }
+  return here;
+}
+
 export function isSettingsBackupBlob(key: string): boolean {
   return key === MIRROR_KEY || key === SHARED_KEY || key === LEGACY_KEY || PROFILE_KEY.test(key);
 }
@@ -89,10 +157,22 @@ export function planSettingsRestore(
 }
 
 /** Run as the last restore step, after other asynchronous restore work.
- * Complete the queued native write before the caller reloads the app. */
-export async function restoreSettingsBackup(data: Record<string, string>): Promise<void> {
+ * Complete the queued native write before the caller reloads the app.
+ * With `codeHere`, code that is not among it stays out. A poster service that the file lacks stays. */
+export async function restoreSettingsBackup(
+  data: Record<string, string>,
+  codeHere?: Record<string, Code>,
+  postersHere: Record<string, unknown> = {},
+): Promise<void> {
   const plan = planSettingsRestore(data, readActiveSource());
   if (!plan) return;
+  for (const [key, raw] of Object.entries(plan.records)) {
+    const target = key === MIRROR_KEY ? plan.source : key;
+    const settings = codeHere ? withoutNewCode(raw, target, codeHere) : raw;
+    // Whatever stands in the file wins, so this goes in front of it.
+    plan.records[key] = JSON.stringify({ posterBaseUrl: postersHere[target], ...decode(settings) });
+  }
+  if (plan.active !== null) plan.active = plan.records[plan.source];
   for (const [key, raw] of Object.entries(plan.records)) {
     if (!setItemWithRecovery(key, raw)) {
       throw new Error("Could not persist restored settings");

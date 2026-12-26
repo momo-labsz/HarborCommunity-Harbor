@@ -55,7 +55,7 @@ const { useAnimeWatchedRouting } = load(
     react: { useMemo: (fn) => fn() },
     "@/lib/manual-watched": manual,
     "@/lib/nuvio/nuvio-client": {
-      isNuvioSignedIn: () => false,
+      getNuvioAccountId: () => null,
       isNuvioProviderActive: () => false,
     },
     "@/lib/nuvio/nuvio-sync": {},
@@ -66,6 +66,7 @@ const { useAnimeWatchedRouting } = load(
     },
     "@/lib/mal/sync": { rewindMalProgress: async () => {}, syncMalProgress: async () => {} },
     "@/lib/simkl/anime-marks": { pushSimklAnimeMarks: async () => {} },
+    "@/lib/stremio-episode-watched": { syncSeriesWatchedToStremio: async () => true },
     "@/lib/settings": { useSettings: () => ({ settings: { anilistAutoSync: true } }) },
     "../helpers": { airedOnly },
     "./anime-season-key": { animeSeasonKey },

@@ -1,5 +1,5 @@
 import { activeProfileId } from "@/lib/active-profile-id";
-import { getSession } from "./session";
+import { getSession, subscribeSession } from "./session";
 import { resolveForMeta } from "@/lib/tracker-resolve";
 import { currentActivitiesAll } from "./activities/gate";
 import { simklRequest } from "./client";
@@ -59,22 +59,36 @@ function num(v: number | string | undefined): number | undefined {
 }
 
 const HISTORY_TTL_MS = 25000;
-let historyCache: { at: number; val: Promise<SimklHistoryItem[]> } | null = null;
-let historyMarker: string | null = null;
+type HistoryList = {
+  at: number;
+  marker: string | null;
+  val: Promise<SimklHistoryItem[]>;
+  failed?: boolean;
+};
+let historyCache: HistoryList | null = null;
 
 export function invalidateHistoryCache(): void {
   historyCache = null;
 }
 
+subscribeSession(invalidateHistoryCache);
+
 async function loadHistory(): Promise<SimklHistoryItem[]> {
   const all = await currentActivitiesAll();
-  if (historyCache) {
-    if (all !== null && all === historyMarker) return historyCache.val;
-    if (all === null && Date.now() - historyCache.at < HISTORY_TTL_MS) return historyCache.val;
+  const hit = historyCache;
+  if (hit) {
+    if (all !== null && !hit.failed && all === hit.marker) return hit.val;
+    if ((all === null || hit.failed) && Date.now() - hit.at < HISTORY_TTL_MS) return hit.val;
   }
-  const val = pullHistory();
-  historyCache = { at: Date.now(), val };
-  historyMarker = all;
+  const owner = getSession();
+  const val = pullHistory().catch((error) => {
+    // Kept as failed: the marker only says that nothing changed since, not that the list came.
+    next.failed = true;
+    if (hit && getSession() === owner) return hit.val;
+    throw error;
+  });
+  const next: HistoryList = { at: Date.now(), marker: all, val };
+  historyCache = next;
   return val;
 }
 
@@ -83,9 +97,9 @@ export async function fetchWatchedHistory(limit = 200): Promise<SimklHistoryItem
 }
 
 async function pullHistory(): Promise<SimklHistoryItem[]> {
-  const data = await simklRequest<RawAllItems>("/sync/all-items/all/completed?extended=full").catch(
-    () => ({}) as RawAllItems,
-  );
+  const data: RawAllItems =
+    (await simklRequest<RawAllItems | undefined>("/sync/all-items/all/completed?extended=full")) ??
+    {};
   const out: SimklHistoryItem[] = [];
   for (const e of data.movies ?? []) {
     const m = e.movie;

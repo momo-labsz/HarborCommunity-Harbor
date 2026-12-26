@@ -10,12 +10,13 @@ import {
   toSubResult,
   type ProviderCtx,
 } from "./autosync/sub-sources";
-import { langScore, normalizeLang } from "./language";
+import { langScore } from "./language";
 import { compareSubtitleMatch } from "./candidate-ranking";
 import type { StreamHints } from "./stream-hints";
 import { SUBTITLE_PROVIDER_TIMEOUT_MS, withSubtitleTimeout } from "./autoload";
 import { bindSubtitleDownloadAuth, browserSubtitleCredentialKey } from "./provider-auth";
 import { isSafeProviderSubtitleUrl } from "./provider-url";
+import { subtitleRowKey } from "./result-rows";
 import { normalizeSubtitleSearchQuery, subtitleProviderQuery } from "./search-query";
 
 export { streamTagsOf } from "./stream-hints";
@@ -38,6 +39,8 @@ export type SearchOptions = {
   preferredLangs: string[];
   streamHints?: StreamHints;
   extra?: ProviderCtx;
+  /** False when a plain addon or OpenSubtitles request can only repeat an earlier search's rows. */
+  plainAddonFallback?: boolean;
 };
 
 export const MANUAL_SUBTITLE_TIMEOUTS = {
@@ -84,7 +87,11 @@ export async function searchSubtitles(
   if (osOn)
     tasks.push({
       name: "opensubtitles-v3",
-      p: withSubtitleTimeout(searchOpenSubtitlesV3(providerQuery), tmo, []),
+      p: withSubtitleTimeout(
+        searchOpenSubtitlesV3(providerQuery, opts.plainAddonFallback ?? true, tmo),
+        tmo,
+        [],
+      ),
     });
   if (wyzieOn)
     tasks.push({
@@ -95,7 +102,7 @@ export async function searchSubtitles(
     for (const addon of opts.addons) {
       tasks.push({
         name: `addon:${addon.manifest.name}`,
-        p: searchAddons([addon], q, opts.addonTimeoutMs ?? tmo),
+        p: searchAddons([addon], q, opts.addonTimeoutMs ?? tmo, opts.plainAddonFallback ?? true),
       });
     }
   }
@@ -282,7 +289,7 @@ export function deduplicateAndRankSubtitleResults(
   const groups = new Map<string, SubResult[]>();
   for (const r of results) {
     if (!r.localTrusted && !isSafeProviderSubtitleUrl(r.url)) continue;
-    const key = `${normalizeLang(r.lang)}|${r.url}|${r.title || ""}|${r.format || ""}`;
+    const key = subtitleRowKey(r);
     const group = groups.get(key) ?? [];
     group.push(r);
     groups.set(key, group);

@@ -1,3 +1,4 @@
+import * as adultFilter from "../src/lib/addons-store/adult-filter.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -13,6 +14,7 @@ function load(path, mocks) {
   const module = { exports: {} };
   new Function("require", "module", "exports", outputText)(
     (name) => {
+      if (name === "@/lib/addons-store/adult-filter") return adultFilter;
       assert.ok(Object.hasOwn(mocks, name), `Unexpected dependency: ${name}`);
       return mocks[name];
     },
@@ -120,7 +122,8 @@ test("manga browse loading does not run behind details or another page", async (
     settings: { mangaEnabled: true },
     isBrowse: false,
     topKind: "manga",
-    setFeatured: () => {},
+    sourceId: "first",
+    setFeed: () => {},
     popularManga: async () => {
       requests++;
       return [];
@@ -136,6 +139,28 @@ test("manga browse loading does not run behind details or another page", async (
   effectFor("src/views/manga.tsx", "popularManga(0)", { ...globals, isBrowse: true })();
   await Promise.resolve();
   assert.equal(requests, 1);
+});
+
+test("the manga hero and shelf receive the full page only from the current source", async () => {
+  const updates = [];
+  const items = Array.from({ length: 15 }, (_, i) => ({ id: String(i) }));
+  const load = (sourceId) =>
+    effectFor("src/views/manga.tsx", "popularManga(0)", {
+      settings: { mangaEnabled: true },
+      isBrowse: true,
+      topKind: "manga",
+      sourceId,
+      setFeed: (update) => updates.push(update(updates.at(-1))),
+      popularManga: async () => items,
+    })();
+  const cancel = load("first");
+  cancel();
+  load("second");
+  await Promise.resolve();
+  assert.deepEqual(updates, [{ sourceId: "second", items }]);
+  load("second");
+  await Promise.resolve();
+  assert.equal(updates[1], updates[0]);
 });
 
 test("ebook catalog subscriptions only run while browsing and invalidate late results on exit", () => {

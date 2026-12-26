@@ -57,6 +57,24 @@ const smartPicture: Record<string, string> = {
   "Running lighter": "Funcionando mais leve",
   "With the mpv profile Maximum quality, Smart picture uses its own scalers and deband while it runs.":
     "Com o perfil do mpv Qualidade máxima, a Imagem inteligente usa seus próprios escaladores e seu próprio debanding enquanto está em uso.",
+  "shaders.load.light": "Leve",
+  "shaders.load.quality": "Qualidade",
+  "shaders.load.heavy": "Pesado",
+  "shaders.strength.light": "Leve",
+  "shaders.strength.balanced": "Equilibrada",
+  "shaders.strength.max": "Máxima",
+  "shaders.variant.light": "Leve",
+  "High quality HDR to SDR tone and gamut mapping as a shader pipeline, for PQ (HDR10) sources. Use this instead of Harbor's built-in tone-mapping. Turn off the built-in HDR to SDR conversion first, it cannot run alongside this. Needs the gpu-next renderer, so it is reliable on Windows and unverified on macOS.":
+    "Mapeamento de tons e de gama de cores de HDR para SDR de alta qualidade como cadeia de shaders, para fontes PQ (HDR10). Use no lugar do mapeamento de tons embutido do Harbor. Desative primeiro a conversão de HDR para SDR embutida, ela não pode funcionar junto com este. Precisa do renderizador gpu-next, por isso é confiável no Windows e não foi verificado no macOS.",
+  "Not verified on macOS yet. It needs the gpu-next renderer, which is reliable on Windows.":
+    "Ainda não verificado no macOS. Precisa do renderizador gpu-next, que é confiável no Windows.",
+  "Shader files": "Arquivos do shader",
+  "Downloaded and ready to use. Re-download to pick up a newer version from the author.":
+    "Baixado e pronto para usar. Baixe de novo para obter uma versão mais recente do autor.",
+  "Light on the graphics card.": "Carga leve para a placa de vídeo.",
+  "Moderate load on the graphics card.": "Carga moderada para a placa de vídeo.",
+  "Heavy on the graphics card.": "Carga alta para a placa de vídeo.",
+  "Applies to live action when you play it.": "Só se aplica a live-action durante a reprodução.",
 };
 
 export default smartPicture;

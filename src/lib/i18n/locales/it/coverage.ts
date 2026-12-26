@@ -155,7 +155,7 @@ const coverage: Record<string, string> = {
   Character: "Personaggio",
   "Charge a one-time fee only": "Addebitare soltanto una commissione una tantum",
   "Charging double next week": "Preparandosi ad addebitare il doppio la settimana successiva",
-  "Checking {n} items…#one": "Controllo di {n} elemento…#one",
+  "Checking {n} items…#one": "Controllo di {n} elemento…",
   "Chinese (Simplified)": "Cinese (semplificato)",
   "Choose manga download folder": "Scegli la cartella di download dei manga",
   "Choose source": "Scegli sorgente",
@@ -255,7 +255,6 @@ const coverage: Record<string, string> = {
   "Edit your review": "Modifica la tua recensione",
   "Eisner Award Winners": "Vincitori dell'Eisner Award",
   "Eisner Winner": "Vincitore dell'Eisner Award",
-  "Enable Letterboxd integration": "Abilita l'integrazione con Letterboxd",
   "Enter a URL or path.": "Inserisci un URL o un percorso.",
   "Enter your code": "Inserisci il tuo codice",
   Entertainment: "Intrattenimento",
@@ -596,7 +595,7 @@ const coverage: Record<string, string> = {
   "Save dialog failed": "Impossibile aprire la finestra di salvataggio",
   "Save your recovery code": "Salva il codice di recupero",
   "Saved {n} entries to {path}. Send us that file.#one":
-    "Salvata {n} voce in {path}. Inviaci il file.#one",
+    "Salvata {n} voce in {path}. Inviaci il file.",
   "Saved {when} from Harbor {app}. Your Stremio sign-in stays as is.":
     "Salvato {when} da Harbor {app}. Il tuo accesso a Stremio resta invariato.",
   "Scanning your library…": "Scansione della raccolta…",
@@ -743,7 +742,7 @@ const coverage: Record<string, string> = {
   "Unlike list": "Togli Mi piace alla Lista",
   Unlink: "Scollega",
   "Up {n} spots this week": "Sale di {n} posizioni questa settimana",
-  "Up {n} spots this week#one": "Sale di {n} posizione questa settimana#one",
+  "Up {n} spots this week#one": "Sale di {n} posizione questa settimana",
   "Up {n} this week": "Sale di {n} questa settimana",
   Upcoming: "In arrivo",
   "Update ready": "Aggiornamento pronto",
@@ -948,13 +947,13 @@ const coverage: Record<string, string> = {
   "welcome.title": "Benvenuto in Harbor",
   "{avg} avg · {n} rated": "media {avg} · {n} valutati",
   "{chars} chars": "{chars} caratteri",
-  "{count} friends in common#few": "{count} amici in comune#few",
+  "{count} friends in common#few": "{count} amici in comune",
   "{count} volumes": "{count} volumi",
   "{label} icon": "Icona {label}",
   "{name} reached {count} five-star ratings":
     "{name} ha raggiunto {count} valutazioni a cinque stelle",
   "{noms} noms": "{noms} nomination",
-  "{n} awards#few": "{n} premi#few",
+  "{n} awards#few": "{n} premi",
   "{n} episodes on disk": "{n} episodi sul disco",
   "{n} in your Stremio library": "{n} nella tua libreria Stremio",
   "{n} min": "{n} min",
@@ -963,7 +962,7 @@ const coverage: Record<string, string> = {
   "{n} on Trakt": "{n} su Trakt",
   "{n} px/s": "{n} px/s",
   "{n} section fixes. Reset all": "{n} correzioni di sezione. Reimposta tutto",
-  "{n} tabs locked#few": "{n} schede bloccate#few",
+  "{n} tabs locked#few": "{n} schede bloccate",
   "{n} win": "{n} vittoria",
   "{resolution}p above device max {maxResolution}p":
     "{resolution}p supera la risoluzione massima del dispositivo di {maxResolution}p",
@@ -971,7 +970,7 @@ const coverage: Record<string, string> = {
   "{wins} major award wins, {noms} nominations":
     "{wins} vittorie nei premi principali, {noms} candidature",
   "{wins} wins": "{wins} vittorie",
-  "{wins} wins#one": "{wins} vittoria#one",
+  "{wins} wins#one": "{wins} vittoria",
   "#1 this week": "N. 1 questa settimana",
   "1280px (recommended)": "1280 px (consigliato)",
   "300px (small)": "300 px (piccolo)",
@@ -1294,15 +1293,11 @@ const coverage: Record<string, string> = {
   "{count} titles will never show the content advisory again.#few":
     "{count} titoli non mostreranno mai più l'avvertenza sui contenuti.",
   "Paused on Trakt": "In pausa su Trakt",
-  "On Letterboxd": "Su Letterboxd",
   "Open Letterboxd profile": "Apri il profilo Letterboxd",
-  "Connect Letterboxd": "Collega Letterboxd",
   "No Letterboxd lists shared yet": "Ancora nessuna lista Letterboxd condivisa",
-  "Link Letterboxd and the films and lists you keep there show up right here.":
-    "Collega Letterboxd e qui compariranno i film e le liste che tieni lì.",
   "Show your Letterboxd card": "Mostra la tua scheda Letterboxd",
-  "Off by default. Shows your Letterboxd name, lists and film counts on your profile for anyone who visits. Manage the connection itself in Settings, Letterboxd.":
-    "Disattivato per impostazione predefinita. Mostra il nome, le liste e il numero di film di Letterboxd sul tuo profilo a chiunque lo visiti. Gestisci la connessione nelle Impostazioni, alla voce Letterboxd.",
+  "Off by default. Shows your Letterboxd name, lists and film counts on your profile. Only you can see them. Manage the connection itself in Settings, Letterboxd.":
+    "Disattivato per impostazione predefinita. Mostra il nome, le liste e il numero di film di Letterboxd sul tuo profilo. Solo tu puoi vederli. Gestisci la connessione nelle Impostazioni, alla voce Letterboxd.",
   "Borderless window": "Finestra senza bordi",
   "True fullscreen covers the whole screen and hides the taskbar, but switching apps can flicker. Borderless window covers the same area with a frameless window, so alt-tab and overlays stay instant. Maximize fills the screen but keeps the taskbar and title bar.":
     "Lo schermo intero reale occupa tutto lo schermo e nasconde la barra delle applicazioni, ma il passaggio da un'app all'altra può causare sfarfallio. La finestra senza bordi copre la stessa area con una finestra priva di cornice, così alt-tab e gli elementi in sovrimpressione restano immediati. La modalità Ingrandita riempie lo schermo ma mantiene la barra delle applicazioni e la barra del titolo.",

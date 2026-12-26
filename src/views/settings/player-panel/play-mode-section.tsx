@@ -40,7 +40,7 @@ export function PlayModeChoice() {
   );
 }
 
-export function PlayModePanel() {
+export function PlayModePanel({ paired = false }: { paired?: boolean } = {}) {
   const { settings, update } = useSettings();
   const t = useT();
   const thresholdOptions = [
@@ -90,7 +90,7 @@ export function PlayModePanel() {
             ]}
           />
         </SettingRow>
-        {settings.playbackSourcePreference === "home-server" && (
+        {!paired && settings.playbackSourcePreference === "home-server" && (
           <SettingRow
             wide
             label={t("Preferred home server")}

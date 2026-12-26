@@ -1,4 +1,10 @@
 const settingsRefinements: Record<string, string> = {
+  "Answer three questions to turn off the adult content filter.":
+    "成人向けコンテンツのフィルターをオフにするには、3つの質問に答えてください。",
+  "Hides adult content and prevents adult addons and plugins from running. On by default.":
+    "成人向けコンテンツを非表示にし、成人向けのアドオンやプラグインの実行をブロックします。初期設定ではオンです。",
+  "Turn off Hide adult content in Settings to install this addon.":
+    "このアドオンをインストールするには、設定で「成人向けコンテンツを非表示」をオフにしてください。",
   "Lock controls": "コントロールをロック",
   "Change these in Settings.": "設定で変更できます。",
   "Hide shortcut in tooltip": "ツールチップでショートカットを非表示",
@@ -92,7 +98,6 @@ const settingsRefinements: Record<string, string> = {
   "Browse pages": "ページを表示",
   "Browse your anime lists in Harbor and update your episode progress as you watch. Sign in to AniList to connect.":
     "Harborでアニメのリストを閲覧し、視聴に合わせて進捗を更新します。接続するにはAniListにサインインしてください。",
-  "Browser details": "ブラウザーの詳細",
   "Build a named filter once, then apply it in the source picker to trim a noisy stream list down to exactly what you want.":
     "名前付きフィルターを作成し、ソース選択画面で適用すると、多数のストリームから希望するものだけに絞り込めます。",
   "Buster Keaton sets off to recover his stolen locomotive.":
@@ -449,8 +454,8 @@ const settingsRefinements: Record<string, string> = {
   "Play a trailer in the featured area after a short pause.":
     "少し待ってから注目エリアで予告編を再生します。",
   "Play preview": "プレビューを再生",
-  "Playback and navigation preferences stay as they are.":
-    "再生とナビゲーションの設定は変更しません。",
+  "settings.hotkeys.resetEffects":
+    "ショートカットを初期設定に戻します。ツールチップが有効な場合、非表示にしたショートカットも再び表示されます。",
   "Playback buffering": "再生バッファ",
   "Playback controls": "再生コントロール",
   "Please check the details you entered and try again.":
@@ -705,6 +710,9 @@ const settingsRefinements: Record<string, string> = {
   "Unknown sizes still match. Leave blank or enter 0 for any.":
     "サイズ不明のストリームも対象になります。制限しない場合は空欄または0にしてください。",
   "Unrecognized file.": "認識できないファイルです。",
+  "Translate missing text": "未翻訳のテキストを翻訳",
+  "When TMDB has no translation, machine-translate titles and descriptions into the language above. Harbor sends that text to your AI Search provider, or to Google Translate without a key.":
+    "TMDB に翻訳がない場合、タイトルと説明を上の言語に機械翻訳します。Harbor はそのテキストを AI 検索のプロバイダーに、キーがない場合は Google 翻訳に送信します。",
   "Untranslated text stays in English. Choose a language, then select Apply and reload.":
     "未翻訳のテキストは英語のまま表示されます。言語を選び、「適用して再読み込み」を選択してください。",
   "Unwatched episodes": "未視聴エピソード",
@@ -767,8 +775,8 @@ const settingsRefinements: Record<string, string> = {
     "セッションの有効期限が切れました。もう一度ログインしてください。",
   "Your sign-in, the services that track what you watch, and your relay.":
     "サインイン、視聴履歴の記録サービス、リレーを設定します。",
-  "Your {n} custom shortcuts will return to their defaults.":
-    "{n} 個のカスタムショートカットを既定に戻します。",
+  "settings.hotkeys.resetCounts":
+    "変更したショートカット（{bindings} 件）・非表示のヒント（{hints} 件）",
   code: "コード",
   "each poster": "各ポスター",
   "on hover": "マウスを重ねたとき",
@@ -846,6 +854,12 @@ const settingsRefinements: Record<string, string> = {
     "これらのパソコンはこの Harbor とペアリング済みで、Play on でタイトルを送れます。",
   "No computer has paired with this Harbor yet.":
     "この Harbor とペアリングしたパソコンはまだありません。",
+  "Review theme script": "テーマのスクリプトを確認",
+  "{name} includes JavaScript.": "{name} には JavaScript が含まれています。",
+  "Import with script off": "スクリプトを無効にしてインポート",
+  "Import and run script": "インポートしてスクリプトを実行",
+  "Harbor blocked this script because the theme contains unsafe code.":
+    "テーマに安全でないコードが含まれているため、Harbor はこのスクリプトをブロックしました。",
   "This theme's script is turned off": "このテーマのスクリプトはオフです",
   "This theme's script is running": "このテーマのスクリプトは実行中です",
   "Theme scripts get full access to Harbor and your files. Only run a script from a theme you trust.":
@@ -896,8 +910,8 @@ const settingsRefinements: Record<string, string> = {
   "Open Harbor's error page with a sample error, to check how it looks.":
     "サンプルのエラーで Harbor のエラーページを開き、表示を確認します。",
   "Jump through video 0-9": "動画内ジャンプ 0-9",
-  "Press 0-9 to jump to that tenth of the video (0 is the start, 5 the middle). When changing it, press any digit with the modifier you want, or Delete to turn it off.":
-    "0-9 を押すと、動画のその 10 分の 1 の位置に移動します（0 は先頭、5 は中間）。変更するときは、使いたい修飾キーと任意の数字を押すか、Delete でオフにします。",
+  "Press 0-9 to jump to that tenth of the video (0 is the start, 5 the middle). When changing it, press any digit with the modifier you want.":
+    "0-9 を押すと、動画のその 10 分の 1 の位置に移動します（0 は先頭、5 は中間）。変更するときは、使いたい修飾キーと任意の数字を押します。",
   "Write a chat message": "チャットメッセージを書く",
   "Open the watch-party chat box (in a Together room).":
     "ウォッチパーティーのチャット欄を開きます（Together ルーム内）。",

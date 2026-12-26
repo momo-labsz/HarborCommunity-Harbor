@@ -102,6 +102,8 @@ const live: Record<string, string> = {
   "Remote server": "远程服务器",
   "Disabled while strict remote streaming is on": "严格远程流式传输开启时不可用",
   "Remote streaming server": "远程流媒体服务器",
+  "Your logins for Harbor, Nuvio, trackers, music and media servers, and your API and debrid keys.":
+    "你的 Harbor、Nuvio、追踪服务、音乐和媒体服务器登录信息，以及 API 和 debrid 密钥。",
   "Xtream credentials were left out of this backup.": "此备份不包含 Xtream 凭据。",
   "Adds a Playlists tab to the nav for your M3U and Xtream libraries.":
     "在导航栏中添加“播放列表”标签页，用于访问你的 M3U 和 Xtream 媒体库。",

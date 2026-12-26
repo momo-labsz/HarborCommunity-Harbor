@@ -512,8 +512,11 @@
 .music-now-placeholder-copy i + i {
   width: 38%;
 }
-.music-now-queue-placeholder:nth-child(even) .music-now-placeholder-copy i:first-child {
-  width: 52%;
+.music-now-queue-placeholder:nth-child(even) {
+  --placeholder-title-width: 52%;
+}
+.music-now-placeholder-copy i:first-child {
+  width: var(--placeholder-title-width, 65%);
 }
 .music-now-placeholder-time {
   width: 24px;

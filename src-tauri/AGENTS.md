@@ -5,6 +5,7 @@ One crate, `harbor` (lib `harbor_lib`). `extensions-module/` and `music-module/`
 ## Commands
 
 - Desktop commands are listed in `src/lib.rs` (`tauri::generate_handler!` inside `desktop_invoke_handler`, which also rejects `games_*` and music commands when those features are off). Android has its own builder and list in `src/mobile.rs` (`generate_handler!` at line 80) and inherits nothing, so add a command to each list that needs it.
+- Android music (`src/music/phone.rs`) compiles the desktop library, search and connector modules; only its state and `music_play_track` differ. The phone libmpv has no FFmpeg audio filters, and setting one silences the file.
 - Modules that also build for Android must not reach a desktop-only tauri API (window setters, `tauri::menu`, `tauri::tray`); see the comment at the top of `src/lib.rs`.
 - In `Cargo.toml`, `[target.'cfg(desktop)'.dependencies]` silently matches nothing. Spell out `cfg(not(any(target_os = "android", target_os = "ios")))`.
 - `build.rs` branches on `CARGO_CFG_TARGET_OS`. Linux panics without libmpv; a macOS release build panics without the staged libmpv closure (`HARBOR_MACOS_LIB_DIR`, from `scripts/macos-bundle-libmpv.py`).
@@ -20,9 +21,17 @@ One crate, `harbor` (lib `harbor_lib`). `extensions-module/` and `music-module/`
 - Build the `args` object as the generated type before `invoke`, so a renamed Rust field fails the typecheck. `#[serde(default)]` fields carry `#[ts(optional = nullable)]` and `u64`/`usize` carry `#[ts(type = "number")]`.
 - Replies that relay another process's or API's JSON read through the lenient readers (`src/games/lenient.rs`), so a field of the wrong JSON type becomes its default instead of a command error.
 
+## Subtitle auto sync
+
+- `src/subsync/align.rs` runs first for every source: `subsync_align_builtin` compares the subtitle with the timing of every built-in track, read from the MKV index (`indexed_mkv_subtitles::timings`, any language or format, no video data), then `subsync_align_speech` listens to 30 s samples spread over the film. The older `sync_subtitle`, crowd and ASR paths are fallbacks.
+- `timing_align.rs` scores only time that was observed. Never correlate a few audio windows against a whole film with the rest counted as silence: a perfect match then scores under 0.2.
+- The acceptance thresholds there were measured on real subtitles for other films. A wrong correction is worse than none, so re-measure before loosening them.
+- `vad_silero.rs` is the Silero v5 16 kHz network in plain Rust, on every platform; `models/silero_vad_16k.bin` holds its weights and a test pins it to the original output.
+- Harbor proxy links are resolved to their real address (`ProxyState::upstream`) before `url_guard` checks them; do not loosen the guard for loopback.
+
 ## Features and bundled inputs
 
-- Default features: `games`, `plugins`, `music`, `music-legacy-metadata`, `music-legacy-spotify-player`. `asr-whisper` (added by `scripts/tauri-args.mjs` on Windows) implies `silero-vad`, which links `ort` for `src/subsync/vad_silero.rs`.
+- Default features: `games`, `plugins`, `music`, `music-legacy-metadata`, `music-legacy-spotify-player`. `asr-whisper` (added by `scripts/tauri-args.mjs` on Windows) implies `silero-vad`, which links `ort`; no code uses it any more, but the Shipyard scripts still require its `DirectML.dll`.
 - `externalBin` (`binaries/yt-dlp|ffmpeg|ffprobe-<triple>`), `libmpv/libmpv-2.dll`, `vcruntime/` and `resources/capstan/` come from `pnpm run setup` and are gitignored.
 - Config overlays: `tauri.windows.conf.json` (libmpv, VC++ runtime, `mpv.exe`), `tauri.linux-system.conf.json` (system ffmpeg and yt-dlp), `tauri.android.conf.json` (`pnpm build:tv`), `tauri.flatpak.conf.json` (the Flatpak manifest's offline `--no-bundle` build: no sidecars, frontend built through node since the sandbox has no pnpm on PATH). `createUpdaterArtifacts` is false; the release workflow signs updater archives itself.
 - `[patch.crates-io]` patches `librespot-core` and `librqbit` from `vendor/`; read the comments in `Cargo.toml` before bumping either.

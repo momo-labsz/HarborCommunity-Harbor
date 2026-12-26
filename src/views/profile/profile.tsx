@@ -26,7 +26,7 @@ import { useCustomLists } from "@/lib/custom-lists";
 import { currentAuthor } from "@/lib/theme-auth";
 import { useScrollMemory, useView } from "@/lib/view";
 import { pushBackHandler } from "@/lib/back-intercept";
-import { consumeProfileEditIntent } from "@/lib/social/open-profile";
+import { consumeProfileEditIntent, OWN_PROFILE } from "@/lib/social/open-profile";
 import { loadNuvioState } from "@/lib/nuvio/nuvio-client";
 import { resolveNuvioAvatar } from "@/lib/nuvio/nuvio-profiles";
 import { pullWatchProgressFromNuvio } from "@/lib/nuvio/nuvio-sync";
@@ -53,7 +53,12 @@ import { ProfileHero } from "./profile-hero";
 import { ProfileSettings } from "./profile-settings";
 import { ScrollToTop } from "./scroll-to-top";
 import { ProfileSkeleton } from "./profile-skeleton";
-import { ProfileEmpty, ProfileError, ProfilePrivate } from "./profile-states";
+import {
+  ProfileEmpty,
+  ProfileError,
+  ProfilePrivate,
+  ProfileWithoutAccount,
+} from "./profile-states";
 import { MyListsShowcase } from "./my-lists-showcase";
 import { MyListsPicker } from "./my-lists-picker";
 import { ProfileViewAll } from "./profile-view-all";
@@ -86,20 +91,8 @@ export function ProfileView({
     : null;
 
   const nuvioEmail = nuvioState.session?.user?.email;
-  const author = currentAuthor();
-  const primaryHandle = (
-    author?.handle ||
-    (primaryNuvioProfile
-      ? primaryNuvioProfile.name?.toLowerCase().replace(/\s+/g, "") ||
-        nuvioEmail?.split("@")[0] ||
-        "nuvio"
-      : "nuvio")
-  ).toLowerCase();
   const isNuvioPrimaryMatch =
-    isNuvio &&
-    (handle.toLowerCase() === primaryHandle ||
-      (author?.handle && handle.toLowerCase() === author.handle.toLowerCase()) ||
-      handle.toLowerCase() === "me");
+    isNuvio && handle.toLowerCase() === (currentAuthor()?.handle?.toLowerCase() || OWN_PROFILE);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const [editing, setEditing] = useState(false);
@@ -159,7 +152,11 @@ export function ProfileView({
   const custom = summary ? resolveCustomization(summary) : null;
   useFontLink(custom?.fontHref ?? "");
 
-  useScrollMemory(`profile:${handle}`, scrollRef);
+  useScrollMemory(
+    `profile:${handle}`,
+    scrollRef,
+    state === "ready" && !!summary && !(editing && summary.isOwner),
+  );
 
   const cloudWatched = summary?.counts.watched ?? 0;
   const cloudManga = summary?.counts.mangaRead ?? 0;
@@ -228,6 +225,7 @@ export function ProfileView({
   if (state === "empty" || !summary) return <ProfileEmpty handle={handle} onBack={goBack} />;
 
   const locked = summary.private && !summary.isOwner;
+  const noAccount = summary.handle === OWN_PROFILE;
   const mutualHandle =
     viewerSignedIn && !summary.isOwner && !locked && summary.friendStatus !== "blocked"
       ? summary.handle
@@ -237,11 +235,7 @@ export function ProfileView({
     summary.isOwner || isNuvioPrimaryMatch
       ? isNuvio
         ? resolveNuvioAvatar(primaryNuvioProfile) || undefined
-        : activeProfile?.avatar ||
-          settings.harborAvatar ||
-          user?.avatar ||
-          currentAuthor()?.avatar ||
-          undefined
+        : activeProfile?.avatar || user?.avatar || currentAuthor()?.avatar || undefined
       : undefined;
   const heroAvatar =
     summary.isOwner || isNuvioPrimaryMatch
@@ -310,6 +304,7 @@ export function ProfileView({
     ),
     ratings: (
       <RatingsCard
+        handle={handle}
         ratings={summary.ratings}
         isOwner={summary.isOwner}
         mutualHandle={mutualHandle}
@@ -351,6 +346,7 @@ export function ProfileView({
     favgames:
       summary.isOwner || (summary.favorites?.game?.length ?? 0) > 0 ? (
         <FavoritesCard
+          handle={handle}
           kind="game"
           items={summary.favorites?.game ?? []}
           isOwner={summary.isOwner}
@@ -361,6 +357,7 @@ export function ProfileView({
     favbooks:
       summary.isOwner || (summary.favorites?.book?.length ?? 0) > 0 ? (
         <FavoritesCard
+          handle={handle}
           kind="book"
           items={summary.favorites?.book ?? []}
           isOwner={summary.isOwner}
@@ -371,6 +368,7 @@ export function ProfileView({
     favmusic:
       summary.isOwner || (summary.favorites?.music?.length ?? 0) > 0 ? (
         <FavoritesCard
+          handle={handle}
           kind="music"
           items={summary.favorites?.music ?? []}
           isOwner={summary.isOwner}
@@ -406,17 +404,24 @@ export function ProfileView({
   const presentCards = CARD_ORDER_DEFAULT.filter((k) => cardNodes[k] != null);
   const orderedCards = effectiveOrder(layout, presentCards);
 
-  const resolvedHandle =
-    (author?.handle && (summary.isOwner || isNuvioPrimaryMatch) ? author.handle : null) ||
-    (summary?.handle && summary.handle !== "me" ? summary.handle : null) ||
-    primaryHandle;
+  const serviceCards = (
+    <>
+      {summary.isOwner && settings.showSimklCard ? (
+        <SimklCard isOwner hideTitle={c.hideCardTitles} published={summary.simkl} />
+      ) : !summary.isOwner && summary.simkl ? (
+        <SimklCard isOwner={false} hideTitle={c.hideCardTitles} published={summary.simkl} />
+      ) : null}
+      {summary.isOwner && settings.showLetterboxdCard && (
+        <LetterboxdCard hideTitle={c.hideCardTitles} />
+      )}
+    </>
+  );
 
   const heroSummary =
     isNuvio && (summary.isOwner || isNuvioPrimaryMatch)
       ? {
           ...summary,
           alias: primaryNuvioProfile?.name || nuvioEmail?.split("@")[0] || summary.alias,
-          handle: resolvedHandle,
           counts: {
             ...summary.counts,
             watched: Math.max(summary.counts.watched ?? 0, nuvioStats.episodes + nuvioStats.movies),
@@ -465,12 +470,12 @@ export function ProfileView({
           userFont={c.font}
           hideBanner={c.hideTopBanner}
           signedIn={viewerSignedIn && !isNuvio}
-          onEdit={() => setEditing(true)}
+          onEdit={noAccount ? undefined : () => setEditing(true)}
           onPatch={patchSummary}
         />
         <ScrollToTop targetRef={scrollRef} />
 
-        <div className="mx-auto w-full max-w-6xl px-6 pb-16 lg:px-10">
+        <div className="mx-auto w-full max-w-6xl px-4 pb-28 sm:px-6 sm:pb-16 lg:px-10">
           {locked ? (
             <div className="space-y-6" ref={commentsRef}>
               <ProfilePrivate alias={summary.alias} />
@@ -483,6 +488,13 @@ export function ProfileView({
                 seedQuote={quoteSeed}
                 ownerAvatar={summary.avatarUrl}
               />
+            </div>
+          ) : noAccount ? (
+            <div className="space-y-6">
+              <ProfileWithoutAccount />
+              <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-2">
+                {serviceCards}
+              </div>
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_340px]">
@@ -524,28 +536,7 @@ export function ProfileView({
                   hideTitle={c.hideCardTitles}
                 />
                 <WatchNowCard watching={summary.watching} />
-                {summary.isOwner && settings.showSimklCard ? (
-                  <SimklCard isOwner hideTitle={c.hideCardTitles} published={summary.simkl} />
-                ) : !summary.isOwner && summary.simkl ? (
-                  <SimklCard
-                    isOwner={false}
-                    hideTitle={c.hideCardTitles}
-                    published={summary.simkl}
-                  />
-                ) : null}
-                {summary.isOwner && settings.showLetterboxdCard ? (
-                  <LetterboxdCard
-                    isOwner
-                    hideTitle={c.hideCardTitles}
-                    published={summary.letterboxd}
-                  />
-                ) : !summary.isOwner && summary.letterboxd ? (
-                  <LetterboxdCard
-                    isOwner={false}
-                    hideTitle={c.hideCardTitles}
-                    published={summary.letterboxd}
-                  />
-                ) : null}
+                {serviceCards}
                 <FriendsPanel
                   friends={summary.isOwner || summary.friendsPublic ? friends : []}
                   onOpen={onOpenProfile}

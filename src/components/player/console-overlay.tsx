@@ -1,3 +1,4 @@
+import { usesAndroidMpv } from "@/lib/platform";
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -37,19 +38,31 @@ export function ConsoleOverlay({ onClose }: { onClose: () => void }) {
     if (!isTauri) return;
     let cancelled = false;
 
+    let previous: string[] = [];
+    let timer: number | undefined;
     const readInitialLog = async () => {
       try {
-        const { appDataDir, join } = await import("@tauri-apps/api/path");
-        const { readTextFile, exists } = await import("@tauri-apps/plugin-fs");
-        const logPath = await join(await appDataDir(), "harbor-mpv.log");
-        if (!(await exists(logPath))) return;
+        const content = usesAndroidMpv()
+          ? await invoke<string>("mpv_android_log")
+          : await (async () => {
+              const { appDataDir, join } = await import("@tauri-apps/api/path");
+              const { readTextFile, exists } = await import("@tauri-apps/plugin-fs");
+              const logPath = await join(await appDataDir(), "harbor-mpv.log");
+              if (!(await exists(logPath))) return;
 
-        const content = await readTextFile(logPath);
+              return readTextFile(logPath);
+            })();
         if (cancelled || !content) return;
 
         const rawLines = content.split("\n").filter((l) => l.trim().length > 0);
         // Take the latest 200 lines
-        const sliced = rawLines.slice(-200);
+        const snapshot = rawLines.slice(-200);
+        let overlap = Math.min(previous.length, snapshot.length);
+        while (overlap && !previous.slice(-overlap).every((line, i) => line === snapshot[i]))
+          overlap--;
+        const sliced = snapshot.slice(overlap);
+        previous = snapshot;
+        if (!sliced.length) return;
 
         const initialEntries: LogEntry[] = sliced.map((line, idx) => {
           // Format in harbor-mpv.log: "[prefix] level: message"
@@ -92,14 +105,17 @@ export function ConsoleOverlay({ onClose }: { onClose: () => void }) {
           };
         });
 
-        setLogs(initialEntries);
+        setLogs((entries) => [...entries, ...initialEntries].slice(-500));
       } catch {
         // Log reading fallback
+      } finally {
+        if (usesAndroidMpv() && !cancelled) timer = window.setTimeout(readInitialLog, 1500);
       }
     };
 
     void readInitialLog();
     return () => {
+      window.clearTimeout(timer);
       cancelled = true;
     };
   }, []);
@@ -333,14 +349,15 @@ export function ConsoleOverlay({ onClose }: { onClose: () => void }) {
   return (
     <div
       role="region"
+      data-back-layer
       aria-label={tr("MPV Console")}
-      className="pointer-events-auto absolute inset-x-6 top-6 z-40 flex h-[28vh] min-h-[190px] max-h-[36vh] flex-col overflow-hidden rounded-2xl border border-edge-soft bg-canvas/90 text-[11.5px] leading-relaxed text-ink shadow-[0_20px_60px_rgba(0,0,0,0.75)] backdrop-blur-md animate-fade-in"
+      className="pointer-events-auto absolute inset-x-2 top-3 z-40 flex h-[70dvh] min-h-[190px] max-h-[calc(100dvh-24px)] lg:inset-x-6 lg:top-6 lg:h-[28vh] lg:max-h-[36vh] flex-col overflow-hidden rounded-2xl border border-edge-soft bg-canvas/90 text-[11.5px] leading-relaxed text-ink shadow-[0_20px_60px_rgba(0,0,0,0.75)] backdrop-blur-md animate-fade-in"
       onClick={(e) => e.stopPropagation()}
     >
       {/* Top Console Bar */}
-      <div className="flex h-10 shrink-0 items-center justify-between border-b border-edge-soft/60 bg-surface/50 px-4">
+      <div className="flex min-h-10 flex-wrap gap-1 py-1 shrink-0 items-center justify-between border-b border-edge-soft/60 bg-surface/50 px-4">
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 text-[12px] font-semibold text-ink">
+          <div className="hidden lg:flex items-center gap-2 text-[12px] font-semibold text-ink">
             <Terminal size={14} className="text-ink-muted" />
             <span>{tr("MPV Console & Log")}</span>
           </div>

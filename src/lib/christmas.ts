@@ -1,5 +1,8 @@
 import raw from "@/data/christmas.json";
 import type { Meta } from "@/lib/cinemeta";
+import type { Settings } from "@/lib/settings/types";
+import type { HomeRow } from "@/views/home/home-types";
+import { isChristmasSeason } from "./christmas-season";
 
 type ChristmasItem = {
   imdb: string;
@@ -53,6 +56,23 @@ export const CHRISTMAS_ADVENT: readonly Meta[] = index.advent.flatMap((id) => by
 
 export const CHRISTMAS_HOME_PICKS: readonly Meta[] = index.home.flatMap((id) => byId.get(id) ?? []);
 
+const NO_ROWS: HomeRow[] = [];
+const HOME_ROWS: HomeRow[] = [
+  {
+    key: "christmas-picks",
+    type: "movie",
+    name: "Christmas Picks",
+    metas: [...CHRISTMAS_HOME_PICKS],
+    page: 1,
+    hasMore: false,
+    noDedup: true,
+  },
+];
+
+export function christmasHomeRows(date: Date, banner?: Settings["christmasBanner"]): HomeRow[] {
+  return isChristmasSeason(date) && banner !== "disabled" ? HOME_ROWS : NO_ROWS;
+}
+
 export const CHRISTMAS_AFTER: readonly Meta[] = index.afterChristmas.flatMap(
   (id) => byId.get(id) ?? [],
 );
@@ -62,10 +82,33 @@ export function adventDoorsOpen(date = new Date()): number {
   return date.getMonth() === 11 ? Math.min(date.getDate(), CHRISTMAS_ADVENT.length) : 0;
 }
 
+/** Days left until Christmas Day: 24 on 1 December, 0 on the day itself, null outside 1-25 December. */
+export function daysToChristmas(date = new Date()): number | null {
+  return date.getMonth() === 11 && date.getDate() <= 25 ? 25 - date.getDate() : null;
+}
+
+/**
+ * Splits a translated countdown around its number, so the number can be drawn large while the
+ * words stay in the language's own order. Each part keeps the spaces next to the number, so the
+ * caller can tell whether the language puts a space there. Null when the sentence lacks the number.
+ */
+export function countdownParts(text: string, count: number): [string, string] | null {
+  const match = new RegExp(`(^|\\D)(${count})(?!\\d)`).exec(text);
+  if (!match) return null;
+  const start = match.index + match[1].length;
+  return [text.slice(0, start), text.slice(start + match[2].length)];
+}
+
+/** Today's advent door, from 1 to 24, or 0 on a day that has none. */
+export function todaysDoor(date = new Date()): number {
+  const door = adventDoorsOpen(date);
+  return door > 0 && date.getDate() === door ? door : 0;
+}
+
 /** For December: today's door while the calendar runs, then one listed title for each day after. */
 export function christmasPick(date = new Date()): Meta {
-  const door = adventDoorsOpen(date);
-  if (door > 0 && date.getDate() === door) return CHRISTMAS_ADVENT[door - 1];
+  const door = todaysDoor(date);
+  if (door > 0) return CHRISTMAS_ADVENT[door - 1];
   return CHRISTMAS_AFTER[Math.max(0, date.getDate() - 25) % CHRISTMAS_AFTER.length];
 }
 

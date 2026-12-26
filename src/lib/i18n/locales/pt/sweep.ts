@@ -128,8 +128,6 @@ const sweep: Record<string, string> = {
   "All categories": "Todas as categorias",
   "All details": "Todos os detalhes",
   "All movies": "Todos os filmes",
-  "All of them start on. Take off the ones you do not pay for.":
-    "Todos começam ativados. Desmarque os que você não paga.",
   "All selected": "Todos selecionados",
   "All set. Everything below came over from your phone.":
     "Tudo pronto. Tudo abaixo veio do seu celular.",
@@ -890,7 +888,6 @@ const sweep: Record<string, string> = {
     "Deixe em branco para usar o servidor da comunidade do Harbor ou informe o endereço de um servidor seu.",
   "Let the TV keep its own theme": "Deixar a TV com o tema dela",
   Letterboxd: "Letterboxd",
-  "Letterboxd connection": "Conexão com o Letterboxd",
   "Letterboxd, Trakt, Metacritic, and audience scores.":
     "Notas do Letterboxd, Trakt, Metacritic e do público.",
   "Library, watch progress, and addons are syncing.":
@@ -2016,6 +2013,7 @@ const sweep: Record<string, string> = {
   "{n} channels": "{n} canais",
   "{n} characters": "{n} personagens",
   "{n} min left": "{n} min restantes",
+  "1 more detail": "Mais 1 detalhe",
   "{n} more details": "Mais {n} detalhes",
   "{n} ms round trip": "{n} ms de ida e volta",
   "{n} nominations": "{n} indicações",

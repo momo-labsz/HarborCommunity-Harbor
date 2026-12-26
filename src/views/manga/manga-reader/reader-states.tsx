@@ -1,4 +1,12 @@
-import { ChevronDown, ChevronRight, ChevronUp, Loader2, RefreshCw, X } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  Loader2,
+  RefreshCw,
+  X,
+} from "lucide-react";
 import { useT } from "@/lib/i18n";
 
 export function ReaderLoading() {
@@ -39,16 +47,19 @@ export function ReaderComplete({
   atLastChapter,
   titleCompleted = false,
   label,
+  nextLeft,
   onNext,
   onExit,
 }: {
   atLastChapter: boolean;
   titleCompleted?: boolean;
   label: string;
+  nextLeft: boolean;
   onNext: () => void;
   onExit: () => void;
 }) {
   const t = useT();
+  const Forward = nextLeft ? ChevronLeft : ChevronRight;
   return (
     <div className="flex flex-col items-center gap-6 px-8 text-center">
       <span className="text-[13px] font-bold uppercase tracking-[0.3em] text-ink-subtle">
@@ -65,7 +76,7 @@ export function ReaderComplete({
           className="flex items-center gap-2.5 rounded-full bg-accent px-10 py-4 text-[17px] font-bold text-canvas shadow-[0_16px_40px_-12px_rgba(0,0,0,0.5)] transition-transform hover:scale-[1.04] active:scale-[0.97]"
         >
           {t("Next chapter")}
-          <ChevronRight className="h-6 w-6" strokeWidth={2.6} />
+          <Forward className="h-6 w-6" strokeWidth={2.6} />
         </button>
       ) : (
         <p className="max-w-sm text-[15px] leading-relaxed text-ink-muted">
@@ -86,6 +97,7 @@ export function EndOfChapterHint({
   visible,
   atLastChapter,
   titleCompleted = false,
+  nextLeft,
   nextLabel,
   onNext,
   onDismiss,
@@ -93,11 +105,13 @@ export function EndOfChapterHint({
   visible: boolean;
   atLastChapter: boolean;
   titleCompleted?: boolean;
+  nextLeft: boolean;
   nextLabel?: string;
   onNext: () => void;
   onDismiss?: () => void;
 }) {
   const t = useT();
+  const Forward = nextLeft ? ChevronLeft : ChevronRight;
   return (
     <div
       aria-hidden={!visible}
@@ -127,7 +141,7 @@ export function EndOfChapterHint({
             className="flex shrink-0 items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-[13.5px] font-bold text-canvas transition-transform duration-150 hover:scale-[1.05] active:scale-95"
           >
             {t("Next chapter")}
-            <ChevronRight className="h-4 w-4" strokeWidth={2.8} />
+            <Forward className="h-4 w-4" strokeWidth={2.8} />
           </button>
         )}
         {onDismiss && (

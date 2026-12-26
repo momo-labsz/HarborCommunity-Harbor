@@ -413,7 +413,7 @@ export function MidnightTopNav() {
               {customMark ? (
                 <img src={customMark} alt="" draggable={false} className="h-7 w-7 object-contain" />
               ) : (
-                <HarborMark className="h-7 w-7" />
+                <HarborMark bootDock className="h-7 w-7" />
               )}
               {themePreset?.id === "crunch" && (
                 <span className="font-display text-[20px] font-bold leading-none text-ink">

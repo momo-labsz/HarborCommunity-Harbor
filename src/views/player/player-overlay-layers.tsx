@@ -1,5 +1,6 @@
 import { memo, type ComponentProps, type RefObject } from "react";
 import { DrawCanvas, StrokesLayer, type Stroke } from "@/components/player/draw-canvas";
+import type { SourceError } from "./hooks/use-auto-retry";
 import { cropTransform } from "./hooks/use-video-fill";
 import type { HoldSpeed } from "./hooks/use-hold-speed";
 import { StreamSwitcher } from "@/components/player/stream-switcher";
@@ -16,6 +17,7 @@ import type { PlayerBridge, PlayerSnapshot } from "@/lib/player/bridge";
 import { writePlayerPrefs } from "@/lib/player-prefs";
 import type { PlayerSrc, PlayEpisode } from "@/lib/view";
 import { isLivePlaybackSrc } from "@/lib/player/live-src";
+import { isMobilePhoneLayout } from "@/lib/platform";
 import { BpTenFootLayer } from "./bp-ten-foot";
 import { CastLayer } from "./cast-layer";
 import { DragClickStage } from "./drag-click-stage";
@@ -47,6 +49,7 @@ export type PlayerOverlayLayersProps = {
   // is suppressed and BpTenFootLayer renders the replacement. Never both. Two
   // transports on two independent timers shipped that way once.
   tenFoot: boolean;
+  bpOwnsVisibility: boolean;
   playerExtras: PlayerExtras;
   snap: PlayerSnapshot;
   engine: "html5" | "mpv";
@@ -78,13 +81,15 @@ export type PlayerOverlayLayersProps = {
   pickAnother: () => void;
   pickAnotherOrGuide: () => void;
   playPauseToggle: () => void;
+  onStageClick: () => void;
   toggleFullscreen: () => void;
   onVolumeWheel: (deltaY: number) => void;
   onVolumeFeedback: (volume: number, muted: boolean) => void;
   onSpeedFeedback: (rate: number) => void;
   holdSpeed: HoldSpeed;
   isLocalSrc: boolean;
-  sourceFailed: boolean;
+  sourceError: SourceError | null;
+  retrySource: () => void;
   swappingEp: boolean;
   swapResolvingKey: string | null;
   closePlayer: () => void;
@@ -293,7 +298,7 @@ export const PlayerOverlayLayers = memo(function PlayerOverlayLayers(p: PlayerOv
       <DragClickStage
         drawMode={p.drawMode}
         pipMode={p.pipMode}
-        onClick={p.playPauseToggle}
+        onClick={p.onStageClick}
         onDoubleClick={p.toggleFullscreen}
         onWheelVolume={p.onVolumeWheel}
         holdSpeed={p.holdSpeed}
@@ -307,7 +312,7 @@ export const PlayerOverlayLayers = memo(function PlayerOverlayLayers(p: PlayerOv
           snap={p.snap}
           isLocalSrc={p.isLocalSrc}
           forceShow={p.swappingEp || p.swapResolvingKey != null}
-          sourceFailed={p.sourceFailed}
+          sourceFailed={p.sourceError != null}
           onCancel={p.cancelToPicker}
           engineStats={p.engineStats}
           onShowingChange={p.setLoaderShowing}
@@ -522,7 +527,7 @@ export const PlayerOverlayLayers = memo(function PlayerOverlayLayers(p: PlayerOv
         onCancelAutoStart={p.onCancelAutoStart}
       />
 
-      {p.streamPillVariant && !p.switcherOpen && (
+      {p.streamPillVariant && !p.switcherOpen && !(p.episodePanelOpen && isMobilePhoneLayout()) && (
         <StreamCheckPill
           variant={p.streamPillVariant}
           visible

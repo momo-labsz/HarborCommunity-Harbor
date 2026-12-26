@@ -25,6 +25,7 @@ import { MusicHomeHeroSkeleton } from "@/components/music/music-skeletons";
 import { useT } from "@/lib/i18n";
 import type { MusicCatalogItem, MusicCatalogRow, MusicTrack } from "@/lib/music/types";
 import "./music-home.css";
+import { usePageInSight } from "@/lib/page-in-sight";
 
 export function MusicHomeHero({
   rows,
@@ -58,7 +59,7 @@ export function MusicHomeHero({
   const [heroFocus, setHeroFocus] = useState(false);
   const [paused, setPaused] = useState(false);
   const [visible, setVisible] = useState(false);
-  const [pageVisible, setPageVisible] = useState(!document.hidden);
+  const pageInSight = usePageInSight();
   const local = rows.filter((row) => row.source === "local").flatMap((row) => row.items);
   const charts = rows.filter(
     (row) => row.source !== "local" && classifyHomeRow(row, []) === "charts",
@@ -111,18 +112,13 @@ export function MusicHomeHero({
       threshold: 0.2,
     });
     observer.observe(el);
-    const visibility = () => setPageVisible(!document.hidden);
-    document.addEventListener("visibilitychange", visibility);
-    return () => {
-      observer.disconnect();
-      document.removeEventListener("visibilitychange", visibility);
-    };
+    return () => observer.disconnect();
   }, []);
   useEffect(() => {
     if (
       !active ||
       !visible ||
-      !pageVisible ||
+      !pageInSight ||
       reduce ||
       paused ||
       hovering ||
@@ -135,7 +131,7 @@ export function MusicHomeHero({
       8000,
     );
     return () => clearTimeout(timer);
-  }, [active, visible, pageVisible, reduce, paused, hovering, focused, candidates, selected]);
+  }, [active, visible, pageInSight, reduce, paused, hovering, focused, candidates, selected]);
   const artwork = feature?.artwork;
   const backdrops = useHeroLayers(artwork);
   const title = feature?.title;
@@ -154,6 +150,7 @@ export function MusicHomeHero({
       }}
     >
       <section
+        data-music-has-feature={feature ? "" : undefined}
         className="music-home-feature"
         onPointerEnter={() => setHeroHover(true)}
         onPointerLeave={() => setHeroHover(false)}
@@ -246,7 +243,7 @@ export function MusicHomeHero({
         </div>
         <MusicHeroMedia
           item={feature}
-          hovering={active && pageVisible && visible && (heroHover || heroFocus)}
+          hovering={active && pageInSight && visible && (heroHover || heroFocus)}
           onMenu={feature ? itemMenu.openFor(feature, selected) : undefined}
         />
         {feature?.kind === "track" && (

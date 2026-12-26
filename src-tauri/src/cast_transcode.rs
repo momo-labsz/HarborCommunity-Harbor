@@ -165,6 +165,7 @@ pub struct AudioInfo {
     pub codec: String,
     pub channels: u32,
     pub language: Option<String>,
+    pub title: Option<String>,
     /// Bits per second as the container reports it; 0 when it does not (common in MKV).
     pub bitrate: u64,
     /// Samples per second; 0 when the probe does not say.
@@ -417,6 +418,7 @@ pub(crate) fn parse_probe(json: &str) -> Result<MediaProbe, String> {
                 codec: s.codec_name.to_ascii_lowercase(),
                 channels: s.channels.unwrap_or(2),
                 language: s.tags.get("language").cloned().filter(|l| l != "und"),
+                title: s.tags.get("title").cloned().filter(|v| !v.trim().is_empty()),
                 bitrate: stream_bitrate(s.bit_rate.as_deref(), &s.tags),
                 sample_rate: s.sample_rate.as_deref().and_then(|r| r.parse().ok()).unwrap_or(0),
                 profile: s.profile.clone().filter(|p| !p.is_empty() && p != "unknown"),
@@ -436,19 +438,25 @@ pub(crate) fn parse_probe(json: &str) -> Result<MediaProbe, String> {
 }
 
 pub(crate) fn quiet_command(program: &std::path::Path) -> std::process::Command {
-    let mut cmd = std::process::Command::new(program);
+    let cmd = std::process::Command::new(program);
     #[cfg(windows)]
-    {
+    let cmd = {
         use std::os::windows::process::CommandExt;
+        let mut cmd=cmd;
         cmd.creation_flags(0x0800_0000);
-    }
+        cmd
+    };
     cmd
 }
 
 pub async fn probe(url: &str, headers: &HashMap<String, String>) -> Result<MediaProbe, String> {
+    probe_input(url, headers, &[]).await
+}
+
+pub(crate) async fn probe_input(url: &str, headers: &HashMap<String, String>, limits: &[&str]) -> Result<MediaProbe, String> {
     let ffprobe = crate::transcode::locate_ffprobe().ok_or("ffprobe not found")?;
     let mut cmd = quiet_command(&ffprobe);
-    cmd.arg("-v").arg("error");
+    cmd.arg("-v").arg("error").args(limits);
     cmd.args(http_input_args(url, headers, false));
     cmd.args(["-analyzeduration", "10M", "-probesize", "10M", "-show_streams", "-show_format", "-of", "json"])
         .arg("-i")
@@ -457,6 +465,7 @@ pub async fn probe(url: &str, headers: &HashMap<String, String>) -> Result<Media
         .await
         .map_err(|e| format!("ffprobe: {e}"))?;
     let mut probe = parse_probe(&String::from_utf8_lossy(&output.stdout))?;
+    if !limits.is_empty() { return Ok(probe); }
     if let Some(video) = probe.video.as_mut().filter(|v| matches!(v.codec.as_str(), "h264" | "hevc")) {
         if let Some(config) = probe_video_config(&ffprobe, url, headers).await {
             video.avc_header = (video.codec == "h264").then(|| avc_header(&config)).flatten();
@@ -586,7 +595,7 @@ impl FfmpegCaps {
 
 static CAPS: OnceCell<FfmpegCaps> = OnceCell::const_new();
 
-async fn ffmpeg_ok(ffmpeg: &std::path::Path, args: &[&str]) -> bool {
+pub(crate) async fn ffmpeg_ok(ffmpeg: &std::path::Path, args: &[&str]) -> bool {
     let mut cmd = quiet_command(ffmpeg);
     cmd.args(["-hide_banner", "-v", "error", "-nostdin"]).args(args);
     matches!(

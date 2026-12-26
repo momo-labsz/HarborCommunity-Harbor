@@ -775,7 +775,9 @@ const wired: Record<string, string> = {
   "Share a theme": "テーマを共有",
   "Share an icon pack": "アイコンパックを共有",
   "Needs Share watch activity on and a public profile.":
-    "視聴アクティビティの共有をオンにし、プロフィールを公開する必要があります。",
+    "「視聴アクティビティを共有」をオンにし、プロフィールを公開する必要があります。",
+  "Save your profile to apply the Share watch activity change.":
+    "「視聴アクティビティを共有」の変更を適用するにはプロフィールを保存してください。",
   "Share live watching status": "ライブ視聴状況を共有",
   "Share watch activity": "視聴アクティビティを共有",
   "Share what you think. [b]bold[/b], [img]https://...[/img], and links welcome.":
@@ -1558,7 +1560,6 @@ const wired: Record<string, string> = {
   Versions: "バージョン",
   "Versions ({count})": "バージョン（{count}）",
   "View {title}": "{title}を表示",
-  Viewport: "ビューポート",
   "Voice search": "音声検索",
   "Wait {seconds}s": "{seconds}秒待つ",
   "Waiting for": "待機対象",

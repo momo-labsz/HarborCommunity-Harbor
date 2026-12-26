@@ -1,8 +1,7 @@
 import { useCallback } from "react";
 import { useAuth } from "@/lib/auth";
-import { fetchMe } from "@/lib/account/identity";
+import { signInWithHandoff } from "@/lib/account/identity";
 import { useSettings } from "@/lib/settings";
-import { applyAuthResult, currentAuthor, logoutAuthor } from "@/lib/theme-auth";
 import type { HandoffPayload } from "@/lib/tv-handoff/handoff-protocol";
 
 /**
@@ -25,22 +24,7 @@ export function useHandoffApply(): (payload: HandoffPayload) => Promise<void> {
         await signInWithKey(payload.authKey);
         return;
       }
-      // The public account API can only apply a token onto an existing session,
-      // so a provisional record carries the token in and fetchMe replaces it.
-      applyAuthResult({
-        token: payload.session,
-        refresh: payload.refresh ?? null,
-        user: { id: "", username: payload.handle, handle: payload.handle },
-      });
-      await fetchMe().catch(() => {});
-      // fetchMe swallows its own failure, so the id is the only evidence it
-      // worked. Keeping a session with no user id would leave the TV reporting
-      // a linked account against a record nothing downstream can use, and
-      // repairCopiedSessions skips exactly that shape.
-      if (!currentAuthor()?.id) {
-        await logoutAuthor().catch(() => {});
-        throw new Error("harbor session did not hydrate");
-      }
+      await signInWithHandoff(payload.session, payload.refresh ?? null);
     },
     [update, signInWithKey],
   );

@@ -33,6 +33,7 @@ export function useAnimeProgressMap({
   entryMalBySource,
   simklBySource,
   mwVersion,
+  pageActive,
   settings,
 }: {
   episodes: KitsuEpisode[];
@@ -51,6 +52,8 @@ export function useAnimeProgressMap({
   /** Simkl watched keys per source entry; "" holds the page's own rows. */
   simklBySource?: ReadonlyMap<string, Set<string>>;
   mwVersion: number;
+  /** The player saves the position without a signal, so it is read again when the page is back. */
+  pageActive: boolean;
   settings: Parameters<typeof spoilerMaskFor>[0] &
     Pick<Settings, "animeWatchedThreshold" | "nonAnimeWatchedThreshold">;
 }) {
@@ -149,6 +152,7 @@ export function useAnimeProgressMap({
     entryMalBySource,
     simklBySource,
     mwVersion,
+    pageActive,
     watchedThresholdValue,
   ]);
 

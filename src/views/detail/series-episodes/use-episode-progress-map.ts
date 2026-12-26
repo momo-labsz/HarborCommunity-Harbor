@@ -15,6 +15,7 @@ export function useEpisodeProgressMap({
   simklWatched,
   pmdbWatched,
   mwVersion,
+  pageActive,
   settings,
 }: {
   episodes: Episode[];
@@ -25,6 +26,8 @@ export function useEpisodeProgressMap({
   simklWatched?: Set<string>;
   pmdbWatched?: Set<string>;
   mwVersion: number;
+  /** The player saves the position without a signal, so it is read again when the page is back. */
+  pageActive: boolean;
   settings: Parameters<typeof spoilerMaskFor>[0] &
     Pick<Settings, "animeWatchedThreshold" | "nonAnimeWatchedThreshold">;
 }) {
@@ -64,6 +67,7 @@ export function useEpisodeProgressMap({
     simklWatched,
     pmdbWatched,
     mwVersion,
+    pageActive,
     watchedThresholdValue,
   ]);
 

@@ -242,6 +242,15 @@ impl ProxyState {
         Ok(url)
     }
 
+    /// The address and headers behind one of this proxy's own links. None for anything else.
+    pub async fn upstream(&self, link: &str) -> Option<(String, HashMap<String, String>)> {
+        let path = link.strip_prefix(&format!("http://127.0.0.1:{}/s/", self.port))?;
+        let id = path.split(['?', '#', '/', '.']).next()?;
+        let sessions = self.sessions.read().await;
+        let session = sessions.get(id)?;
+        Some((session.url.clone(), session.headers.clone()))
+    }
+
     pub async fn register(&self, args: RegisterArgs) -> RegisterResult {
         let id = Uuid::new_v4().to_string();
         if !args.transcode {

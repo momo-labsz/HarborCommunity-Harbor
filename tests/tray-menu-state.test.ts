@@ -69,8 +69,8 @@ test("invalid custom colors use Harbor's real defaults rather than an empty popu
     { "--color-surface": "inherit", "--color-canvas": "url(https://example.com)" },
     supportsColor,
   );
-  assert.equal(tokens["--color-canvas"], "oklch(0.18 0.004 260)");
-  assert.equal(tokens["--color-surface"], "oklch(0.22 0.004 260)");
+  assert.equal(tokens["--color-canvas"], "#060607");
+  assert.equal(tokens["--color-surface"], "#0d0d0f");
   assert.equal(Object.keys(tokens).length, 12);
 });
 
@@ -209,7 +209,7 @@ test("main tray bridge publishes theme and CSS changes, syncs custom themes, and
     assert.equal(snapshots.at(-1)?.labels.error, "Could not apply this change. Try again.");
     assert.equal(
       snapshots.at(-1)?.tokens["--tray-row-hover"],
-      "oklch(0.27 0.004 260)",
+      "#141416",
       "the popup needs its own row highlight tone",
     );
 
@@ -277,7 +277,7 @@ test("main tray bridge publishes theme and CSS changes, syncs custom themes, and
     settings = { ...settings, theme: { ...settings.theme, preset: "user:deleted" } };
     bridge?.refresh();
     await new Promise((resolve) => setTimeout(resolve, 0));
-    assert.equal(snapshots.at(-1)?.themeId, "cool-grey");
+    assert.equal(snapshots.at(-1)?.themeId, "harbor");
     assert.equal(
       frames.size,
       0,

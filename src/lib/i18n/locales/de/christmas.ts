@@ -1,5 +1,5 @@
 const christmas: Record<string, string> = {
-  "christmas.festival.title": "Mitternachtsweihnacht",
+  "christmas.festival.title": "Mitternachts\u00adweihnacht",
   "christmas.festival.books": "Weihnachtsbücher",
   "christmas.festival.manga": "Winter-Manga",
   "christmas.festival.plan": "Plane deinen Weihnachtsabend",
@@ -49,6 +49,10 @@ const christmas: Record<string, string> = {
   "christmas.advent.locked": "Öffnet sich am {date}",
   "christmas.advent.today": "Heute",
   "christmas.advent.door": "Türchen {day}: {name}",
+  "christmas.advent.behind": "Hinter dem heutigen Türchen",
+  "Merry Christmas": "Frohe Weihnachten",
+  "{count} day to Christmas": "Noch {count} Tag bis Weihnachten",
+  "{count} days to Christmas": "Noch {count} Tage bis Weihnachten",
   "christmas.music.title": "Weihnachtsmusik",
   "christmas.music.subtitle": "Drei Playlists für die Feiertage.",
   "christmas.playlist.eyebrow": "Weihnachts-Playlist",

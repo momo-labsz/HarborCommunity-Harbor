@@ -1,3 +1,5 @@
+import { EpisodeWindow } from "./episode-window";
+import { sceneHomeEnabled } from "@/lib/scene/scene-page";
 import { scrollToHeatmapEpisode, type HeatmapJump } from "./episode-heatmap-jump";
 import { lastPlayedEpisode } from "@/lib/resume";
 import { getAnimeCwId } from "@/lib/anime-cw-ids";
@@ -28,6 +30,7 @@ import { type FranchiseEntry } from "@/lib/providers/anime-detail";
 import type { KitsuEpisode } from "@/lib/providers/kitsu";
 import { isUpcomingDate } from "@/lib/dates";
 import { airedOnly } from "@/lib/aired";
+import { setShownSeason } from "@/lib/season-poster-registry";
 import { useSettings } from "@/lib/settings";
 import { effectiveOrderProvider, tvdbPanelEnabled } from "@/lib/settings/episode-order";
 import { useView } from "@/lib/view";
@@ -138,6 +141,7 @@ function useEpisodeArtwork(
 
 export const AnimeEpisodes = memo(function AnimeEpisodes({
   meta,
+  pageActive,
   episodes,
   franchise,
   currentId,
@@ -152,10 +156,12 @@ export const AnimeEpisodes = memo(function AnimeEpisodes({
   seasonPosters,
   onSeasonArt,
   onCanonicalEntry,
+  onSeasonPosters,
   onHeatmapRatings,
   heatmapJump,
 }: {
   meta: Meta;
+  pageActive: boolean;
   episodes: KitsuEpisode[];
   franchise: FranchiseEntry[];
   currentId: string;
@@ -170,6 +176,7 @@ export const AnimeEpisodes = memo(function AnimeEpisodes({
   seasonPosters?: Record<number, string>;
   onSeasonArt?: (sel: SeasonArtSelection | null) => void;
   onCanonicalEntry?: (entryId: string | null, requiresSeasonOwner: boolean) => void;
+  onSeasonPosters?: (posters: Record<number, string> | undefined) => void;
   /** Share already-resolved Harbor IMDb ratings with the detail heatmap. */
   onHeatmapRatings?: (ratings: ReadonlyMap<string, number>) => void;
   /** A request from the episode heatmap to bring one episode into view. */
@@ -310,7 +317,7 @@ export const AnimeEpisodes = memo(function AnimeEpisodes({
     return null;
   }, [episodes, episodeHint]);
   const { settings, update } = useSettings();
-  const routing = useAnimeWatchedRouting(meta, franchise, trackId);
+  const routing = useAnimeWatchedRouting(meta, franchise, trackId, imdbId);
   const { openMeta } = useView();
   const rootRef = useRef<HTMLDivElement>(null);
   const handledHeatmapJump = useRef(heatmapJump?.nonce ?? 0);
@@ -397,6 +404,10 @@ export const AnimeEpisodes = memo(function AnimeEpisodes({
     effectiveOrder?.visibleEpisodes,
     episodes,
   ]);
+  const pageSeason = tvdbActiveSeason?.seasonNumber ?? seasonHint;
+  useEffect(() => {
+    if (pageSeason != null) setShownSeason(meta.id, pageSeason);
+  }, [meta.id, pageSeason]);
   const premiereEntry = useMemo(() => {
     if (
       tvdbPanel.panel?.activeType !== "aired" ||
@@ -887,6 +898,7 @@ export const AnimeEpisodes = memo(function AnimeEpisodes({
     entryMalBySource: multiEntryWatched.mal,
     simklBySource,
     mwVersion,
+    pageActive,
     settings,
   });
   const markSeason = (watched: boolean) =>
@@ -904,7 +916,15 @@ export const AnimeEpisodes = memo(function AnimeEpisodes({
     () => (settings.episodeSort === "newest" ? displayEpisodes.slice().reverse() : displayEpisodes),
     [displayEpisodes, settings.episodeSort],
   );
-  const windowed = settings.episodeLayout === "list" || settings.episodeLayout === "strip";
+  // The unsplit franchise can briefly contain thousands of rows. Keep the
+  // first batch visible while season metadata resolves, then reserve the
+  // selected season's anchors for remote navigation and jump-to-episode.
+  const reserveList =
+    settings.episodeLayout === "list" &&
+    sceneHomeEnabled() &&
+    !(tvdbPanel.active && !tvdbPanel.panel);
+  const windowed =
+    !reserveList && (settings.episodeLayout === "list" || settings.episodeLayout === "strip");
   const batchSize = settings.episodeLayout === "list" ? LIST_BATCH_SIZE : STRIP_BATCH_SIZE;
   const [renderCount, setRenderCount] = useState(batchSize);
   useEffect(() => {
@@ -1224,10 +1244,11 @@ export const AnimeEpisodes = memo(function AnimeEpisodes({
           background={meta.background}
           activeKey={tvdbPanel.panel?.activeKey ?? franchiseActiveKey ?? explorerPicker.activeKey}
           onSelect={tvdbPanel.panel ? pickTvdbSeason : pickSeason}
+          onSeasonPosters={onSeasonPosters}
         />
       )}
       <div data-scroll-anchor="detail-episodes" className="flex flex-col gap-4">
-        <div className="flex items-start justify-between gap-4">
+        <div data-episodes-toolbar className="flex items-start justify-between gap-4">
           <h3 className="shrink-0 pt-1 text-[22px] font-medium tracking-tight text-ink">
             {isOneOff ? t("Movie") : t("Episodes")}
           </h3>
@@ -1364,19 +1385,36 @@ export const AnimeEpisodes = memo(function AnimeEpisodes({
             </div>
           ) : settings.episodeLayout === "list" ? (
             <div className="flex flex-col gap-1">
-              {windowEpisodes.map((ep) => (
-                <AnimeEpisodeRow
-                  key={ep.id}
-                  meta={meta}
-                  ep={ep}
-                  progress={progressFor(ep)}
-                  spoiler={spoilerFor(ep)}
-                  onContextMenu={openWatchedMenu}
-                  metaForEp={routing.metaForEp}
-                  showSeason={showSeason}
-                  forceUpcoming={unairedIds.has(ep.id)}
-                />
-              ))}
+              {windowEpisodes.map((ep, index) => {
+                const renderRow = () => (
+                  <AnimeEpisodeRow
+                    eagerStill={reserveList && windowEpisodes.length > 24}
+                    key={ep.id}
+                    meta={meta}
+                    ep={ep}
+                    progress={progressFor(ep)}
+                    spoiler={spoilerFor(ep)}
+                    onContextMenu={openWatchedMenu}
+                    metaForEp={routing.metaForEp}
+                    showSeason={showSeason}
+                    forceUpcoming={unairedIds.has(ep.id)}
+                  />
+                );
+                if (windowEpisodes.length <= 24 || !reserveList) return renderRow();
+                return (
+                  <EpisodeWindow
+                    key={ep.id}
+                    episode={ep.number}
+                    episodeId={ep.id}
+                    heatmapSeason={ep.imdbSeason ?? ep.seasonNumber}
+                    heatmapEpisode={ep.imdbEpisode ?? ep.number}
+                    label={t("Episode {n}", { n: ep.number })}
+                    initial={index < 10}
+                  >
+                    {renderRow}
+                  </EpisodeWindow>
+                );
+              })}
               {showSentinel && <div ref={sentinelRef} aria-hidden className="h-px w-full" />}
             </div>
           ) : (

@@ -1,6 +1,5 @@
 import { activeProfileIsPrimary } from "@/lib/active-profile-id";
 import { readSharedSecret, subscribeSecretsReady, writeSharedSecret } from "@/lib/secret-store";
-import { clearPendingStops } from "./pending-sync";
 import { REFRESH_THRESHOLD_SEC } from "./config";
 import type { TraktSession } from "./types";
 
@@ -95,9 +94,6 @@ export function getSession(): TraktSession | null {
 
 export function setSession(session: TraktSession | null): void {
   ensureLoaded();
-  if (!session || !cached || session.username !== cached.username) {
-    clearPendingStops();
-  }
   cached = session;
   write(session);
   for (const fn of subscribers) fn();

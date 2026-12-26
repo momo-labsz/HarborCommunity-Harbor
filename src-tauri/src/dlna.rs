@@ -645,14 +645,29 @@ pub async fn load(
             xml_escape(&metadata),
         ),
     );
-    soap_action(&control_url, "SetAVTransportURI", &set_body).await?;
+    let mut accepted = soap_action(&control_url, "SetAVTransportURI", &set_body).await;
+    // LG TVs refuse every new URI while loading, or after a failed load, until they are stopped,
+    // and take a moment to stop.
+    for wait_ms in [800, 1500, 2500] {
+        let busy = |error: &String| error.contains("UPnP 701") || error.contains("UPnP 705");
+        if !accepted.as_ref().is_err_and(busy) {
+            break;
+        }
+        let stop_body = soap_envelope("Stop", "<InstanceID>0</InstanceID>".into());
+        let _ = soap_action(&control_url, "Stop", &stop_body).await;
+        tokio::time::sleep(Duration::from_millis(wait_ms)).await;
+        accepted = soap_action(&control_url, "SetAVTransportURI", &set_body).await;
+    }
+    accepted?;
     if matches!(vendor, DlnaVendor::SonyBravia | DlnaVendor::Panasonic) {
         tokio::time::sleep(Duration::from_millis(400)).await;
     }
     let play_body = soap_envelope("Play", "<InstanceID>0</InstanceID><Speed>1</Speed>".into());
     if let Err(error) = soap_action(&control_url, "Play", &play_body).await {
         // Some TVs (Samsung UE40H6400) start a new URI by themselves, then refuse Play with 701.
-        let started = error.contains("UPnP 701")
+        // LG TVs answer Play only once the first picture arrives, which a converted stream can
+        // take longer than the request timeout to produce.
+        let started = (error.contains("UPnP 701") || error.ends_with(TIMED_OUT))
             && status(control_url.clone())
                 .await
                 .is_ok_and(|s| matches!(s.player_state.as_str(), "PLAYING" | "TRANSITIONING"));
@@ -821,6 +836,8 @@ async fn soap_post(control_url: &str, action: &str, body: &str) -> Result<String
     soap_post_service(control_url, "AVTransport", action, body).await
 }
 
+const TIMED_OUT: &str = "timed out";
+
 async fn soap_post_service(control_url: &str, service: &str, action: &str, body: &str) -> Result<String, String> {
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(6))
@@ -834,7 +851,10 @@ async fn soap_post_service(control_url: &str, service: &str, action: &str, body:
         .body(body.to_string())
         .send()
         .await
-        .map_err(|_| format!("Speaker {action} request failed"))?;
+        .map_err(|e| {
+            let reason = if e.is_timeout() { TIMED_OUT } else { "request failed" };
+            format!("Speaker {action} {reason}")
+        })?;
     let status = resp.status();
     let text = resp.text().await.unwrap_or_default();
     if !status.is_success() {
@@ -1017,6 +1037,59 @@ mod audio_bridge_tests {
         let (stopped, server) = renderer_refusing_play("STOPPED").await;
         let refused = load_to(stopped).await.expect_err("a renderer that never started still fails");
         assert!(refused.contains("UPnP 701"), "{refused}");
+        server.abort();
+    }
+
+    /// A renderer that answers Play only after the request timeout, reporting `state` meanwhile.
+    async fn renderer_slow_to_play(state: &'static str) -> (String, tokio::task::JoinHandle<()>) {
+        let router = axum::Router::new().route("/control", axum::routing::post(move |body: String| async move {
+            if body.contains("u:Play ") {
+                tokio::time::sleep(Duration::from_secs(8)).await;
+                String::new()
+            } else if body.contains("u:GetTransportInfo") {
+                format!("<CurrentTransportState>{state}</CurrentTransportState>")
+            } else {
+                String::new()
+            }
+        }));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/control", listener.local_addr().unwrap());
+        let server = tokio::spawn(async move { axum::serve(listener, router).await.unwrap(); });
+        (url, server)
+    }
+
+    #[tokio::test]
+    async fn a_renderer_still_loading_when_play_times_out_is_playing() {
+        let load_to = |url: String| load(url, "http://192.0.2.9/s/x.ts".into(), None, None, Some("video/mpeg".into()), true, None);
+        let ((loading, a), (failed, b)) = tokio::join!(renderer_slow_to_play("TRANSITIONING"), renderer_slow_to_play("LG_TRANSITIONING"));
+        let (loading, failed) = tokio::join!(load_to(loading), load_to(failed));
+        assert_eq!(loading, Ok(()), "a slow first picture is not a failed cast");
+        assert!(failed.is_err(), "LG reports LG_TRANSITIONING after a failed load");
+        a.abort();
+        b.abort();
+    }
+
+    #[tokio::test]
+    async fn a_renderer_stuck_on_a_failed_load_is_stopped_first() {
+        let stops = Arc::new(AtomicUsize::new(0));
+        let seen = stops.clone();
+        let router = axum::Router::new().route("/control", axum::routing::post(move |body: String| {
+            let stops = seen.clone();
+            async move {
+                if body.contains("u:Stop ") {
+                    stops.fetch_add(1, Ordering::Relaxed);
+                } else if body.contains("u:SetAVTransportURI ") && stops.load(Ordering::Relaxed) == 0 {
+                    return (axum::http::StatusCode::INTERNAL_SERVER_ERROR, "<errorCode>705</errorCode>");
+                }
+                (axum::http::StatusCode::OK, "")
+            }
+        }));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/control", listener.local_addr().unwrap());
+        let server = tokio::spawn(async move { axum::serve(listener, router).await.unwrap(); });
+        let result = load(url, "http://192.0.2.9/s/x.ts".into(), None, None, Some("video/mpeg".into()), true, None).await;
+        assert_eq!(result, Ok(()));
+        assert_eq!(stops.load(Ordering::Relaxed), 1);
         server.abort();
     }
 }

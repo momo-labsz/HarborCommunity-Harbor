@@ -121,7 +121,6 @@ const catalog: Record<string, string> = {
   "Two pages": "Dua halaman",
   "Two paths: Harbor handles the deploy for you, or you do it yourself with wrangler.":
     "Dua cara: Harbor menangani deploy untuk Anda, atau Anda melakukannya sendiri dengan wrangler.",
-  "Two-factor authentication code": "Kode autentikasi dua faktor",
   Type: "Jenis",
   "Type a key on this TV": "Ketik kunci di TV ini",
   "Type a name to find their photo.": "Ketik nama untuk menemukan fotonya.",
@@ -226,8 +225,8 @@ const catalog: Record<string, string> = {
   "Up next from {name}": "Berikutnya dari {name}",
   "Up next in {s}s": "Berikutnya dalam {s} dtk",
   "Up {n} spots this week": "Naik {n} peringkat minggu ini",
-  "Up {n} spots this week#few": "Naik {n} peringkat minggu ini#few",
-  "Up {n} spots this week#one": "Naik {n} peringkat minggu ini#one",
+  "Up {n} spots this week#few": "Naik {n} peringkat minggu ini",
+  "Up {n} spots this week#one": "Naik {n} peringkat minggu ini",
   "Up {n} this week": "Naik {n} minggu ini",
   Upcoming: "Mendatang",
   "Upcoming Anime": "Anime Mendatang",
@@ -404,7 +403,6 @@ const catalog: Record<string, string> = {
   "Verified Harbor Staff": "Staf Harbor Terverifikasi",
   "Verified status": "Status terverifikasi",
   Verify: "Verifikasi",
-  "Verify & connect": "Verifikasi & hubungkan",
   "Verify and witness the signing": "Verifikasi dan saksikan penandatanganan",
   "Verify it works": "Pastikan berfungsi",
   "Verify key": "Verifikasi kunci",
@@ -450,7 +448,6 @@ const catalog: Record<string, string> = {
   "View {title}": "Lihat {title}",
   "View {type}": "Lihat {type}",
   "Viewer avatars": "Avatar penonton",
-  Viewport: "Area tampilan",
   Villain: "Penjahat",
   "Violence & Gore": "Kekerasan & Adegan Sadis",
   Visible: "Terlihat",
@@ -665,8 +662,6 @@ const catalog: Record<string, string> = {
     "Jika suatu rilis memiliki beberapa trek audio, Harbor memilih kecocokan pertama dari daftar ini.",
   "When a subtitle runs early or late, Harbor measures the speech and corrects the timing on its own.":
     "Jika subtitle terlalu cepat atau terlambat, Harbor mengukur ucapan dan mengoreksi waktunya secara otomatis.",
-  "When a subtitle runs early or late, Harbor measures the speech and corrects the timing on its own. Off by default.":
-    "Jika subtitle terlalu cepat atau terlambat, Harbor mengukur ucapan dan mengoreksi waktunya secara otomatis. Nonaktif secara default.",
   "When a title is in your local library": "Saat suatu judul ada di perpustakaan lokal Anda",
   "When an episode ends, automatically start the next one. Off lets the episode finish and stop.":
     "Saat episode berakhir, mulai episode berikutnya secara otomatis. Jika dinonaktifkan, episode akan selesai lalu berhenti.",
@@ -882,6 +877,8 @@ const catalog: Record<string, string> = {
   Xtream: "Xtream",
   "Xtream Codes": "Xtream Codes",
   "Xtream codes": "Kode Xtream",
+  "Your logins for Harbor, Nuvio, trackers, music and media servers, and your API and debrid keys.":
+    "Login Anda untuk Harbor, Nuvio, pelacak, musik, dan server media, serta kunci API dan debrid Anda.",
   "Xtream credentials were left out of this backup.":
     "Kredensial Xtream tidak disertakan dalam cadangan ini.",
   "Xtream login was rejected": "Login Xtream ditolak",
@@ -970,7 +967,6 @@ const catalog: Record<string, string> = {
     "Anda akan mendapatkan kode pemulihan sekali pakai tepat setelah ini.",
   "You will not be able to change it again for 14 days, and your old handle may be taken by someone else.":
     "Anda tidak dapat mengubahnya lagi selama 14 hari, dan nama pengguna lama Anda mungkin diambil orang lain.",
-  "You ★ {rating}": "Anda ★ {rating}",
   "You'll compete with peers for it": "Anda akan bersaing dengan rekan-rekan untuk mendapatkannya",
   "You'll leave the player and open the full details page.":
     "Anda akan keluar dari pemutar dan membuka halaman detail lengkap.",
@@ -1001,7 +997,7 @@ const catalog: Record<string, string> = {
   "You've hidden the one catalog that matched.":
     "Anda telah menyembunyikan satu-satunya katalog yang cocok.",
   "You've reached the end · {count} titles": "Anda telah mencapai akhir · {count} judul",
-  "You've reached the end · {count} titles#few": "Anda telah mencapai akhir · {count} judul#few",
+  "You've reached the end · {count} titles#few": "Anda telah mencapai akhir · {count} judul",
 };
 
 export default catalog;

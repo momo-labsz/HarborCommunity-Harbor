@@ -4,7 +4,7 @@ import { useNightReading } from "@/lib/manga/use-night-reading";
 import { NightReadingSettings } from "@/views/manga/manga-reader/night-reading-settings";
 import { readingScope, canReplayReadingPosition } from "@/lib/remote/manga-devices";
 import { viewportReadingPosition } from "@/lib/manga/reading-position";
-import { useT } from "@/lib/i18n";
+import { isRtl, useT, useUiLanguage } from "@/lib/i18n";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { useMobileRemote } from "../mobile-remote";
 import { ReaderTopbar } from "./reader-topbar";
@@ -85,6 +85,7 @@ export function MangaLocalReader({ onExit }: { onExit: () => void }) {
   const chapterLabel = m?.chapterLabel ?? "";
   const [localRtl, setLocalRtl] = useState<boolean | null>(() => m?.rtl ?? loadLocalRtl());
   const rtl = m?.rtl ?? localRtl ?? true;
+  const appRtl = isRtl(useUiLanguage());
   const hasPrev = m?.hasPrev ?? false;
   const hasNext = m?.hasNext ?? false;
 
@@ -506,6 +507,7 @@ export function MangaLocalReader({ onExit }: { onExit: () => void }) {
         <ReaderDock
           hasPrev={hasPrev}
           hasNext={hasNext}
+          nextLeft={mode === "strip" ? appRtl : rtl}
           onPrev={() => jumpChapter(m.prevChapterIndex ?? chapterIndex - 1)}
           onNext={() => jumpChapter(m.nextChapterIndex ?? chapterIndex + 1)}
           extra={

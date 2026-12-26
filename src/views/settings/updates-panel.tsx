@@ -1,3 +1,8 @@
+import { usesAndroidMpv, isWebOsTv } from "@/lib/platform";
+import { useDeviceUpdate } from "@/lib/updater/device-updates";
+import { DeviceReleaseQr } from "@/components/update/device-release-qr";
+import { ROW_ACTION, SettingRow } from "./kit";
+import { RotateCw } from "./icons";
 import { useT } from "@/lib/i18n";
 import { ExperimentalChangelog } from "@/components/update/experimental-changelog";
 import { useInAppUpdatesSupported } from "@/lib/updater/in-app-updates";
@@ -17,7 +22,8 @@ export function UpdatesPanel() {
   return (
     <>
       <ExperimentalChangelog />
-      {supportsInAppUpdates && (
+      {(usesAndroidMpv() || isWebOsTv()) && <DeviceUpdates />}
+      {!usesAndroidMpv() && !isWebOsTv() && supportsInAppUpdates && (
         <Section
           title={t("Updates")}
           subtitle={t(
@@ -41,5 +47,26 @@ export function UpdatesPanel() {
         <BackupRow />
       </Section>
     </>
+  );
+}
+
+function DeviceUpdates() {
+  const t = useT();
+  const { label, description, action, activate, busy, update } = useDeviceUpdate();
+  return (
+    <Section title={t("Updates")}>
+      <SettingRow icon={<RotateCw size={20} />} label={label} desc={description}>
+        <button
+          className={ROW_ACTION}
+          type="button"
+          aria-disabled={busy}
+          onClick={() => void activate()}
+        >
+          {action}
+        </button>
+      </SettingRow>
+      {update && <DeviceReleaseQr update={update} />}
+      {usesAndroidMpv() && <SettingRow desktopOnly label={t("Modify installation")} />}
+    </Section>
   );
 }

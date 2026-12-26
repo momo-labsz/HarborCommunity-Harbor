@@ -1,6 +1,10 @@
+import { isMobilePhoneLayout, isTvBuild } from "@/lib/platform";
 import { libraryGroupHomeRows } from "@/lib/library-groups";
 import {
+  createContext,
+  memo,
   startTransition,
+  useContext,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -15,24 +19,32 @@ import { HeroCarousel, type Slide } from "@/components/hero-carousel";
 import { Profiled } from "@/components/profiled";
 import { isProfilerRunning, recordRender } from "@/lib/memory-profiler";
 import { CollectionsRow } from "@/components/collections-row";
-import { TmdbNudge } from "@/components/nudge";
+import { TmdbNudge, useTmdbNudgeShown } from "@/components/nudge";
+import { FloatingPageActions } from "@/components/floating-page-actions";
 import { Row, ScrollRootContext } from "@/components/row";
 import {
   applyHomeRowCustomization,
   effectiveOrder,
-  homeRowAddonLabel,
   leadWithUnplacedRows,
   resetHomeRows,
+  COLLECTIONS_ROW,
+  pinnedSpot,
+  STREAMING_ROW,
+  TOP10_ROW,
+  type PinnedSpot,
   type HomeRowCustomization,
 } from "@/lib/home-customization";
 import { useCustomLists } from "@/lib/custom-lists";
 import { useCollectionRowsForPage } from "@/lib/page-collection-rows";
 import { useHideAnimeRows, useHideAnimeSlides } from "@/lib/anime-hide";
-import { StreamingRail } from "@/components/streaming-rail";
 import { TopRankCard } from "@/components/top-rank-card";
+import { HARBOR_CHART_MIN, HarborRankCard } from "@/themes/harbor/harbor-rank-card";
+import { useHarborRows } from "@/themes/harbor/use-harbor-rows";
 import { setTop10Metas } from "@/lib/top10-set";
 import { fetchHeroFeed } from "@/lib/feed/hero-pool";
+import { subscribeInstalledAddons } from "@/lib/addon-store";
 import { hasTmdbProviderAddon, loadAddonRows, cachedUserAddons, type AddonRow } from "@/lib/addons";
+import { PAUSES_MS } from "@/lib/recent-failures";
 import { isAnimeRow } from "@/views/anime";
 import { buildArabicHomeRows } from "@/lib/arabic/home-rows";
 import { buildRussianHomeRows } from "@/lib/russian/home-rows";
@@ -48,19 +60,14 @@ import { anyProfileSharesStremioWith, useProfiles } from "@/lib/profiles";
 import { type Meta } from "@/lib/cinemeta";
 import { t, useT, useUiLanguage } from "@/lib/i18n";
 import { useSettings, type StreamingService } from "@/lib/settings";
+import { PosterScene } from "@/components/poster-scene";
 import { startupMarkOnce } from "@/lib/startup-trace";
 import { useContentDrag } from "@/lib/window-drag";
 import { trackEvent } from "@/lib/discover";
 import { publishResumeStates } from "@/lib/hover-preview/store";
 import { clearResume, readResumeEntry, saveResumeBatch } from "@/lib/resume";
 import { dismissCw, isCwDismissed, useCwDismissVersion } from "@/lib/cw-dismiss";
-import {
-  clearLocalCw,
-  listLocalCwMerged,
-  localCwSourceEnabled,
-  localCwVersion,
-  subscribeLocalCw,
-} from "@/lib/local-cw";
+import { clearLocalCw, listLocalCwMerged, localCwSourceEnabled } from "@/lib/local-cw";
 import {
   dismissManualWatched,
   manualWatchedLibraryItems,
@@ -71,7 +78,6 @@ import { repairLibraryNames } from "@/lib/stremio-repair";
 import { reconcileRemoteWatched } from "@/lib/stremio-watched-pull";
 import { isCorruptAnimeEntry } from "@/lib/anime-cw-repair";
 import { absorbCloudAnimeCw } from "@/lib/anime-cw-absorb";
-import { animeCwIdsVersion, subscribeAnimeCwIds } from "@/lib/anime-cw-ids";
 import {
   cwTitleKey,
   cwWarmIdentityKey,
@@ -112,9 +118,10 @@ import { useTrakt } from "@/lib/trakt/provider";
 import { buildTraktHomeRows } from "@/lib/trakt/home-rails";
 import { fetchWatchedKeySet } from "@/lib/trakt/history";
 import { peekTraktWatched } from "@/lib/trakt/watched-keys";
-import { recentlyPlayed, subscribePlayback, type WatchedSet } from "@/lib/playback-history";
+import { homeHistory } from "./home/home-history";
 import { collapseWatchedKeys, isTitleWatched } from "@/lib/watched-title";
 import { useWatchedFlagIds } from "@/lib/watched-flag";
+import { useStateOf } from "@/lib/use-state-of";
 import { useMovieWatchedIds } from "@/lib/movie-watched";
 import {
   detectAnimeForCw,
@@ -132,14 +139,12 @@ import {
 } from "@/lib/simkl/list-status";
 import { removeExternalCwItem, setExternalCwSources, useExternalCw } from "@/lib/feed/external-cw";
 import { useSimkl } from "@/lib/simkl/provider";
-import { useAnilist } from "@/lib/anilist/provider";
-import { loadAnilistWatchedMap } from "@/lib/anilist/watched-map";
-import { useLetterboxd } from "@/lib/stremboxd/provider";
-import { buildLetterboxdHomeRows } from "@/lib/stremboxd/home-rails";
+import { useAnilistWatchedMap } from "@/lib/anilist/use-watched-map";
 import { useMediaFavorites, type MediaEntry } from "@/lib/media-favorites";
 import { useLocalWatchlist } from "@/lib/local-watchlist";
-import { useScrollMemory, useHomeResetTick } from "@/lib/view";
+import { useScrollMemory, useHomeReset, useViewActions } from "@/lib/view";
 import { CustomizableRows, RowAddonTag } from "./home/customizable-rows";
+import { sceneHomeEnabled } from "@/lib/scene/scene-page";
 import { CustomizeBar } from "./home/customize-bar";
 import { CWSection } from "./home/cw-section";
 import { NewEpisodesSection } from "./home/new-episodes-section";
@@ -156,8 +161,11 @@ import {
   mergeRows,
 } from "./home/home-rows";
 import type { HomeRow } from "./home/home-types";
-import { mergeLoadedHomeRows } from "./home/merge-loaded-rows";
+import { addMissingRows, mergeLoadedHomeRows } from "./home/merge-loaded-rows";
 import { RowSkeleton } from "./home/row-skeleton";
+import { NothingCame } from "@/components/nothing-came";
+import { addonOnlyMetadata } from "@/lib/metadata-policy";
+import { usesBuiltInStyles } from "@/lib/theme";
 import { AddSourceModal } from "@/components/add-source-modal";
 import type { SourceRow } from "@/lib/custom-sources";
 
@@ -188,24 +196,97 @@ function unrepresentedCwItems(manual: LibraryItem[], pool: LibraryItem[]): Libra
 
 const NO_SEASONAL_ROWS: HomeRow[] = [];
 
-export function Home({
-  active = true,
-  onReady,
-  seasonalInvitation,
-  seasonalInvitationPlacement = "small",
-  seasonalRows = NO_SEASONAL_ROWS,
-}: {
+type BuiltRows = Awaited<ReturnType<typeof buildCinemetaRows>>;
+const NO_ROWS: BuiltRows = { rows: [], hero: [], heroRows: [], failed: 0, missing: 0 };
+const FAILED_ROWS: BuiltRows = { ...NO_ROWS, failed: 1, missing: 1 };
+/** When a Home that has nothing, or none of its own rows, is built again. */
+const REBUILD_AFTER_MS = [1500, 3000, 6000, ...PAUSES_MS];
+
+type HomeProps = {
   active?: boolean;
   onReady?: () => void;
   seasonalInvitation?: ReactNode;
   seasonalInvitationPlacement?: "small" | "below-hero";
   /** Rows a seasonal event adds to Home; they can be moved and hidden like any other row. */
   seasonalRows?: HomeRow[];
+};
+
+const HomeActive = createContext(true);
+
+export function Home({ active = true, ...props }: HomeProps) {
+  const scrollRef = useRef<HTMLElement>(null);
+  useScrollMemory("home", scrollRef, active, false, { rowsArriveLater: true });
+
+  // On TV useScrollMemory already handles the sidebar reset on moved pages.
+  const none = useRef<HTMLElement>(null);
+  useHomeReset(isTvBuild() ? none : scrollRef);
+
+  return (
+    <HomeActive.Provider value={active}>
+      <HomeContent {...props} scrollRef={scrollRef} />
+    </HomeActive.Provider>
+  );
+}
+
+// Parking Home should only switch its listeners and scroll handling, without
+// rebuilding the carousel and all the mounted rows behind the next page.
+function HomeActivity({
+  history,
+  heroReady,
+  onReady,
+  rebuildIfEmpty,
+  syncLibrary,
+}: {
+  history: ReturnType<typeof homeHistory>;
+  heroReady: boolean;
+  onReady?: () => void;
+  rebuildIfEmpty: () => void;
+  syncLibrary: (active: boolean) => void | (() => void);
 }) {
+  const active = useContext(HomeActive);
+  useLayoutEffect(() => history.setActive(active), [history, active]);
+  useEffect(() => {
+    if (!active || !heroReady) return;
+    startupMarkOnce("home.ready");
+    onReady?.();
+  }, [active, heroReady, onReady]);
+  useEffect(() => {
+    if (!active) return;
+
+    const onVisible = () => {
+      if (document.visibilityState === "visible") rebuildIfEmpty();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", rebuildIfEmpty);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", rebuildIfEmpty);
+    };
+  }, [active, rebuildIfEmpty]);
+
+  useEffect(() => syncLibrary(active), [active, syncLibrary]);
+  return null;
+}
+
+function HomeEditActions({ children, onLeave }: { children: ReactNode; onLeave: () => void }) {
+  const active = useContext(HomeActive);
+  return (
+    <FloatingPageActions onBack={active ? onLeave : undefined}>{children}</FloatingPageActions>
+  );
+}
+
+const HomeContent = memo(function HomeContent({
+  scrollRef,
+  onReady,
+  seasonalInvitation,
+  seasonalInvitationPlacement = "small",
+  seasonalRows = NO_SEASONAL_ROWS,
+}: Omit<HomeProps, "active"> & { scrollRef: React.RefObject<HTMLElement | null> }) {
   const selfStarted = isProfilerRunning() ? performance.now() : null;
   const { authKey, user } = useAuth();
   const { activeProfile, profiles } = useProfiles();
   const { settings, update } = useSettings();
+  const harborRows = useHarborRows();
   const isNuvioProvider = settings.accountProvider === "nuvio";
   const hideSharedCw =
     !isNuvioProvider &&
@@ -223,7 +304,6 @@ export function Home({
   const [russianRows, setRussianRows] = useState<HomeRow[]>([]);
   const [traktRows, setTraktRows] = useState<HomeRow[]>([]);
   const [simklRows, setSimklRows] = useState<HomeRow[]>([]);
-  const [letterboxdRows, setLetterboxdRows] = useState<HomeRow[]>([]);
   const externalCw = useExternalCw(
     isNuvioProvider ||
       (!hideSharedCw &&
@@ -249,11 +329,11 @@ export function Home({
   const [simklStatusMap, setSimklStatusMap] = useState<Map<string, WatchlistStatus>>(
     () => new Map(),
   );
-  const [anilistWatchedMap, setAnilistWatchedMap] = useState<Map<string, Set<string>>>(
-    () => new Map(),
+  const [history] = useState(homeHistory);
+  const { localWatched, localCwVer, animeIdsVersion } = useSyncExternalStore(
+    history.subscribe,
+    history.snapshot,
   );
-  const [localWatched, setLocalWatched] = useState<WatchedSet>(() => recentlyPlayed());
-  useEffect(() => subscribePlayback(() => setLocalWatched(recentlyPlayed())), []);
   const [heroPool, setHeroPool] = useState<Meta[]>([]);
   const [heroRows, setHeroRows] = useState<string[]>([]);
   const [heroReady, setHeroReady] = useState(false);
@@ -263,21 +343,14 @@ export function Home({
   useEffect(() => {
     if (heroReady) startupMarkOnce("home.hero-ready");
   }, [heroReady]);
-  useEffect(() => {
-    if (!active || !heroReady) return;
-    startupMarkOnce("home.ready");
-    onReady?.();
-  }, [active, heroReady, onReady]);
-  const [items, setItems] = useState<LibraryItem[]>([]);
+  const [items, setItems] = useStateOf<LibraryItem[]>(isNuvioProvider ? null : authKey, []);
   const cwVersion = useCwDismissVersion();
-  const animeIdsVersion = useSyncExternalStore(subscribeAnimeCwIds, animeCwIdsVersion);
   const [tmdbProvidedByAddon, setTmdbProvidedByAddon] = useState(false);
   const [addonsTick, setAddonsTick] = useState(0);
   const [buildTick, setBuildTick] = useState(0);
+  const [asked, setAsked] = useState<"waiting" | "came" | "failed">("waiting");
   const { isConnected: traktConnected, session: traktSession } = useTrakt();
   const { isConnected: simklConnected } = useSimkl();
-  const { isConnected: anilistConnected, session: anilistSession } = useAnilist();
-  const letterboxd = useLetterboxd();
   const rowsRef = useRef<HomeRow[]>([]);
   const loadingRef = useRef(new Map<string, NonNullable<HomeRow["fetcher"]>>());
   useEffect(() => {
@@ -291,7 +364,7 @@ export function Home({
     if (row.metas.length >= MAX_PER_ROW) return;
     loadingRef.current.set(rowKey, row.fetcher);
     const next = row.page + 1;
-    row
+    return row
       .fetcher(next)
       .then((more) => {
         setRows((rs) =>
@@ -316,64 +389,57 @@ export function Home({
       });
   }, []);
 
-  useEffect(() => {
-    const onAddonsChanged = () => setAddonsTick((t) => t + 1);
-    window.addEventListener("harbor:addons-changed", onAddonsChanged);
-    window.addEventListener("harbor:active-profile-changed", onAddonsChanged);
-    return () => {
-      window.removeEventListener("harbor:addons-changed", onAddonsChanged);
-      window.removeEventListener("harbor:active-profile-changed", onAddonsChanged);
-    };
-  }, []);
+  useEffect(() => subscribeInstalledAddons(() => setAddonsTick((t) => t + 1)), []);
 
   const buildRetryRef = useRef(0);
+  const builtTickRef = useRef(buildTick);
+  const rebuildIfEmpty = useCallback(() => {
+    if (rowsRef.current.length > 0) return;
+    buildRetryRef.current = 0;
+    setBuildTick((n) => n + 1);
+  }, []);
   useEffect(() => {
     let cancelled = false;
     let retryTimer: number | null = null;
+    // While Home tries again by itself, what it says stays. Another account or source loads anew.
+    if (builtTickRef.current === buildTick) setAsked("waiting");
+    builtTickRef.current = buildTick;
     (async () => {
       startupMarkOnce("home.build-start");
       const isClassic = settings.homeMode === "classic";
 
-      let built: { rows: HomeRow[]; hero: Meta[]; heroRows?: string[]; failed?: number } = {
-        rows: [],
-        hero: [],
-      };
-      if (!isClassic) {
-        built = settings.tmdbKey
-          ? await buildTmdbRows(settings).catch(() => ({
-              rows: [] as HomeRow[],
-              hero: [] as Meta[],
-              failed: 1,
-            }))
-          : await buildCinemetaRows().catch(() => ({
-              rows: [] as HomeRow[],
-              hero: [] as Meta[],
-              failed: 1,
-            }));
-        if (built.rows.length === 0) {
-          built = await buildCinemetaRows().catch(() => ({
-            rows: [] as HomeRow[],
-            hero: [] as Meta[],
-            failed: 1,
-          }));
-        }
+      let source: () => Promise<BuiltRows> = isClassic
+        ? async () => NO_ROWS
+        : settings.tmdbKey
+          ? () => buildTmdbRows(settings)
+          : buildCinemetaRows;
+      let built = await source().catch(() => FAILED_ROWS);
+      if (!isClassic && built.rows.length === 0) {
+        source = buildCinemetaRows;
+        built = await source().catch(() => FAILED_ROWS);
       }
       if (cancelled) return;
       startupMarkOnce("home.build-done");
       startupMarkOnce("home.data-ready");
-      let degraded = (built.failed ?? 0) > 0;
-      const commitRows = (next: HomeRow[]) =>
-        startTransition(() =>
+      const ownMissing = built.rows.length === 0 && built.missing > 0;
+      let degraded = built.failed > 0 || ownMissing;
+      const commitRows = (next: HomeRow[]) => {
+        const commit = () =>
           setRows((prev) =>
             degraded && next.length === 0 && prev.length > 0
               ? prev
               : mergeLoadedHomeRows(prev, next),
-          ),
-        );
-      commitRows(mergeRows(built.rows, []));
+          );
+        // On the TV the first transition can starve behind hero and badge
+        // updates for several seconds. Mount the primary rows alongside the
+        // hero so the scene doesn't paint a temporary set of lower shelves.
+        if (sceneHomeEnabled() && !rowsRef.current.length && next.length) commit();
+        else startTransition(commit);
+      };
+      if (built.rows.length) commitRows(mergeRows(built.rows, []));
       if (!degraded || built.hero.length > 0) {
         setHeroPool(built.hero);
-        setHeroRows(built.heroRows ?? []);
+        setHeroRows(built.heroRows);
       }
       setHeroReady(true);
       if (settings.heroFeed && settings.heroFeed !== "classic") {
@@ -385,43 +451,48 @@ export function Home({
       }
 
       const dedupRows = isClassic ? false : !settings.homeShowAllAddonRows;
-      const addons = await loadAddonRows(authKey, {
-        dedup: dedupRows,
-        onFailed: (n) => {
-          if (n > 0) degraded = true;
-        },
-      }).catch(() => {
-        degraded = true;
-        return [] as AddonRow[];
-      });
+      let unanswered = 0;
+      const withAddons = async (own: HomeRow[]) => {
+        const addons = await loadAddonRows(authKey, {
+          dedup: dedupRows,
+          onFailed: (n) => {
+            unanswered = n;
+          },
+        }).catch(() => {
+          unanswered = 1;
+          return [] as AddonRow[];
+        });
+        const classicSource = settings.classicCatalogSource;
+        const classicFiltered =
+          classicSource === "all"
+            ? addons
+            : classicSource === "nuvio"
+              ? addons.filter((a) => {
+                  const o = resolveAddonOrigin(a.more?.base || a.key);
+                  return o === "nuvio" || o === "both";
+                })
+              : addons.filter((a) => {
+                  const o = resolveAddonOrigin(a.more?.base || a.key);
+                  return o === "stremio" || o === "both";
+                });
+        const usable = isClassic
+          ? classicFiltered
+          : addons.filter((a) => !isAnimeRow(a) && !isStreamingServiceRow(a.name));
+        return mergeRows(own, usable, { dedup: dedupRows });
+      };
+      const nextRows = await withAddons(built.rows);
       if (cancelled) return;
-      const classicSource = settings.classicCatalogSource;
-      const classicFiltered =
-        classicSource === "all"
-          ? addons
-          : classicSource === "nuvio"
-            ? addons.filter((a) => {
-                const o = resolveAddonOrigin(a.more?.base || a.key);
-                return o === "nuvio" || o === "both";
-              })
-            : addons.filter((a) => {
-                const o = resolveAddonOrigin(a.more?.base || a.key);
-                return o === "stremio" || o === "both";
-              });
-      const usable = isClassic
-        ? classicFiltered
-        : addons.filter((a) => !isAnimeRow(a) && !isStreamingServiceRow(a.name));
-      const nextRows = mergeRows(built.rows, usable, { dedup: dedupRows });
-      startTransition(() => {
-        commitRows(nextRows);
-      });
-      const halfMissing = nextRows.length === 0 || (!isClassic && built.rows.length === 0);
+      if (unanswered > 0) degraded = true;
+      const nothing = nextRows.length === 0 && degraded && !addonOnlyMetadata();
+      commitRows(nextRows);
+      startTransition(() => setAsked(nothing ? "failed" : "came"));
+      const halfMissing = nextRows.length === 0 || ownMissing;
       if (!degraded || !halfMissing) {
         buildRetryRef.current = 0;
-      } else if (buildRetryRef.current < 3) {
-        const attempt = buildRetryRef.current;
-        buildRetryRef.current = attempt + 1;
-        retryTimer = window.setTimeout(() => setBuildTick((n) => n + 1), 1500 * 2 ** attempt);
+      } else if (buildRetryRef.current < REBUILD_AFTER_MS.length) {
+        const pause = REBUILD_AFTER_MS[buildRetryRef.current];
+        buildRetryRef.current += 1;
+        retryTimer = window.setTimeout(() => setBuildTick((n) => n + 1), pause);
       }
 
       if (authKey) {
@@ -429,7 +500,27 @@ export function Home({
         if (cancelled) return;
         setTmdbProvidedByAddon(hasTmdbProviderAddon(installed));
       }
-    })().catch(console.error);
+      if (halfMissing) return;
+      // One source that sleeps now would otherwise be missing until Harbor is closed.
+      let own = built;
+      for (const pause of PAUSES_MS) {
+        const ownWhole = own.failed === 0 && own.missing === 0;
+        if (ownWhole && unanswered === 0) return;
+        await new Promise((done) => {
+          retryTimer = window.setTimeout(done, pause);
+        });
+        if (!ownWhole) {
+          const again = await source().catch(() => FAILED_ROWS);
+          own = { ...again, rows: addMissingRows(own.rows, again.rows) };
+        }
+        const late = await withAddons(own.rows);
+        if (cancelled) return;
+        startTransition(() => setRows((prev) => addMissingRows(prev, late)));
+      }
+    })().catch((error) => {
+      console.error(error);
+      if (!cancelled) setAsked("failed");
+    });
     return () => {
       cancelled = true;
       if (retryTimer != null) window.clearTimeout(retryTimer);
@@ -446,24 +537,6 @@ export function Home({
     addonsTick,
     buildTick,
   ]);
-
-  useEffect(() => {
-    if (!active) return;
-    const rebuildIfEmpty = () => {
-      if (rowsRef.current.length > 0) return;
-      buildRetryRef.current = 0;
-      setBuildTick((n) => n + 1);
-    };
-    const onVisible = () => {
-      if (document.visibilityState === "visible") rebuildIfEmpty();
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    window.addEventListener("online", rebuildIfEmpty);
-    return () => {
-      document.removeEventListener("visibilitychange", onVisible);
-      window.removeEventListener("online", rebuildIfEmpty);
-    };
-  }, [active]);
 
   useEffect(() => {
     if (settings.hideContent.anime || settings.homeMode === "classic") {
@@ -582,144 +655,104 @@ export function Home({
     };
   }, [simklConnected]);
 
-  useEffect(() => {
-    if (!letterboxd.isActive) {
-      setLetterboxdRows([]);
-      return;
-    }
-    if (letterboxd.mode === "full" && !letterboxd.session) {
-      setLetterboxdRows([]);
-      return;
-    }
-    if (letterboxd.mode === "public" && !letterboxd.configSegment) {
-      setLetterboxdRows([]);
-      return;
-    }
-    let cancelled = false;
-    buildLetterboxdHomeRows({
-      configSegment: letterboxd.configSegment,
-      selectedCatalogs: letterboxd.selectedCatalogs,
-      hiddenCatalogs: letterboxd.hiddenCatalogs,
-      catalogOrder: letterboxd.catalogOrder,
-      session: letterboxd.session,
-      listRefs: letterboxd.listRefs,
-    })
-      .then((rs) => {
-        if (!cancelled) setLetterboxdRows(rs);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    letterboxd.isActive,
-    letterboxd.mode,
-    letterboxd.configSegment,
-    letterboxd.selectedCatalogs,
-    letterboxd.hiddenCatalogs,
-    letterboxd.catalogOrder,
-    letterboxd.session,
-    letterboxd.listRefs,
-  ]);
-
   const trackedRef = useRef<Set<string>>(new Set());
-  useEffect(() => {
-    if (isNuvioProvider || !authKey) {
-      setItems([]);
-      return;
-    }
-    let cancelled = false;
-    const load = () => {
-      libraryIfChanged(authKey)
-        .then((libItems) => {
-          if (cancelled) return;
-          const view = libItems.some(isCorruptAnimeEntry)
-            ? libItems.filter((i) => !isCorruptAnimeEntry(i))
-            : libItems;
-          setItems(view);
-          if (!hideSharedCw && !isNuvioProvider) absorbCloudAnimeCw(view);
-          if (!isNuvioProvider) reconcileRemoteWatched(view);
-          const importKey = `harbor.discover.libImported.${user?._id ?? "anon"}`;
-          let importedSince = 0;
-          try {
-            importedSince = Number(localStorage.getItem(importKey) ?? 0) || 0;
-          } catch {}
-          const resumeEntries: {
-            id: string;
-            ms: number;
-            season?: number;
-            episode?: number;
-            t?: number;
-          }[] = [];
-          for (const i of libItems) {
-            const rawMt = i._mtime as unknown;
-            const mt = typeof rawMt === "number" ? rawMt : Date.parse(String(rawMt ?? ""));
-            // A dismissed card must not get its resume re-created from a library
-            // timestamp; genuine progress is already visible to isCwDismissed.
-            if (i.state?.timeOffset && i.state.timeOffset > 0 && !isCwDismissed(i)) {
-              const vid = i.state.video_id ?? "";
-              const kitsuThreeSeg =
-                /^(kitsu|mal|anilist|anidb):/.test(i._id) && vid.split(":").length === 3;
-              const se = kitsuThreeSeg ? null : episodeFromVideoId(i.state.video_id);
-              const s = i.state.season ?? (kitsuThreeSeg ? 1 : se?.season);
-              const e =
-                i.state.episode ?? (kitsuThreeSeg ? Number(vid.split(":")[2]) : se?.episode);
-              const local = readResumeEntry(i._id, s, e);
-              if (!local || (Number.isFinite(mt) && mt > local.t)) {
-                resumeEntries.push({
-                  id: i._id,
-                  ms: i.state.timeOffset,
-                  season: s,
-                  episode: e,
-                  t: Number.isFinite(mt) ? mt : undefined,
-                });
+  const syncLibrary = useCallback(
+    (active: boolean) => {
+      if (isNuvioProvider || !authKey) return;
+      let cancelled = false;
+      const load = () => {
+        libraryIfChanged(authKey)
+          .then((libItems) => {
+            if (cancelled) return;
+            const view = libItems.some(isCorruptAnimeEntry)
+              ? libItems.filter((i) => !isCorruptAnimeEntry(i))
+              : libItems;
+            setItems(view);
+            if (!hideSharedCw && !isNuvioProvider) absorbCloudAnimeCw(view);
+            if (!isNuvioProvider) reconcileRemoteWatched(view);
+            const importKey = `harbor.discover.libImported.${user?._id ?? "anon"}`;
+            let importedSince = 0;
+            try {
+              importedSince = Number(localStorage.getItem(importKey) ?? 0) || 0;
+            } catch {}
+            const resumeEntries: {
+              id: string;
+              ms: number;
+              season?: number;
+              episode?: number;
+              t?: number;
+            }[] = [];
+            for (const i of libItems) {
+              const rawMt = i._mtime as unknown;
+              const mt = typeof rawMt === "number" ? rawMt : Date.parse(String(rawMt ?? ""));
+              // A dismissed card must not get its resume re-created from a library
+              // timestamp; genuine progress is already visible to isCwDismissed.
+              if (i.state?.timeOffset && i.state.timeOffset > 0 && !isCwDismissed(i)) {
+                const vid = i.state.video_id ?? "";
+                const kitsuThreeSeg =
+                  /^(kitsu|mal|anilist|anidb):/.test(i._id) && vid.split(":").length === 3;
+                const se = kitsuThreeSeg ? null : episodeFromVideoId(i.state.video_id);
+                const s = i.state.season ?? (kitsuThreeSeg ? 1 : se?.season);
+                const e =
+                  i.state.episode ?? (kitsuThreeSeg ? Number(vid.split(":")[2]) : se?.episode);
+                const local = readResumeEntry(i._id, s, e);
+                if (!local || (Number.isFinite(mt) && mt > local.t)) {
+                  resumeEntries.push({
+                    id: i._id,
+                    ms: i.state.timeOffset,
+                    season: s,
+                    episode: e,
+                    t: Number.isFinite(mt) ? mt : undefined,
+                  });
+                }
               }
+              if ((i.removed && !i.temp) || trackedRef.current.has(i._id)) continue;
+              trackedRef.current.add(i._id);
+              if (!Number.isFinite(mt) || Date.now() - mt > 14 * 864e5) continue;
+              if (importedSince > 0 && mt <= importedSince) continue;
+              const offset = i.state?.timeOffset ?? 0;
+              const duration = i.state?.duration ?? 0;
+              const progress = duration > 0 ? offset / duration : 0;
+              const flagged = (i.state?.flaggedWatched ?? 0) > 0;
+              if (flagged || progress > 0.85) trackEvent(i._id, "watched", undefined, mt);
+              else if (progress > 0.05) trackEvent(i._id, "play", undefined, mt);
+              else if (!i.temp) trackEvent(i._id, "watchlist", undefined, mt);
             }
-            if ((i.removed && !i.temp) || trackedRef.current.has(i._id)) continue;
-            trackedRef.current.add(i._id);
-            if (!Number.isFinite(mt) || Date.now() - mt > 14 * 864e5) continue;
-            if (importedSince > 0 && mt <= importedSince) continue;
-            const offset = i.state?.timeOffset ?? 0;
-            const duration = i.state?.duration ?? 0;
-            const progress = duration > 0 ? offset / duration : 0;
-            const flagged = (i.state?.flaggedWatched ?? 0) > 0;
-            if (flagged || progress > 0.85) trackEvent(i._id, "watched", undefined, mt);
-            else if (progress > 0.05) trackEvent(i._id, "play", undefined, mt);
-            else if (!i.temp) trackEvent(i._id, "watchlist", undefined, mt);
-          }
-          saveResumeBatch(resumeEntries);
-          try {
-            localStorage.setItem(importKey, String(Date.now()));
-          } catch {}
-          void repairLibraryNames(authKey, libItems, user?._id ?? "", settings.tmdbKey);
-        })
-        .catch(console.error);
-    };
-    load();
-    if (active) {
-      let debounce: number | null = null;
-      const refresh = () => {
-        if (document.visibilityState !== "visible" || debounce != null) return;
-        debounce = window.setTimeout(() => {
-          debounce = null;
-          load();
-        }, 600);
+            saveResumeBatch(resumeEntries);
+            try {
+              localStorage.setItem(importKey, String(Date.now()));
+            } catch {}
+            void repairLibraryNames(authKey, libItems, user?._id ?? "", settings.tmdbKey);
+          })
+          .catch(console.error);
       };
-      window.addEventListener("focus", refresh);
-      document.addEventListener("visibilitychange", refresh);
-      const poll = window.setInterval(refresh, 30000);
+      load();
+      if (active) {
+        let debounce: number | null = null;
+        const refresh = () => {
+          if (document.visibilityState !== "visible" || debounce != null) return;
+          debounce = window.setTimeout(() => {
+            debounce = null;
+            load();
+          }, 600);
+        };
+        window.addEventListener("focus", refresh);
+        document.addEventListener("visibilitychange", refresh);
+        const poll = window.setInterval(refresh, 30000);
+        return () => {
+          cancelled = true;
+          if (debounce != null) window.clearTimeout(debounce);
+          window.removeEventListener("focus", refresh);
+          document.removeEventListener("visibilitychange", refresh);
+          window.clearInterval(poll);
+        };
+      }
       return () => {
         cancelled = true;
-        if (debounce != null) window.clearTimeout(debounce);
-        window.removeEventListener("focus", refresh);
-        document.removeEventListener("visibilitychange", refresh);
-        window.clearInterval(poll);
       };
-    }
-    return () => {
-      cancelled = true;
-    };
-  }, [authKey, active, hideSharedCw, isNuvioProvider]);
+    },
+    [authKey, hideSharedCw, isNuvioProvider, setItems, user?._id, settings.tmdbKey],
+  );
 
   const [nuvioProfileSwitching, setNuvioProfileSwitching] = useState(false);
   useEffect(() => {
@@ -739,7 +772,6 @@ export function Home({
     };
   }, []);
 
-  const localCwVer = useSyncExternalStore(subscribeLocalCw, localCwVersion);
   const manualWatchedVer = useSyncExternalStore(subscribeManualWatched, manualWatchedVersion);
   const animeDetectVer = useDetectedAnimeVersion();
   const stremioWatchedIds = useMemo(() => {
@@ -1021,39 +1053,10 @@ export function Home({
     hideSharedCw,
   ]);
   const anilistCwIds = useMemo(
-    () =>
-      [
-        ...new Set(
-          continueWatching.filter((i) => /^(kitsu|mal|anilist):/.test(i._id)).map((i) => i._id),
-        ),
-      ].sort(),
+    () => continueWatching.filter((i) => /^(kitsu|mal|anilist):/.test(i._id)).map((i) => i._id),
     [continueWatching],
   );
-  const anilistCwIdsKey = anilistCwIds.join("|");
-  useEffect(() => {
-    if (!anilistConnected) {
-      setAnilistWatchedMap((prev) => (prev.size ? new Map() : prev));
-      return;
-    }
-    let cancelled = false;
-    loadAnilistWatchedMap(anilistCwIds)
-      .then((m) => {
-        if (cancelled) return;
-        setAnilistWatchedMap((prev) => {
-          if (prev.size !== m.size) return m;
-          for (const [id, watched] of m) {
-            const old = prev.get(id);
-            if (!old || old.size !== watched.size) return m;
-            for (const episode of watched) if (!old.has(episode)) return m;
-          }
-          return prev;
-        });
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [anilistConnected, anilistCwIdsKey, anilistSession]);
+  const anilistWatchedMap = useAnilistWatchedMap(anilistCwIds);
 
   const cwProgressPool = useMemo(
     () => [...items, ...localCwItems, ...externalCw],
@@ -1237,7 +1240,6 @@ export function Home({
       ...personalRows,
       ...traktRows,
       ...simklRows,
-      ...letterboxdRows,
       ...rows,
       ...animeRows,
     ];
@@ -1249,7 +1251,6 @@ export function Home({
     personalRows,
     traktRows,
     simklRows,
-    letterboxdRows,
     rows,
     animeRows,
   ]);
@@ -1342,25 +1343,12 @@ export function Home({
     return out;
   }, [heroPool, heroSourceRow, heroRows, rows, settings.hideWatchedInHero, heroWatched]);
 
-  const scrollRef = useRef<HTMLElement>(null);
-  const [scrollEl, setScrollEl] = useState<HTMLElement | null>(null);
-  const scrollCb = useCallback((el: HTMLElement | null) => {
-    (scrollRef as { current: HTMLElement | null }).current = el;
-    setScrollEl(el);
-  }, []);
-  useScrollMemory("home", scrollRef, active);
-
-  const homeResetTick = useHomeResetTick();
-  useEffect(() => {
-    scrollRef.current?.scrollTo({ top: 0, behavior: "auto" });
-  }, [homeResetTick]);
-
   const shownRows = useHideAnimeRows(rows);
   const shownHeroSlides = useHideAnimeSlides(heroSlides);
   const showHero = !heroReady || shownHeroSlides.length > 0 || editMode;
-  const tmdbNudgePosition = showHero
-    ? "pointer-events-none absolute inset-x-0 top-0 z-30"
-    : "relative z-30";
+  const mobilePreview = isMobilePhoneLayout();
+  const { openGrid } = useViewActions();
+  const tmdbNudge = useTmdbNudgeShown(tmdbProvidedByAddon || settings.homeMode === "classic");
 
   const displayed = useMemo(() => {
     const FIRST_PAGE = 20;
@@ -1494,7 +1482,6 @@ export function Home({
       ...personalRows,
       ...traktRows,
       ...simklRows,
-      ...letterboxdRows,
       ...restRows,
       ...animeRows,
     ],
@@ -1508,12 +1495,122 @@ export function Home({
       personalRows,
       traktRows,
       simklRows,
-      letterboxdRows,
       restRows,
       animeRows,
     ],
   );
   const shownFilterableRows = useHideAnimeRows(filterableRows);
+  const enabledServices = useMemo(
+    () =>
+      settings.tmdbKey
+        ? (Object.keys(settings.streaming) as StreamingService[]).filter(
+            (s) => settings.streaming[s],
+          )
+        : [],
+    [settings.tmdbKey, settings.streaming],
+  );
+  const streamingRow = useMemo<HomeRow | null>(
+    () =>
+      settings.homeMode === "classic" || enabledServices.length === 0
+        ? null
+        : {
+            key: STREAMING_ROW,
+            type: "movie",
+            name: "Your Streaming",
+            metas: [],
+            page: 1,
+            hasMore: false,
+            noDedup: true,
+            services: enabledServices,
+          },
+    [settings.homeMode, enabledServices],
+  );
+  const top10AddonName = shownRows[0]?.addonName;
+  const top10ViewAllTitle = t(displayed.top10Title);
+  const top10Row = useMemo<HomeRow | null>(
+    () =>
+      settings.homeMode === "classic" || top10.length < 10
+        ? null
+        : {
+            key: TOP10_ROW,
+            type: "movie",
+            name: top10Title,
+            addonName: top10AddonName,
+            metas: [],
+            page: 1,
+            hasMore: false,
+            noDedup: true,
+            block: (title, addonLabel) => (
+              <Row
+                title={title}
+                titleExtra={<RowAddonTag label={addonLabel} />}
+                min={mobilePreview ? 118 : harborRows ? HARBOR_CHART_MIN : 180}
+                shape="rank"
+                scrollKey="home:top10"
+                onViewAll={
+                  mobilePreview
+                    ? () =>
+                        openGrid({
+                          title: top10ViewAllTitle,
+                          fetcher: async () => [],
+                          initial: top10,
+                        })
+                    : undefined
+                }
+              >
+                {top10.map((m, i) =>
+                  harborRows ? (
+                    <HarborRankCard key={m.id} meta={m} place={i + 1} />
+                  ) : (
+                    <TopRankCard key={m.id} meta={m} rank={i + 1} />
+                  ),
+                )}
+              </Row>
+            ),
+          },
+    [
+      settings.homeMode,
+      top10,
+      top10Title,
+      top10AddonName,
+      top10ViewAllTitle,
+      mobilePreview,
+      harborRows,
+      openGrid,
+    ],
+  );
+  const collectionsRow = useMemo<HomeRow | null>(
+    () =>
+      settings.homeMode === "classic" || !settings.tmdbKey
+        ? null
+        : {
+            key: COLLECTIONS_ROW,
+            type: "movie",
+            name: "Collections",
+            metas: [],
+            page: 1,
+            hasMore: false,
+            noDedup: true,
+            block: (title) => (
+              <Profiled id="home.collections">
+                <CollectionsRow title={title} />
+              </Profiled>
+            ),
+          },
+    [settings.homeMode, settings.tmdbKey],
+  );
+  const pinnedBlocks = useMemo(
+    () => [streamingRow, top10Row, collectionsRow].filter((row) => row !== null),
+    [streamingRow, top10Row, collectionsRow],
+  );
+  const placedOrder = settings.homeRows.order;
+  const unmovedAbove = useMemo(
+    () =>
+      pinnedBlocks
+        .map((row) => row.key)
+        .filter((key) => !placedOrder.includes(key) && pinnedSpot(key, mobilePreview) === "above"),
+    [pinnedBlocks, placedOrder, mobilePreview],
+  );
   const allCustomizableRows = useMemo(
     () => [
       ...libraryGroupHomeRows(settings.libraryGroups, settings.libraryGroupSections).map((row) => ({
@@ -1527,9 +1624,17 @@ export function Home({
         noDedup: true,
       })),
       ...sourceRows,
+      ...pinnedBlocks.filter((row) => placedOrder.includes(row.key)),
       ...shownFilterableRows,
     ],
-    [sourceRows, shownFilterableRows, settings.libraryGroups, settings.libraryGroupSections],
+    [
+      sourceRows,
+      pinnedBlocks,
+      placedOrder,
+      shownFilterableRows,
+      settings.libraryGroups,
+      settings.libraryGroupSections,
+    ],
   );
   const visibleRows = useMemo(
     () => applyHomeRowCustomization(allCustomizableRows, homeRowsCustom, false),
@@ -1562,20 +1667,32 @@ export function Home({
     handleSaveCustomSources,
     handleDeleteCustomSource,
     handleEditFolderImages,
-  } = useHomeRowEdits({ leadRows: seasonalRows, rows: editRows });
-
-  const enabledServices = useMemo(
-    () =>
-      settings.tmdbKey
-        ? (Object.keys(settings.streaming) as StreamingService[]).filter(
-            (s) => settings.streaming[s],
-          )
-        : [],
-    [settings.tmdbKey, settings.streaming],
-  );
+  } = useHomeRowEdits({
+    leadRows: seasonalRows,
+    rows: editRows,
+    phone: mobilePreview,
+    unmoved: unmovedAbove,
+  });
 
   const cwHidden = homeRowsCustom.hidden.includes("cw");
   const cwTop = !!homeRowsCustom.cwTop;
+  const noRows = [rows, traktRows, simklRows, animeRows, arabicRows, russianRows].every(
+    (list) => list.length === 0,
+  );
+  const heroShown =
+    settings.homeMode !== "classic" && !homeRowsCustom.hidden.includes("hero") && showHero;
+  const nudgeOnHero = tmdbNudge && heroShown && !cwTop && !mobilePreview;
+  const seasonalCorner = (position: string) =>
+    seasonalInvitation &&
+    seasonalInvitationPlacement === "small" && (
+      <div
+        data-hero-overlay-slot="seasonal"
+        data-tv-hero-zone
+        className={`pointer-events-none z-20 flex w-[min(360px,42%)] justify-end [&>*]:pointer-events-auto ${position}`}
+      >
+        {seasonalInvitation}
+      </div>
+    );
 
   useLayoutEffect(() => {
     if (cwHidden || nuvioProfileSwitching) return;
@@ -1641,6 +1758,7 @@ export function Home({
               signedIn={isNuvioProvider ? isNuvioProviderActive() && isNuvioSignedIn() : !!authKey}
               isNuvio={isNuvioProvider}
               items={cwItems}
+              animeIdsVersion={animeIdsVersion}
               watchedSet={traktWatched}
               onDismiss={onDismissCw}
               onCopyCw={copyCurrentCw}
@@ -1658,23 +1776,70 @@ export function Home({
       </div>
     );
 
+  const showContinueWatchingFirst =
+    !mobilePreview || cwTop || editMode || cwItems.length > 0 || newEpisodes.length > 0;
+  const unmovedBlocks = useMemo(() => {
+    const at = (spot: PinnedSpot) =>
+      applyHomeRowCustomization(
+        pinnedBlocks.filter(
+          (row) => !placedOrder.includes(row.key) && pinnedSpot(row.key, mobilePreview) === spot,
+        ),
+        homeRowsCustom,
+        editMode,
+      );
+    return { above: at("above"), below: at("below") };
+  }, [pinnedBlocks, placedOrder, mobilePreview, homeRowsCustom, editMode]);
+
+  const rowProps = {
+    editMode,
+    customization: homeRowsCustom,
+    orderKeys,
+    unmoved: unmovedAbove,
+    onMove: handleMove,
+    onToggleHidden: handleToggleHidden,
+    onRename: handleRename,
+    onToggleNumerals: handleToggleNumerals,
+    onToggleHero: handleToggleHero,
+    onLoadMore: loadMore,
+    onDeleteCustomSource: handleDeleteCustomSource,
+    onEditFolderImages: handleEditFolderImages,
+    hideWatched: settings.hideWatchedInCatalogs,
+    watchedSet: traktWatched,
+    localWatched,
+    stremioWatched: stremioWatchedIds,
+    homeLanguages: settings.homeLanguages,
+  };
+
   if (selfStarted !== null)
     recordRender("home.self-calculation-attempt", performance.now() - selfStarted);
   return (
     <main
-      ref={scrollCb}
+      ref={scrollRef}
+      data-home-page
+      data-catalog-page={sceneHomeEnabled() || undefined}
       className="flex-1 overflow-y-auto overflow-x-hidden px-5 pt-24 pb-14 sm:px-8 lg:px-12 lg:pt-28"
     >
-      <ScrollRootContext.Provider value={scrollEl}>
-        <div {...contentDrag} className="relative flex flex-col gap-12">
-          <div className={tmdbNudgePosition}>
-            <div className="pointer-events-auto">
-              <TmdbNudge suppress={tmdbProvidedByAddon || settings.homeMode === "classic"} />
+      <ScrollRootContext.Provider value={scrollRef}>
+        <div
+          {...contentDrag}
+          className={`relative flex flex-col ${mobilePreview ? "gap-6" : "gap-12"}`}
+        >
+          {!editMode && <PosterScene />}
+          {tmdbNudge && (
+            <div
+              className={
+                nudgeOnHero ? "pointer-events-none absolute inset-x-0 top-0 z-30" : "relative z-30"
+              }
+            >
+              <div className="pointer-events-auto">
+                <TmdbNudge />
+              </div>
+              {nudgeOnHero && seasonalCorner("ms-auto me-5 mt-3")}
             </div>
-          </div>
+          )}
           {editMode && (
-            <div className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4">
-              <div className="pointer-events-auto rounded-xl border border-edge-soft bg-canvas/95 px-3 py-2 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.75)] backdrop-blur-md">
+            <HomeEditActions onLeave={() => setEditMode(false)}>
+              <div className="pointer-events-auto max-w-full rounded-xl border border-edge-soft bg-canvas/95 px-3 py-2 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.75)] backdrop-blur-md">
                 <CustomizeBar
                   editMode={editMode}
                   customization={homeRowsCustom}
@@ -1689,55 +1854,47 @@ export function Home({
                   onToggleAddonNames={handleToggleAddonNames}
                 />
               </div>
-            </div>
+            </HomeEditActions>
           )}
           {cwTop && cwBlock}
-          {settings.homeMode !== "classic" &&
-            !homeRowsCustom.hidden.includes("hero") &&
-            showHero && (
-              <div
-                data-scroll-anchor="hero"
-                data-tv-hero-zone
-                className={`relative ${heroFull ? `${cwTop ? "" : "-mt-24 lg:-mt-28"} -mb-12 harbor-hero-full` : ""}`}
-              >
-                {editMode && (
-                  <PinnedRowControls
-                    label={t("Featured hero")}
-                    hidden={false}
-                    onToggleHidden={() => handleToggleHidden("hero")}
+          {heroShown && (
+            <div
+              data-scroll-anchor="hero"
+              data-tv-hero-zone
+              className={`relative ${heroFull && !mobilePreview ? `${cwTop ? "" : "-mt-24 lg:-mt-28"} -mb-12 harbor-hero-full` : ""}`}
+            >
+              {editMode && (
+                <PinnedRowControls
+                  label={t("Featured hero")}
+                  hidden={false}
+                  onToggleHidden={() => handleToggleHidden("hero")}
+                />
+              )}
+              <Profiled id="home.hero">
+                <HeroCarousel
+                  slides={shownHeroSlides}
+                  full={heroFull && !mobilePreview}
+                  compact={mobilePreview}
+                  fullQuality={settings.heroFullQuality}
+                  playTrailers={settings.heroTrailers}
+                  bottomAlign
+                  playSquare={!!homeRowsCustom.playButtonSquare}
+                  moreInfo={!!homeRowsCustom.secondaryMoreInfo}
+                />
+              </Profiled>
+              {!mobilePreview && !editMode && (
+                <div className="pointer-events-none absolute -bottom-3 end-5 z-20 flex justify-end [&>*]:pointer-events-auto">
+                  <CustomizeBar
+                    editMode={editMode}
+                    customization={homeRowsCustom}
+                    onToggleEdit={() => setEditMode((v) => !v)}
+                    onReset={() => mutateHomeRows(resetHomeRows())}
                   />
-                )}
-                <Profiled id="home.hero">
-                  <HeroCarousel
-                    slides={shownHeroSlides}
-                    full={heroFull}
-                    fullQuality={settings.heroFullQuality}
-                    playTrailers={settings.heroTrailers}
-                    bottomAlign
-                    playSquare={!!homeRowsCustom.playButtonSquare}
-                    moreInfo={!!homeRowsCustom.secondaryMoreInfo}
-                  />
-                </Profiled>
-                {!editMode && (
-                  <div className="pointer-events-none absolute -bottom-3 end-5 z-20 flex justify-end [&>*]:pointer-events-auto">
-                    <CustomizeBar
-                      editMode={editMode}
-                      customization={homeRowsCustom}
-                      onToggleEdit={() => setEditMode((v) => !v)}
-                      onReset={() => mutateHomeRows(resetHomeRows())}
-                    />
-                  </div>
-                )}
-                {seasonalInvitation && seasonalInvitationPlacement === "small" && (
-                  <div
-                    data-hero-overlay-slot="seasonal"
-                    className="pointer-events-none absolute end-5 top-5 z-20 flex w-[min(360px,42%)] justify-end [&>*]:pointer-events-auto"
-                  >
-                    {seasonalInvitation}
-                  </div>
-                )}
-              </div>
-            )}
+                </div>
+              )}
+              {!mobilePreview && !nudgeOnHero && seasonalCorner("absolute end-5 top-5")}
+            </div>
+          )}
           {editMode && homeRowsCustom.hidden.includes("hero") && (
             <PinnedRowControls
               label={t("Featured hero")}
@@ -1745,7 +1902,8 @@ export function Home({
               onToggleHidden={() => handleToggleHidden("hero")}
             />
           )}
-          {!editMode &&
+          {!mobilePreview &&
+            !editMode &&
             settings.homeMode !== "classic" &&
             homeRowsCustom.hidden.includes("hero") && (
               <div className="pointer-events-none absolute end-5 top-0 z-20 [&>*]:pointer-events-auto">
@@ -1757,119 +1915,55 @@ export function Home({
                 />
               </div>
             )}
-          {(seasonalInvitationPlacement === "below-hero" ||
-            settings.homeMode === "classic" ||
-            homeRowsCustom.hidden.includes("hero") ||
-            !showHero) &&
+          {(mobilePreview || seasonalInvitationPlacement === "below-hero" || !heroShown) &&
             seasonalInvitation}
-          {!cwTop && cwBlock}
-          {settings.homeMode !== "classic" && (
-            <div data-scroll-anchor="streaming">
-              <Profiled id="home.services">
-                <StreamingRail services={enabledServices} />
-              </Profiled>
-            </div>
+          {noRows && asked === "failed" && (
+            <NothingCame
+              title={t("Couldn't load your catalogs")}
+              onRetry={() => {
+                setAsked("waiting");
+                rebuildIfEmpty();
+              }}
+              pageListens
+            />
           )}
-          {settings.homeMode !== "classic" &&
-            top10.length >= 10 &&
-            !homeRowsCustom.hidden.includes("top10") && (
-              <div data-scroll-anchor="top10">
-                {editMode && (
-                  <PinnedRowControls
-                    label={t("Top 10 Trending This Week")}
-                    hidden={false}
-                    onToggleHidden={() => handleToggleHidden("top10")}
-                  />
-                )}
-                <Row
-                  title={top10Title}
-                  titleExtra={
-                    <RowAddonTag
-                      label={homeRowAddonLabel(
-                        shownRows[0] ?? {},
-                        top10Title,
-                        editMode || !!homeRowsCustom.addonNames,
-                      )}
-                    />
-                  }
-                  min={180}
-                  shape="rank"
-                >
-                  {top10.map((m, i) => (
-                    <TopRankCard key={m.id} meta={m} rank={i + 1} />
-                  ))}
-                </Row>
-              </div>
-            )}
-          {editMode &&
-            settings.homeMode !== "classic" &&
-            top10.length >= 10 &&
-            homeRowsCustom.hidden.includes("top10") && (
-              <PinnedRowControls
-                label={t("Top 10 Trending This Week")}
-                hidden
-                onToggleHidden={() => handleToggleHidden("top10")}
-              />
-            )}
-          {settings.homeMode !== "classic" &&
-            settings.tmdbKey &&
-            !homeRowsCustom.hidden.includes("collections") && (
-              <div data-scroll-anchor="collections">
-                {editMode && (
-                  <PinnedRowControls
-                    label={t("Collections")}
-                    hidden={false}
-                    onToggleHidden={() => handleToggleHidden("collections")}
-                  />
-                )}
-                <Profiled id="home.collections">
-                  <CollectionsRow />
-                </Profiled>
-              </div>
-            )}
-          {editMode &&
-            settings.homeMode !== "classic" &&
-            settings.tmdbKey &&
-            homeRowsCustom.hidden.includes("collections") && (
-              <PinnedRowControls
-                label={t("Collections")}
-                hidden
-                onToggleHidden={() => handleToggleHidden("collections")}
-              />
-            )}
-          {rows.length === 0 &&
-          traktRows.length === 0 &&
-          simklRows.length === 0 &&
-          animeRows.length === 0 &&
-          arabicRows.length === 0 &&
-          russianRows.length === 0 ? (
-            Array.from({ length: 4 }).map((_, i) => <RowSkeleton key={`skel-${i}`} />)
+          {!cwTop && showContinueWatchingFirst && cwBlock}
+          <CustomizableRows rows={unmovedBlocks.above} {...rowProps} />
+          {noRows && asked === "waiting" ? (
+            Array.from({ length: 4 }).map((_, i) => (
+              <RowSkeleton key={`skel-${i}`} tiled={isTvBuild() && usesBuiltInStyles(settings)} />
+            ))
           ) : (
             <Profiled id="home.catalog-rows">
-              <CustomizableRows
-                rows={editMode ? editRows : visibleRows}
-                editMode={editMode}
-                customization={homeRowsCustom}
-                orderKeys={orderKeys}
-                onMove={handleMove}
-                onToggleHidden={handleToggleHidden}
-                onRename={handleRename}
-                onToggleNumerals={handleToggleNumerals}
-                onToggleHero={handleToggleHero}
-                onLoadMore={loadMore}
-                onDeleteCustomSource={handleDeleteCustomSource}
-                onEditFolderImages={handleEditFolderImages}
-                hideWatched={settings.hideWatchedInCatalogs}
-                watchedSet={traktWatched}
-                localWatched={localWatched}
-                stremioWatched={stremioWatchedIds}
-                homeLanguages={settings.homeLanguages}
-              />
+              <CustomizableRows rows={editMode ? editRows : visibleRows} {...rowProps} />
             </Profiled>
+          )}
+          {mobilePreview && (
+            <>
+              {!showContinueWatchingFirst && cwBlock}
+              <CustomizableRows rows={unmovedBlocks.below} {...rowProps} />
+              {!editMode && settings.homeMode !== "classic" && (
+                <div className="self-start">
+                  <CustomizeBar
+                    editMode={editMode}
+                    customization={homeRowsCustom}
+                    onToggleEdit={() => setEditMode((v) => !v)}
+                    onReset={() => mutateHomeRows(resetHomeRows())}
+                  />
+                </div>
+              )}
+            </>
           )}
         </div>
       </ScrollRootContext.Provider>
-      <BackToTop scrollRef={scrollRef} />
+      <HomeActivity
+        history={history}
+        heroReady={heroReady}
+        onReady={onReady}
+        rebuildIfEmpty={rebuildIfEmpty}
+        syncLibrary={syncLibrary}
+      />
+      {!(editMode && mobilePreview) && <BackToTop scrollRef={scrollRef} />}
 
       <AddSourceModal
         isOpen={isAddSourceModalOpen}
@@ -1878,7 +1972,7 @@ export function Home({
       />
     </main>
   );
-}
+});
 
 function PinnedRowControls({
   label,

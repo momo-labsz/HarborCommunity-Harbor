@@ -277,7 +277,7 @@ test("CW tray and localCw update next up when episodes are marked unwatched or w
   );
   assert.match(
     syncSrc,
-    /if \(entry\.season !== nextS \|\| entry\.episode !== nextE \|\| entry\.positionMs !== newPos\) \{\s*localCwMutated = true;\s*saveLocalCw\(/,
+    /if \(entry\.season !== nextS \|\| entry\.episode !== nextE \|\| entry\.positionMs !== newPos\) \{\s*localCwMutated = true;\s*const derivedAt = maxInfo\.watchedAt \|\| entry\.t \|\| 0;\s*if \(localHasProgress \|\| !derivedNextUpDismissed\(entry\.id, nextS, nextE, derivedAt\)\)\s*saveLocalCw\(/,
     "reconcileNuvioWatchedOnce must update localCw to nextTarget when episode marked unwatched or watched",
   );
 

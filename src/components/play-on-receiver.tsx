@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { listen } from "@tauri-apps/api/event";
 import type { Meta, MetaType } from "@/lib/cinemeta";
 import { hostTrustStore, verifyPlayOnFrame, type HostTrustStore } from "@/lib/lan-trust-host";
+import { deviceOptions } from "@/lib/devices/network";
 import { queueAdd } from "@/lib/queue";
 import type { PlayEpisode } from "@/lib/view";
 import { isTauri } from "./play-on-lan";
@@ -23,6 +24,7 @@ export async function readQueueCommand(
   raw: string,
   authed: boolean,
   store: HostTrustStore,
+  controlAllowed: () => boolean,
 ): Promise<InboundQueue | null> {
   let parsed: { t?: string; command?: InboundQueue };
   try {
@@ -34,7 +36,7 @@ export async function readQueueCommand(
   const command = parsed.command;
   if (!command || command.action !== "queueMeta") return null;
   if (typeof command.metaId !== "string" || !command.metaId) return null;
-  const verdict = await verifyPlayOnFrame(parsed, authed, store);
+  const verdict = await verifyPlayOnFrame(parsed, authed, store, controlAllowed);
   return verdict.ok ? command : null;
 }
 
@@ -56,11 +58,14 @@ export function PlayOnReceiver() {
     void listen<{ clientId: number; raw: string; authed?: boolean }>("remote://cmd", (event) => {
       const raw = event.payload?.raw;
       if (!raw || !raw.includes("queueMeta")) return;
-      void readQueueCommand(raw, event.payload.authed === true, hostTrustStore()).then(
-        (command) => {
-          if (command) queueAdd(toMeta(command), toEpisode(command));
-        },
-      );
+      void readQueueCommand(
+        raw,
+        event.payload.authed === true,
+        hostTrustStore(),
+        () => deviceOptions().remote,
+      ).then((command) => {
+        if (command) queueAdd(toMeta(command), toEpisode(command));
+      });
     }).then((stop) => {
       if (cancelled) stop();
       else unlisten = stop;

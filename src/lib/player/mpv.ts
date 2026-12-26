@@ -1,5 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
-import { SubtitlePreparationError, prepareSubtitle } from "@/lib/subtitles/prepare";
+import {
+  SubtitlePreparationError,
+  prepareSubtitle,
+  subtitleFailureDetail,
+} from "@/lib/subtitles/prepare";
 import { subtitleTrackDownloadHeaders } from "@/lib/subtitles/provider-auth";
 import { takePreparedSubtitle } from "@/lib/subtitles/prepared-registry";
 import { markLimitReached } from "@/lib/subtitles/limit-signal";
@@ -19,7 +23,7 @@ import type { MonitorInfo } from "@/lib/monitors";
 import { makeSafeTauriUnlisten } from "@/lib/tauri-unlisten";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { autoBufferProfile, formatMpvBytes, isBlockedDiskCacheOptionLine } from "./buffer-profile";
-import { mpvExtraOptionKeys } from "./mpv-tuning";
+import { audioFilters, mpvExtraOptionKeys } from "./mpv-tuning";
 import type { MpvDiskCache } from "./disk-cache";
 import { getTotalPhysBytes } from "@/lib/native-memory";
 import type { SubtitleLoadMetadata } from "@/lib/subtitles/types";
@@ -104,9 +108,16 @@ type MpvEvent =
       data: unknown;
     }
   | { event: "end-file"; reason?: string }
+  | { event: "start-file" }
   | { event: "playback-restart" }
   | { event: "file-loaded" }
   | { event: string; [k: string]: unknown };
+
+// The player log is what people export when a subtitle will not load.
+function logSubtitleFailure(error: unknown): void {
+  const line = `harbor: subtitle not added: ${subtitleFailureDetail(error)}`;
+  void invoke("mpv_command", { cmd: ["print-text", line] }).catch(() => {});
+}
 
 type ExternalSubtitleMetadata = {
   url: string;
@@ -185,13 +196,6 @@ function mpvReuseConfigKey(options: MpvOptions | undefined, hdrToSdr: boolean): 
     diskCache: options?.diskCache ?? null,
   });
 }
-
-const AUDIO_PROFILE_AF: Record<string, string> = {
-  bass: "lavfi=[bass=g=7:f=110:w=0.6]",
-  voice: "lavfi=[equalizer=f=300:t=q:w=1:g=-3,equalizer=f=2800:t=q:w=1:g=5]",
-  "bass-reduce": "lavfi=[bass=g=-8:f=110:w=0.6]",
-  night: "lavfi=[acompressor=ratio=3:threshold=-20dB:attack=20:release=300:makeup=4dB]",
-};
 
 const DEFAULT_UA = "VLC/3.0.20 LibVLC/3.0.20";
 
@@ -299,20 +303,22 @@ function normalizeMediaPath(path: string): string {
   return path.replace(/\\/g, "/");
 }
 
+/** mpv's "nothing to play" and "unknown format". */
+const NO_VIDEO_CODES = [-16, -17];
+const REFUSAL_MAX_AGE_MS = 2_000;
+
 export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
   let host: HTMLElement | null = null;
   let snap: PlayerSnapshot = initialPlayerSnapshot();
   // Watch-party drift correction on top of the user's speed; never shown in snap.rate.
   let syncRateFactor = 1;
-  let profileAf = "";
+  let audioProfile = "";
   let hdrToSdr = mpvOptions?.hdrToSdr ?? true;
   let appliedHdrToSdr: { on: boolean; oled: boolean } | null = null;
   const applyAudioFilters = () => {
-    const parts: string[] = [];
-    if (snap.audioNormalize) parts.push("dynaudnorm=f=500:g=31:p=0.9:m=4:b=1");
-    if (profileAf) parts.push(profileAf);
-    if (parts.length > 0) parts.push("lavfi=[alimiter=limit=0.97]");
-    invoke("mpv_command", { cmd: ["af", "set", parts.join(",")] }).catch(() => {});
+    invoke("mpv_command", {
+      cmd: ["af", "set", audioFilters(audioProfile, snap.audioNormalize)],
+    }).catch(() => {});
   };
   const listeners = new Set<(s: PlayerSnapshot) => void>();
   let unlistenEvent: UnlistenFn | null = null;
@@ -349,7 +355,12 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
   // Timestamp of the last user-issued seek, so an in-flight output reload does
   // not re-seek (and rewind) after the viewer's own seek.
   let lastUserSeekAt = 0;
-  let suppressEndFileUntil = 0;
+  // True from the moment a file is replaced until mpv starts the next one. mpv reports in order,
+  // so an end that comes in between can only belong to the outgoing file.
+  let outgoingFile = false;
+  // mpv tells an HTTP refusal only in its log, just before it gives the file up. An older one
+  // belongs to something else, such as a subtitle.
+  let refusal: { status: number; at: number } | null = null;
   let svpFilterFailed = false;
   let secondarySid: string | null = null;
   let primarySubtitleOff = false;
@@ -432,6 +443,7 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
           console.warn("[mpv] seed subtitle preparation failed", {
             error: error instanceof Error ? error.name : "unknown",
           });
+          logSubtitleFailure(error);
           continue;
         }
       }
@@ -994,6 +1006,8 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
       const prefix = String((raw as { prefix?: unknown }).prefix ?? "");
       const level = String((raw as { level?: unknown }).level ?? "");
       const text = String((raw as { text?: unknown }).text ?? "");
+      const answer = /HTTP error (\d{3})/i.exec(text);
+      if (answer) refusal = { status: Number(answer[1]), at: Date.now() };
       if (
         text.includes("Creating filter 'vapoursynth' failed") ||
         (prefix.includes("vapoursynth") && (level === "fatal" || level === "error"))
@@ -1136,22 +1150,26 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
     } else if (raw.event === "end-file") {
       const reason = (raw as { reason?: string }).reason?.toLowerCase();
       if (reason === "stop" || reason === "quit" || reason === "redirect") return;
-      if (Date.now() < suppressEndFileUntil) return;
+      if (outgoingFile) return;
       clearAudioDeviceReload();
       if (reason && reason !== "eof") {
         snap.status = "error";
         snap.errorCode = "decode";
         snap.errorMessage = `mpv ended playback: ${reason}`;
+        snap.errorHttpStatus =
+          refusal && Date.now() - refusal.at < REFUSAL_MAX_AGE_MS ? refusal.status : null;
+        snap.errorNoVideo = NO_VIDEO_CODES.includes((raw as { code?: number }).code ?? 0);
       } else {
         snap.status = "ended";
       }
       emit();
+    } else if (raw.event === "start-file") {
+      outgoingFile = false;
+      refusal = null;
     } else if (raw.event === "file-loaded") {
       awaitingMediaClock = false;
       incomingClockPathConfirmed = false;
-      // The new file is now loaded. Its own early EOF must not be swallowed
-      // by the outgoing-file stop suppression window.
-      suppressEndFileUntil = 0;
+      outgoingFile = false;
       markPlaybackTrace(activeTraceId, "file-loaded");
       snap.status = observedPaused === true ? "paused" : "playing";
       snap.errorCode = null;
@@ -1169,6 +1187,7 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
       snap.status = observedPaused === true ? "paused" : "playing";
       snap.buffering = false; // Playback recovered, including when the user remains paused.
       if (snap.status === "playing" && pendingAudioDeviceReload) scheduleAudioDeviceReload();
+      refusal = null;
       if (!snap.firstFrameReady) seedFirstFrameAt = Date.now();
       snap.firstFrameReady = true;
       if (currentIsLive === false && currentStartupProfile && steadyBufferLoadId !== mediaLoadId) {
@@ -1304,10 +1323,17 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
         appliedHdrToSdr = null;
       }
       awaitingMediaClock = activeLoadId > 1 || adoptedRetainedSession;
+      outgoingFile = mpvStarted;
+      refusal = null;
+      snap.errorHttpStatus = null;
+      snap.errorNoVideo = false;
       incomingClockPathConfirmed = false;
+      // A recovery reloads the same address without the choice of tracks.
+      selectInitialTracks =
+        src.selectInitialTracks ??
+        (src.url === expectedMediaPath ? selectInitialTracks : undefined);
       expectedMediaPath = src.url;
       loadedMediaHeaders = src.headers;
-      selectInitialTracks = src.selectInitialTracks;
       mediaRevision += 1;
       invalidateSubtitleSelections();
       cancelPendingTranslations();
@@ -1359,7 +1385,6 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
         if (mpvStarted) {
           try {
             markPlaybackTrace(loadTraceId, "reuse-prepare-start");
-            suppressEndFileUntil = Date.now() + 1500;
             await invoke("mpv_command", { cmd: ["stop"] });
             secondarySid = null;
             await Promise.all([
@@ -1402,6 +1427,7 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
         }
         retainedMpv = null;
         appliedHdrToSdr = null;
+        outgoingFile = false;
         markPlaybackTrace(loadTraceId, "mpv-start-requested");
         await invoke("mpv_start", {
           args: {
@@ -1677,7 +1703,7 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
       emit();
     },
     setAudioProfile(profile) {
-      profileAf = AUDIO_PROFILE_AF[profile] ?? "";
+      audioProfile = profile;
       applyAudioFilters();
     },
     setHdrToSdr(on, oled) {
@@ -1693,31 +1719,24 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
         (mpvOptions?.linuxEmbeddedHdr || (mpvOptions?.embed === false && !on))
       )
         return;
-      const properties: Array<[string, string]> = on
-        ? [
-            ["tone-mapping", "spline"],
-            ["gamut-mapping-mode", "perceptual"],
-            ["hdr-compute-peak", "yes"],
-            ["hdr-contrast-recovery", "0.30"],
-            ["hdr-peak-percentile", "99.995"],
-            ["dither-depth", "auto"],
-            ["target-trc", "bt.1886"],
-            ["target-prim", "bt.709"],
-            ["target-contrast", isOled ? "inf" : "auto"],
-          ]
-        : [
-            ["tone-mapping", "auto"],
-            ["gamut-mapping-mode", "auto"],
-            ["hdr-compute-peak", "auto"],
-            ["hdr-contrast-recovery", "0"],
-            ["hdr-peak-percentile", "0"],
-            ["dither-depth", "auto"],
-            ["target-trc", "auto"],
-            ["target-prim", "auto"],
-            ["target-contrast", "auto"],
-          ];
-      if (isWindowsDesktop() || isMacDesktop()) {
-        properties.push(["target-colorspace-hint", "yes"]);
+      const windows = isWindowsDesktop();
+      const tune = windows || on;
+      const properties: Array<[string, string]> = [
+        ["tone-mapping", tune ? "spline" : "auto"],
+        ["gamut-mapping-mode", tune ? "perceptual" : "auto"],
+        ["hdr-compute-peak", tune ? "yes" : "auto"],
+        ["hdr-contrast-recovery", tune ? "0.30" : "0"],
+        ["hdr-peak-percentile", tune ? "99.995" : "0"],
+        ["dither-depth", "auto"],
+        ["target-trc", on ? "bt.1886" : "auto"],
+        ["target-prim", on ? "bt.709" : "auto"],
+        ["target-contrast", tune && isOled ? "inf" : "auto"],
+      ];
+      if (windows || isMacDesktop()) {
+        properties.push([
+          "target-colorspace-hint",
+          windows && !on && !mpvOptions?.rtxHdr ? "auto" : "yes",
+        ]);
       }
       const advanced = mpvExtraOptionKeys(mpvOptions?.advancedOptions);
       for (const [name, value] of properties) {
@@ -1969,6 +1988,7 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
         console.warn("[mpv] subtitle preparation failed", {
           error: e instanceof Error ? e.name : "unknown",
         });
+        logSubtitleFailure(e);
         preparedCleanup?.();
         if (/status 429/.test(message)) {
           markLimitReached(url);

@@ -98,7 +98,7 @@ export const BP_ONBOARD_STEPS: readonly BpOnboardStep[] = [
     id: "streaming",
     eyebrow: "Your services",
     headline: "Turn off what you do not have",
-    body: "All of them start on. Take off the ones you do not pay for.",
+    body: "Harbor pulls the most popular titles each service has right now. Toggle off anything you don't subscribe to.",
     focus: "decision",
     primary: "Continue",
     skip: "Skip",

@@ -19,7 +19,7 @@ import {
   ChevronUp,
   X,
 } from "lucide-react";
-import { useT } from "@/lib/i18n";
+import { isRtl, useT, useUiLanguage } from "@/lib/i18n";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { useMobileRemote } from "../mobile-remote";
 import { RendererSheet } from "../renderer-sheet";
@@ -224,6 +224,7 @@ export function MangaRemote({
     [],
   );
   const [layout, setLayout] = useRemoteLayout();
+  const appRtl = isRtl(useUiLanguage());
   const [showPreview, setShowPreview] = useStripPreview();
   const prevMode = useRef<string | null>(null);
   useEffect(() => {
@@ -366,6 +367,7 @@ export function MangaRemote({
       : visibleSpreadNumbers(nextGroup, m.rtl, total);
   const isSpread = spreadMode && spreadNums.length >= 2;
   const spreadLabel = isSpread ? spreadNums.join("-") : "";
+  const nextLeft = layout === "strip" ? appRtl : m.rtl;
   const stripLayout = layout === "strip" || layout === "strip-h";
   const downloadPage = stripLayout && feedPage != null ? feedPage : displayPage;
   const downloadPages = downloadablePageNumbers(
@@ -603,7 +605,7 @@ export function MangaRemote({
 
         <div
           inert={chromeHidden}
-          className={`${fullscreen ? "absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-canvas to-transparent pt-6" : ""} flex items-center justify-center gap-2 px-4 ${chromeCls}`}
+          className={`${fullscreen ? "absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-canvas to-transparent pt-6" : ""} flex ${nextLeft === appRtl ? "" : "flex-row-reverse"} items-center justify-center gap-2 px-4 ${chromeCls}`}
           style={
             fullscreen
               ? { paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 12px)" }
@@ -620,7 +622,11 @@ export function MangaRemote({
               })
             }
           >
-            <ChevronsLeft size={24} strokeWidth={2.2} />
+            {nextLeft ? (
+              <ChevronsRight size={24} strokeWidth={2.2} />
+            ) : (
+              <ChevronsLeft size={24} strokeWidth={2.2} />
+            )}
           </DockButton>
           <div
             role="group"
@@ -676,7 +682,11 @@ export function MangaRemote({
               })
             }
           >
-            <ChevronsRight size={24} strokeWidth={2.2} />
+            {nextLeft ? (
+              <ChevronsLeft size={24} strokeWidth={2.2} />
+            ) : (
+              <ChevronsRight size={24} strokeWidth={2.2} />
+            )}
           </DockButton>
         </div>
 

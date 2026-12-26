@@ -1,5 +1,5 @@
 import { readResumeEntry, saveResumeBatch } from "@/lib/resume";
-import { privateCwProfileId } from "@/lib/cw-profile";
+import { cwProfileScope, privateCwProfileId } from "@/lib/cw-profile";
 import { episodeFromVideoId, libraryGetOne, type LibraryItem } from "@/lib/stremio";
 
 // Same ratio that marks an episode watched (PLAYBACK_FINISH_RATIO), so anything still unwatched resumes.
@@ -129,7 +129,9 @@ export async function resolveStartMs({
   const localEntry = readResumeEntry(metaId, season, episode);
   const local = localEntry?.ms ?? 0;
   const isEpisode = typeof season === "number" && typeof episode === "number";
-  if (!authKey || privateCwProfileId()) return { ms: local, fromRemote: false, finished: false };
+  // Somebody else may be open by the time the account answers.
+  const viewer = cwProfileScope();
+  if (!authKey || viewer.private) return { ms: local, fromRemote: false, finished: false };
   const matchesEpisode = (item: LibraryItem | null) => {
     if (!item) return false;
     if (typeof season !== "number" || typeof episode !== "number") return true;
@@ -176,15 +178,8 @@ export async function resolveStartMs({
       !localEntry ||
       (Number.isFinite(remoteMtime) ? remoteMtime > localEntry.t : remoteMs >= effectiveLocal);
     if (useRemote) {
-      saveResumeBatch([
-        {
-          id: metaId,
-          ms: remoteMs,
-          season,
-          episode,
-          t: Number.isFinite(remoteMtime) ? remoteMtime : undefined,
-        },
-      ]);
+      const t = Number.isFinite(remoteMtime) ? remoteMtime : undefined;
+      saveResumeBatch([{ id: metaId, ms: remoteMs, season, episode, t }], viewer.profileId);
       return { ms: remoteMs, fromRemote: true, finished: finishedAt(remoteMs) };
     }
     return { ms: effectiveLocal, fromRemote: false, finished: finishedAt(effectiveLocal) };

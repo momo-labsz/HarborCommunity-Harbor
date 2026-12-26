@@ -29,7 +29,7 @@ import { dismissChatHistory } from "@/lib/together/chat-history-dismiss";
 import type { ActionFeedback } from "@/components/player/action-indicator";
 import { fmtTime } from "@/components/player/transport/transport-utils";
 import { useT } from "@/lib/i18n";
-import { flashJumpMarks } from "@/lib/player/jump-marks";
+import { flashJumpMarks, jumpTargets } from "@/lib/player/jump-marks";
 import { subtitleTrackLanguageLabel } from "@/lib/subtitles/track-label";
 
 type InputConfBinding = {
@@ -213,6 +213,8 @@ export function useKeyboardShortcuts(params: {
   drawMode: boolean;
   setDrawMode: (v: boolean) => void;
   closePlayer: () => void;
+  /** The source never started, so leaving has no spot to save and asks nothing. */
+  sourceFailed?: boolean;
   returnToPreview?: () => void;
   playPauseToggle: () => void;
   seekStep: (delta: number) => void;
@@ -271,6 +273,7 @@ export function useKeyboardShortcuts(params: {
     drawMode,
     setDrawMode,
     closePlayer,
+    sourceFailed,
     returnToPreview,
     playPauseToggle,
     seekStep,
@@ -672,7 +675,7 @@ export function useKeyboardShortcuts(params: {
             await exitAnyFullscreen();
             return;
           }
-          if (settings.playerConfirmLeave) {
+          if (settings.playerConfirmLeave && !sourceFailed) {
             openLeaveConfirm((remember) => {
               if (remember) update({ playerConfirmLeave: false });
               closePlayer();
@@ -685,7 +688,7 @@ export function useKeyboardShortcuts(params: {
       }
       if (match("playerPip")) {
         e.preventDefault();
-        togglePip?.();
+        if (!e.repeat) togglePip?.();
         return;
       }
       if (match("playerPlayPause")) {
@@ -1056,8 +1059,8 @@ export function useKeyboardShortcuts(params: {
       if (digit != null) {
         e.preventDefault();
         flashJumpMarks();
-        if (digit === 0) jumpTo(0, "start");
-        else if (snap.durationSec > 0) jumpTo((snap.durationSec * digit) / 10, "jump");
+        if (snap.durationSec > 0) jumpTo(jumpTargets(snap.durationSec)[digit] ?? 0, "jump");
+        else if (digit === 0) jumpTo(0, "start");
         return;
       }
     };
@@ -1172,6 +1175,7 @@ export function useKeyboardShortcuts(params: {
     onLoopClear,
     settings.playerEscExitsFullscreen,
     settings.playerConfirmLeave,
+    sourceFailed,
     settings.playerVolumeSfx,
     settings.playerHdrToSdr,
     settings.playerRtxHdr,

@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, type CSSProperties } from "react";
 import type { Meta } from "@/lib/cinemeta";
 import { adventDoorsOpen, CHRISTMAS_ADVENT } from "@/lib/christmas";
 import { useT, useUiLanguage } from "@/lib/i18n";
@@ -6,11 +6,32 @@ import { useSettings } from "@/lib/settings";
 import { ChristmasImage } from "./christmas-image";
 import "./christmas-advent.css";
 
-/** A door per December day up to the 24th; a door stays shut until its day comes. */
-export function ChristmasAdvent({ date, onOpen }: { date: Date; onOpen: (meta: Meta) => void }) {
+/** The earlier doors open in a quick wave that never runs long; today's door opens after it. */
+const WAVE_STEP_MS = 60;
+const WAVE_MAX_MS = 600;
+const TODAY_PAUSE_MS = 300;
+
+function giftDelay(index: number, isToday: boolean): number {
+  const wave = Math.min(index * WAVE_STEP_MS, WAVE_MAX_MS);
+  return isToday ? wave + TODAY_PAUSE_MS : wave;
+}
+
+/**
+ * A door per December day up to the 24th; a door stays shut until its day comes. Each visit
+ * (`entryToken`) wraps the open doors as presents again, and they unwrap one after another.
+ */
+export function ChristmasAdvent({
+  date,
+  onOpen,
+  entryToken = 0,
+}: {
+  date: Date;
+  onOpen: (meta: Meta) => void;
+  entryToken?: number;
+}) {
   const t = useT();
-  const language = useUiLanguage();
   const { settings } = useSettings();
+  const language = useUiLanguage();
   const open = adventDoorsOpen(date);
   const today = date.getDate();
   const dayLabel = useMemo(
@@ -21,12 +42,9 @@ export function ChristmasAdvent({ date, onOpen }: { date: Date; onOpen: (meta: M
   return (
     <section className="christmas-advent" aria-label={t("christmas.advent.title")}>
       <div className="christmas-advent-head">
-        <h3
-          className="font-medium tracking-tight text-ink"
-          style={{ fontSize: `${Math.round(17 * settings.rowTitleScale)}px` }}
-        >
+        <h2 style={{ "--row-title-scale": settings.rowTitleScale } as CSSProperties}>
           {t("christmas.advent.title")}
-        </h3>
+        </h2>
         <p>{t("christmas.advent.subtitle")}</p>
       </div>
       <ol className="christmas-advent-grid">
@@ -62,12 +80,31 @@ export function ChristmasAdvent({ date, onOpen }: { date: Date; onOpen: (meta: M
                   {meta.name}
                 </span>
                 {meta.poster && <ChristmasImage src={meta.poster} lazy />}
-                <span className="christmas-door-day" aria-hidden="true">
-                  {day}
+                <span
+                  key={entryToken}
+                  className="christmas-door-gift"
+                  aria-hidden="true"
+                  style={
+                    { "--gift-delay": `${giftDelay(index, day === today)}ms` } as CSSProperties
+                  }
+                >
+                  <span className="christmas-gift-paper is-start" />
+                  <span className="christmas-gift-paper is-end" />
+                  <span className="christmas-gift-ribbon is-down" />
+                  <span className="christmas-gift-ribbon is-across" />
+                  <span className="christmas-gift-bow" />
                 </span>
-                {day === today && (
-                  <span className="christmas-door-today">{t("christmas.advent.today")}</span>
-                )}
+                {/* Today's word joins the day's number, so it never covers the poster. */}
+                <span className="christmas-door-day" aria-hidden="true">
+                  {day === today ? (
+                    <>
+                      <span>{day}</span>
+                      <span className="christmas-door-day-word">{t("christmas.advent.today")}</span>
+                    </>
+                  ) : (
+                    day
+                  )}
+                </span>
               </button>
             </li>
           );

@@ -9,6 +9,7 @@ import type { RatingsSummary } from "@/lib/ratings/types";
 import { profileMediaMeta } from "@/lib/social/profile-media-meta";
 
 export function RatingsCard({
+  handle,
   ratings,
   isOwner,
   mutualHandle,
@@ -16,6 +17,7 @@ export function RatingsCard({
   onImport,
   onOpenMeta,
 }: {
+  handle: string;
   ratings?: RatingsSummary;
   isOwner: boolean;
   mutualHandle?: string;
@@ -83,7 +85,7 @@ export function RatingsCard({
               {count === 1 ? t("rating") : t("ratings")}
             </span>
           </div>
-          <ArrowedScrollRow className="-mx-5 px-4">
+          <ArrowedScrollRow className="-mx-5 px-4" scrollKey={`profile:${handle}:ratings`}>
             {ratings.recent.map((r) => (
               <RatingTile key={r.itemKey} r={r} onOpenMeta={onOpenMeta} />
             ))}

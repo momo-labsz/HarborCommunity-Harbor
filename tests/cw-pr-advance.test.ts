@@ -155,6 +155,10 @@ function harness(persistentStorage = new Map<string, string>(), realManualWatche
       readResumeSource: () => undefined,
     },
     "@/lib/manual-watched": {
+      createManualWatchedReader: () => {
+        const snapshot = new Map(manual);
+        return (id: string, s: number, e: number) => snapshot.get(episodeKey(id, s, e));
+      },
       manualWatchedState: (id: string, s: number, e: number) => manual.get(episodeKey(id, s, e)),
       manualWatchedStateForIndependentHistory: (id: string, s: number, e: number) =>
         manual.get(episodeKey(id, s, e)),
@@ -184,10 +188,13 @@ function harness(persistentStorage = new Map<string, string>(), realManualWatche
       useCwDismissVersion: () => 0,
       isCwDismissed: (i: any) =>
         dismissed.has(episodeKey(i._id, i.state?.season, i.state?.episode)),
+      withoutDismissed: (items: any[]) =>
+        items.filter((i) => !dismissed.has(episodeKey(i._id, i.state?.season, i.state?.episode))),
     },
     "@/lib/cw-profile": { privateCwProfileId: () => (settings.cwPerProfile ? profile.id : null) },
     "@/lib/providers/anime-mapping": { relatedLibraryIds: async () => [] },
     "@/lib/anime-detect": { isDetectedAnime: () => false },
+    "@/lib/stremio-unsent-marks": {},
     "@/lib/safe-fetch": {
       safeFetch: () => {
         throw new Error("unexpected live request");
@@ -282,6 +289,8 @@ function harness(persistentStorage = new Map<string, string>(), realManualWatche
     if (name in mocks) return mocks[name];
     if (name === "./anime-detect") return mocks["@/lib/anime-detect"];
     if (name === "./active-profile-id") return load("@/lib/active-profile-id");
+    if (name === "./durable-store")
+      return { readDurableItem: (key: string) => persistentStorage.get(key) ?? null };
     if (name === "@/lib/cw-derived-caches") return { cwCacheOwnerKey: () => "test-owner" };
     assert.ok(name.startsWith("@/"), `unexpected import ${name}`);
     if (!modules.has(name))

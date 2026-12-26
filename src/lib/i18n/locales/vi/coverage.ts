@@ -99,8 +99,6 @@ const coverage: Record<string, string> = {
   "Control who can see your friends, activity, and stats.":
     "Kiểm soát ai có thể xem bạn bè, hoạt động và số liệu thống kê của bạn.",
   "Could not upload image.": "Không thể tải ảnh lên.",
-  "Couldn't reach Letterboxd. Try refreshing.":
-    "Không thể kết nối với Letterboxd. Hãy thử làm mới.",
   Country: "Quốc gia",
   "Cover image": "Ảnh bìa",
   Created: "Đã tạo",
@@ -426,7 +424,6 @@ const coverage: Record<string, string> = {
   "You can change your handle": "Bạn có thể đổi tên người dùng",
   "You will not be able to change it again for 14 days, and your old handle may be taken by someone else.":
     "Bạn sẽ không thể đổi lại trong 14 ngày và tên người dùng cũ có thể bị người khác sử dụng.",
-  "Your Letterboxd watchlist is empty.": "Danh sách xem Letterboxd của bạn đang trống.",
   "Your avatar, banner, and how the whole profile is styled.":
     "Ảnh đại diện, ảnh bìa và phong cách tổng thể của hồ sơ.",
   "Your name and the details shown at the top of your profile.":

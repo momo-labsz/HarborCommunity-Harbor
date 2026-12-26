@@ -186,6 +186,7 @@ export function MusicQueueContinuation({
         <div
           className="music-now-queue-placeholders"
           data-loading={loading || undefined}
+          data-loading-boxes={loading || undefined}
           aria-hidden="true"
         >
           {Array.from({ length: 5 - remaining }, (_, index) => (

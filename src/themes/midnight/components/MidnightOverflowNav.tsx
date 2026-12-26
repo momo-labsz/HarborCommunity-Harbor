@@ -331,13 +331,13 @@ export function MidnightOverflowNav({
     };
     window.addEventListener("resize", onResize);
 
-    if (typeof document !== "undefined" && document.fonts?.ready) {
-      document.fonts.ready.then(measure).catch(() => {});
-    }
+    // A font that comes later changes the widths, but not the room.
+    document.fonts?.addEventListener("loadingdone", measure);
 
     return () => {
       ro.disconnect();
       window.removeEventListener("resize", onResize);
+      document.fonts?.removeEventListener("loadingdone", measure);
     };
   }, [entries, t]);
 

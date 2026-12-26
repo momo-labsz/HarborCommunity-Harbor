@@ -41,7 +41,8 @@ function harness(presentation: "baseline" | "popout") {
       setEpisodeHidden: (...args: unknown[]) => writes.push(args),
     },
     "@/lib/settings": { useSettings: () => ({ settings: { episodeHiding: true } }) },
-    "@/lib/profiles": { useProfiles: () => ({ activeId: "fixture" }) },
+    "@/lib/active-profile-id": { activeScopedProfileId: () => "fixture" },
+    "@/lib/who-is-there": { useWhoIsThere: () => "fixture" },
     "@/lib/resume": { clearResume() {}, readResumeEntry: () => null },
     "@/lib/providers/tmdb": { useTmdbImdbId: () => "tt-fixture" },
     "@/lib/media-context-actions": {

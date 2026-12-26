@@ -32,6 +32,7 @@ function harness(
     resolvedId?: number | null;
     status?: Status | null;
     saveFails?: boolean;
+    cancel?: boolean;
     removeFails?: boolean;
   } = {},
 ) {
@@ -53,6 +54,14 @@ function harness(
     react: React,
     "react/jsx-runtime": jsx,
     "lucide-react": icons,
+    "@/lib/tracker-removal": {
+      confirmTrackerRemoval: async (_t: unknown, title: string, tracker: string) => {
+        calls.push("confirm:" + title + ":" + tracker);
+        return !input.cancel;
+      },
+      trackerRemovalError: () => "error",
+    },
+    "@/components/lists/list-toast": { emitListToast: () => calls.push("error") },
     "@/lib/i18n": { useT: () => (key: string) => key },
     "@/lib/mal/provider": { useMal: () => ({ isConnected: connected }) },
     "@/lib/mal/mutations": {
@@ -92,6 +101,7 @@ function harness(
   );
   const MalMenuItems = exports.MalMenuItems as React.ComponentType<{
     harborId: string;
+    title: string;
     onAction: () => void;
   }>;
   assert.ok(MalMenuItems, "MAL overflow item is exported");
@@ -107,6 +117,7 @@ function harness(
       await React.act(async () => {
         root.render(
           jsx.jsx(MalMenuItems, {
+            title: "Example",
             harborId: "anilist:789",
             onAction: () => calls.push("close"),
           }),
@@ -201,6 +212,23 @@ test("compact MAL action supports changing status and removing an entry", async 
   }
 });
 
+test("cancelling MAL removal leaves the entry in place without a write", async () => {
+  const h = harness({ status: "watching", cancel: true });
+  try {
+    await h.render();
+    await h.click("MAL");
+    await h.click("Remove from list");
+    assert.deepEqual(
+      h.calls.filter((c) => c.startsWith("confirm:")),
+      ["confirm:Example:MyAnimeList"],
+    );
+    assert.ok(!h.calls.some((c) => c.startsWith("remove:")));
+    assert.ok(h.find("Remove from list"));
+  } finally {
+    await h.dispose();
+  }
+});
+
 test("failed MAL writes keep the compact menu open for retry", async () => {
   const h = harness({ status: "watching", saveFails: true, removeFails: true });
   try {
@@ -211,6 +239,7 @@ test("failed MAL writes keep the compact menu open for retry", async () => {
     assert.ok(!h.calls.includes("close"));
     assert.ok(!h.calls.includes("notify"));
     await h.click("Remove from list");
+    assert.deepEqual(h.calls.slice(-2), ["remove:12345", "error"]);
     assert.ok(h.find("MAL"));
     assert.ok(!h.calls.includes("close"));
   } finally {

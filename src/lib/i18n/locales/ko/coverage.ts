@@ -528,7 +528,6 @@ const coverage: Record<string, string> = {
   "'s setup page. Pick your options, then copy the install link it gives you and paste it below to update the addon.":
     "의 설정 페이지입니다. 옵션을 선택한 다음, 제공되는 설치 링크를 복사하여 아래에 붙여 넣으면 애드온이 업데이트됩니다.",
   "), put that suffix here.": "), 해당 접미사를 여기에 입력하세요.",
-  "+ Watchlist": "+ 관심 목록",
   "+{count} more": "외 {count}개",
   "+{n} ep": "에피소드 +{n}개",
   "+{n} more": "외 {n}개",

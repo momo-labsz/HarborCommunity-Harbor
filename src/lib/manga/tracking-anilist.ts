@@ -1,7 +1,7 @@
 import { anilistRequest } from "@/lib/anilist/client";
 import { getSession, isAuthenticated } from "@/lib/anilist/session";
 import { isConfidentTitleMatch } from "@/lib/manga-match";
-import { stripColorTag } from "@/lib/manga/title";
+import { mangaSearchTitle, stripColorTag } from "@/lib/manga/title";
 import type { MangaCandidate, MangaPushOptions, MangaPushResult } from "./sync";
 
 const SEARCH = `query ($q: String) {
@@ -57,34 +57,52 @@ export function anilistMangaAccount(): string | null {
 export async function searchAnilistMangaEntries(title: string): Promise<MangaCandidate[]> {
   const q = stripColorTag(title).trim();
   if (q.length < 2) return [];
-  const data = await anilistRequest<{ Page: { media: AniSearchMedia[] } | null }>(
-    SEARCH,
-    { q },
-    undefined,
-    true,
-  );
-  const media = data?.Page?.media ?? [];
-  const COUNTRY_LABEL: Record<string, string> = { KR: "Manhwa", CN: "Manhua" };
-  const FORMAT_LABEL: Record<string, string> = {
-    NOVEL: "Light Novel",
-    ONE_SHOT: "One-shot",
+  const search = async (query: string): Promise<MangaCandidate[]> => {
+    const data = await anilistRequest<{ Page: { media: AniSearchMedia[] } | null }>(
+      SEARCH,
+      { q: query },
+      undefined,
+      true,
+    );
+    const media = data?.Page?.media ?? [];
+    const COUNTRY_LABEL: Record<string, string> = { KR: "Manhwa", CN: "Manhua" };
+    const FORMAT_LABEL: Record<string, string> = {
+      NOVEL: "Light Novel",
+      ONE_SHOT: "One-shot",
+    };
+    return media
+      .filter((m): m is NonNullable<AniSearchMedia> => !!m)
+      .map((m) => ({
+        id: String(m.id),
+        title: m.title.english || m.title.romaji || "",
+        cover: m.coverImage.medium ?? m.coverImage.large,
+        chapters: m.chapters,
+        malId: m.idMal,
+        type: COUNTRY_LABEL[m.countryOfOrigin ?? ""] ?? FORMAT_LABEL[m.format ?? ""] ?? "Manga",
+        score: m.averageScore,
+        releaseDate: buildReleaseDate(m.startDate),
+        altTitles: [m.title.romaji, m.title.english, ...(m.synonyms ?? [])].filter(
+          (t): t is string => !!t,
+        ),
+      }))
+      .filter((c) => !!c.title && !!c.id);
   };
-  return media
-    .filter((m): m is NonNullable<AniSearchMedia> => !!m)
-    .map((m) => ({
-      id: String(m.id),
-      title: m.title.english || m.title.romaji || "",
-      cover: m.coverImage.medium ?? m.coverImage.large,
-      chapters: m.chapters,
-      malId: m.idMal,
-      type: COUNTRY_LABEL[m.countryOfOrigin ?? ""] ?? FORMAT_LABEL[m.format ?? ""] ?? "Manga",
-      score: m.averageScore,
-      releaseDate: buildReleaseDate(m.startDate),
-      altTitles: [m.title.romaji, m.title.english, ...(m.synonyms ?? [])].filter(
-        (t): t is string => !!t,
-      ),
-    }))
-    .filter((c) => !!c.title && !!c.id);
+  const hits = await search(q);
+  const normalized = mangaSearchTitle(title);
+  if (
+    normalized === q ||
+    normalized.length < 2 ||
+    hits.some((h) => isConfidentTitleMatch(title, h.title, h.altTitles))
+  ) {
+    return hits;
+  }
+  try {
+    const more = await search(normalized);
+    const seen = new Set(hits.map((c) => c.id));
+    return [...hits, ...more.filter((c) => !seen.has(c.id))];
+  } catch {
+    return hits;
+  }
 }
 
 function buildReleaseDate(d: {

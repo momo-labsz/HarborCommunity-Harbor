@@ -106,6 +106,7 @@ export function EpisodeGridCard({
             <Poster
               src={still}
               seed={g.key}
+              episodeNumber={g.number}
               ratio="landscape"
               lazy
               onError={() => setImgIdx((i) => Math.min(i + 1, Math.max(0, g.stills.length - 1)))}
@@ -284,7 +285,7 @@ export function EpisodePreview({
         className="block w-full text-start"
       >
         <div className="relative aspect-video overflow-hidden">
-          <Poster src={still} seed={g.key} ratio="landscape" />
+          <Poster src={still} seed={g.key} episodeNumber={g.number} ratio="landscape" />
           {watched && <div className="absolute inset-0 bg-canvas/45" />}
           <span className="absolute start-2 top-2 rounded-md bg-canvas/95 px-1.5 py-0.5 text-[11px] font-semibold text-ink">
             {g.number}

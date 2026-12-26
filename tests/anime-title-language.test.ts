@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
+import { cacheParts } from "./helpers/flaky-service.ts";
 
 const KITSU_TITLES: Record<number, Record<string, string>> = {
   12: { en: "One Piece", en_jp: "One Piece", ja_jp: "ONE PIECE" },
@@ -54,6 +55,7 @@ function load({
     titles: ANIZIP[key] ?? null,
   });
   const mocks: Record<string, unknown> = {
+    ...cacheParts,
     "@/lib/providers/anizip": {
       aniZipByKitsu: (id: number) => anizip(`kitsu:${id}`)(),
       aniZipByMal: (id: number) => anizip(`mal:${id}`)(),

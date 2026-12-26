@@ -1,6 +1,6 @@
 import { cwProfileScope, privateCwProfileId } from "./cw-profile";
-import { isNuvioProviderActive, getNuvioActiveSlot } from "./active-profile-id";
-import { durableSetItem, syncDurableStore } from "./durable-store";
+import { isNuvioProviderActive, getNuvioActiveSlot, nuvioAccountId } from "./active-profile-id";
+import { durableRemoveItem, durableSetItem, syncDurableStore } from "./durable-store";
 
 const KEY_PREFIX = "harbor.localcw.v1.";
 const PRIVATE_PREFIX = "harbor.localcw.private.v1.";
@@ -24,9 +24,15 @@ export type LocalCwEntry = {
   positionMs: number;
   durationMs: number;
   t: number;
+  /** Local observation time for timestamp-less derived entries, used only for ordering and eviction. */
+  seenAt?: number;
   /** Nuvio content-level watched timestamp this card was advanced for. */
   serverWatchedAt?: number;
 };
+
+function entryTime(entry: Pick<LocalCwEntry, "t" | "seenAt">): number {
+  return entry.t > 0 ? entry.t : entry.seenAt && entry.seenAt > 0 ? entry.seenAt : 0;
+}
 
 const CLOUD_ID = /^(?:tt\d|kitsu:|mal:|anilist:|anidb:|tmdb:)/;
 
@@ -49,17 +55,7 @@ const subs = new Set<() => void>();
 let version = 0;
 const cache = new Map<string, Record<string, LocalCwEntry>>();
 
-function nuvioAccountId(): string {
-  try {
-    const raw =
-      localStorage.getItem("harbor.nuvio.state.v1") ?? localStorage.getItem("harbor.nuvio.state");
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed?.session?.user?.id) return String(parsed.session.user.id);
-    }
-  } catch {}
-  return "anon";
-}
+const nuvioOwner = () => nuvioAccountId() ?? "anon";
 
 function isNuvioMode(): boolean {
   return isNuvioProviderActive();
@@ -92,13 +88,13 @@ function primaryProfileId(): string {
 function storeKey(privateOnly = false, ownerId?: string): string {
   const eff = effectiveOwner(ownerId);
   if (isNuvioProviderActive() || (eff && eff.startsWith("nuvio-"))) {
-    const acc = nuvioAccountId();
+    const acc = nuvioOwner();
     const pid = eff || `nuvio-${getNuvioActiveSlot()}`;
     return `${KEY_PREFIX}${acc}.${pid}`;
   }
   const scope = cwProfileScope(ownerId);
   if (scope.profileId.startsWith("nuvio-")) {
-    const acc = nuvioAccountId();
+    const acc = nuvioOwner();
     return `${KEY_PREFIX}${acc}.${scope.profileId}`;
   }
   if (privateOnly) return PRIVATE_PREFIX + scope.profileId;
@@ -115,7 +111,7 @@ function migrateLegacy(): void {
     if (!pid) return;
     const perKey = KEY_PREFIX + pid;
     if (!localStorage.getItem(perKey)) localStorage.setItem(perKey, legacy);
-    localStorage.removeItem(LEGACY_KEY);
+    durableRemoveItem(LEGACY_KEY);
     syncDurableStore();
   } catch {
     /* noop */
@@ -174,7 +170,7 @@ function applyEntry(all: Record<string, LocalCwEntry>, entry: LocalCwEntry): boo
 function capEntries(all: Record<string, LocalCwEntry>): void {
   const ids = Object.keys(all);
   if (ids.length <= MAX) return;
-  ids.sort((a, b) => all[a].t - all[b].t);
+  ids.sort((a, b) => entryTime(all[a]) - entryTime(all[b]));
   for (const id of ids.slice(0, ids.length - MAX)) delete all[id];
 }
 
@@ -242,9 +238,9 @@ export function listLocalCw(
   if (!isNuvio) {
     return entries
       .filter((e) => !(e.id && (e as any).external === "nuvio"))
-      .sort((a, b) => b.t - a.t);
+      .sort((a, b) => entryTime(b) - entryTime(a));
   }
-  return entries.sort((a, b) => b.t - a.t);
+  return entries.sort((a, b) => entryTime(b) - entryTime(a));
 }
 
 /**
@@ -265,7 +261,7 @@ export function listLocalCwMerged(
     for (const entry of Object.values(readAll(key))) {
       if (!entry?.id) continue;
       const held = merged.get(entry.id);
-      if (!held || entry.t > held.t) merged.set(entry.id, entry);
+      if (!held || entryTime(entry) > entryTime(held)) merged.set(entry.id, entry);
     }
   }
   const isNuvio = isNuvioMode() || (ownerId != null && ownerId.startsWith("nuvio-"));
@@ -273,9 +269,9 @@ export function listLocalCwMerged(
   if (!isNuvio) {
     return entries
       .filter((e) => !(e.id && (e as any).external === "nuvio"))
-      .sort((a, b) => b.t - a.t);
+      .sort((a, b) => entryTime(b) - entryTime(a));
   }
-  return entries.sort((a, b) => b.t - a.t);
+  return entries.sort((a, b) => entryTime(b) - entryTime(a));
 }
 
 export function localCwEntry(
@@ -297,7 +293,7 @@ export function localCwEntryMerged(
   const priv = readAll(storeKey(true, ownerId))[id];
   if (!shared) return priv ?? null;
   if (!priv) return shared;
-  return priv.t >= shared.t ? priv : shared;
+  return entryTime(priv) >= entryTime(shared) ? priv : shared;
 }
 
 export function clearLocalCw(
@@ -474,35 +470,13 @@ export function clearAllNuvioLocalCw(): void {
     const toRemove: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
-      if (
-        key &&
-        (key.startsWith("harbor.localcw.v1.nuvio-") ||
-          key.includes(".nuvio-") ||
-          key.startsWith("harbor.localcw.private.v1.nuvio-"))
-      ) {
-        toRemove.push(key);
-      }
+      if (key?.startsWith("harbor.localcw.") && key.includes(".nuvio-")) toRemove.push(key);
     }
-    for (const k of toRemove) localStorage.removeItem(k);
+    for (const k of toRemove) durableRemoveItem(k);
     syncDurableStore();
     cache.clear();
     emit();
   } catch {}
-}
-
-export function clearAllLocalCw(ownerId?: string): void {
-  const keys = ownerId
-    ? [storeKey(true, ownerId), storeKey(false, ownerId)]
-    : [storeKey(!!privateCwProfileId())];
-  let changed = false;
-  for (const key of keys) {
-    const all = readAll(key);
-    if (Object.keys(all).length > 0) {
-      writeAll(key, {});
-      changed = true;
-    }
-  }
-  if (changed) emit();
 }
 
 export function subscribeLocalCw(fn: () => void): () => void {
@@ -519,7 +493,10 @@ export function localCwVersion(): number {
 if (typeof window !== "undefined") {
   const identity = () => {
     const s = cwProfileScope();
-    const acc = isNuvioMode() || s.profileId.startsWith("nuvio-") ? nuvioAccountId() : "";
+    const acc =
+      isNuvioMode() || s.profileId.startsWith("nuvio-")
+        ? nuvioOwner()
+        : localStorage.getItem(`harbor.auth.${s.sharedId}`);
     return `${acc}|${s.profileId}|${s.sharedId}`;
   };
   let lastProfile = identity();
@@ -534,6 +511,7 @@ if (typeof window !== "undefined") {
   window.addEventListener("harbor:profiles-updated", onProfileChange);
   window.addEventListener("harbor:nuvio-profile-changed", onProfileChange);
   window.addEventListener("harbor:nuvio-state-changed", onProfileChange);
+  window.addEventListener("harbor:stremio-account-changed", onProfileChange);
   window.addEventListener("harbor:account-provider-changed", () => {
     onProfileChange();
     if (!isNuvioProviderActive()) sanitizeStremioLocalCw();

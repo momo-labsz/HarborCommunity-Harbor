@@ -264,8 +264,11 @@ test("the switch says that Smart picture goes over the Maximum quality profile",
 test("the choices write their own setting", async () => {
   const page = await harness({ playerSmartPicture: true }, async () => ready);
   try {
-    assert.equal(page.one('[data-choice="Balanced"]')!.getAttribute("aria-pressed"), "true");
-    await page.click('[data-choice="Maximum"]');
+    assert.equal(
+      page.one('[data-choice="shaders.strength.balanced"]')!.getAttribute("aria-pressed"),
+      "true",
+    );
+    await page.click('[data-choice="shaders.strength.max"]');
     await page.click('[data-choice="Stylized"]');
     await page.click('[data-toggle="Sharpen"]');
     await page.click('[data-toggle="Thinner anime lines"]');
@@ -275,6 +278,19 @@ test("the choices write their own setting", async () => {
       { playerSmartSharpen: false },
       { playerSmartLineThinner: false },
     ]);
+  } finally {
+    await page.close();
+  }
+});
+
+test("the strengths have their own texts, apart from the ones other screens share", async () => {
+  const page = await harness({ playerSmartPicture: true }, async () => ready);
+  try {
+    for (const shared of ["Light", "Balanced", "Maximum"]) {
+      assert.ok(!page.one(`[data-choice="${shared}"]`), `${shared} is another screen's text`);
+    }
+    await page.click('[data-choice="shaders.strength.light"]');
+    assert.deepEqual(page.updates, [{ playerSmartStrength: "light" }]);
   } finally {
     await page.close();
   }

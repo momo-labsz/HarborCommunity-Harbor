@@ -10,7 +10,10 @@ import { createRoot } from "react-dom/client";
 // Rows as the browser runs them while they are near but still off screen: it skips their contents
 // (content-visibility), so the observers of their cells, their container and their track report
 // nothing. Only the row itself is laid out.
-async function withRows(run, { saved = null } = {}) {
+async function withRows(
+  run,
+  { saved = null, webOS = false, catalog = false, scrolling = false } = {},
+) {
   const dom = new JSDOM("<div id='app'></div>", {
     url: "http://localhost/",
     pretendToBeVisual: true,
@@ -38,7 +41,7 @@ async function withRows(run, { saved = null } = {}) {
     clientWidth: { configurable: true, get: () => 1000 },
     scrollWidth: { configurable: true, get: () => Math.max(1000, 170 * (cellsIn(0)?.length ?? 0)) },
   });
-  const page = { column: undefined, isRendered: false };
+  const page = { column: undefined, isRendered: false, phone: false };
   dom.window.getComputedStyle = () => ({ gridAutoColumns: page.column });
   globalThis.getComputedStyle = dom.window.getComputedStyle;
   dom.window.HTMLElement.prototype.checkVisibility = (options) =>
@@ -46,9 +49,12 @@ async function withRows(run, { saved = null } = {}) {
   const near = [];
   const seen = [];
   const cells = [];
+  let observationTime = 0;
   const widths = [];
   const renders = [];
+  const cellsRendered = [];
   const settings = {
+    theme: { preset: "default" },
     posterScale: 1,
     rowTitleScale: 1,
     rowCardStyle: "poster",
@@ -57,7 +63,22 @@ async function withRows(run, { saved = null } = {}) {
   };
   const view = { rememberRowScroll: () => {}, recallRowScroll: () => saved };
   const mocks = {
-    react: React,
+    "@/lib/theme": { usesBuiltInStyles: () => true },
+    "@/lib/platform": {
+      isWebOsTv: () => webOS,
+      isTvBuild: () => webOS,
+      isMobilePhoneLayout: () => page.phone,
+    },
+    "react-dom": { flushSync: (task) => task() },
+    react: {
+      ...React,
+      memo(component, compare) {
+        return React.memo(function CountRender(props) {
+          if (typeof props.column === "number") cellsRendered.push(props.column);
+          return component(props);
+        }, compare);
+      },
+    },
     "react/jsx-runtime": jsx,
     "@/lib/poster-dock": { resetPosterDock: () => {}, updatePosterDock: () => {} },
     "@/lib/visibility": {
@@ -67,13 +88,13 @@ async function withRows(run, { saved = null } = {}) {
       },
       observeWithin: (el, margin, callback) => {
         const row = el.classList.contains("harbor-row-shell");
-        const list = !row ? cells : margin === "0px" ? seen : near;
-        const entry = { el, callback };
+        const list = !row ? cells : parseFloat(margin) < 150 ? seen : near;
+        const entry = { el, callback, margin };
         list.push(entry);
         return () => list.splice(list.indexOf(entry), 1);
       },
     },
-    "@/lib/scroll-activity": { isScrollActive: () => false },
+    "@/lib/scroll-activity": { isScrollActive: () => scrolling, runAfterScroll: (task) => task() },
     "@/lib/settings": { useSettings: () => ({ settings }) },
     "@/lib/i18n": { useT: () => (s) => s, useUiLanguage: () => "en", isRtl: () => false },
     "@/lib/view": { useViewActions: () => view },
@@ -111,8 +132,13 @@ async function withRows(run, { saved = null } = {}) {
   const place = (top) => ({ top, bottom: top + 300 });
   const api = {
     Row: exports.Row,
+    ScrollRootContext: exports.ScrollRootContext,
+    nearMargins: () => near.map(({ margin }) => margin),
+    cellMargins: () => [...new Set(cells.map(({ margin }) => margin))],
     cards,
     renders,
+    cellsRendered,
+    phone: () => (page.phone = true),
     column: (value) => (page.column = value),
     browserRenders: (value) => (page.isRendered = value),
     skips: (name) =>
@@ -121,7 +147,15 @@ async function withRows(run, { saved = null } = {}) {
         ?.closest("[data-tv-skip]"),
     offset: () => document.querySelector(".harbor-row-track").scrollLeft,
     render: (...elements) =>
-      React.act(() => root.render(React.createElement("main", null, ...elements))),
+      React.act(() =>
+        root.render(
+          React.createElement(
+            "main",
+            catalog ? { "data-catalog-page": "" } : webOS ? { "data-home-page": "" } : null,
+            ...elements,
+          ),
+        ),
+      ),
     row: (name, count = 20, props = {}) =>
       React.createElement(exports.Row, { key: name, ...props }, ...cards(name, count)),
     // The row's own box is measured even while its contents are skipped.
@@ -150,6 +184,14 @@ async function withRows(run, { saved = null } = {}) {
           callback({ isIntersecting: false, boundingClientRect: place(3000) }),
         ),
       ),
+    // Blink 87 uses the scrollport's content box for an explicit root.
+    atBottom: (index, top, contentBottom) =>
+      React.act(() => {
+        const { callback, margin } = seen[index];
+        const parts = margin.split(" ").map(parseFloat);
+        const edge = contentBottom + (parts[2] ?? parts[0]);
+        callback({ isIntersecting: top < edge, boundingClientRect: place(top) });
+      }),
     seen: (...rows) =>
       React.act(() => rows.forEach((isIntersecting, i) => seen[i]?.callback({ isIntersecting }))),
     // The observers of cells report in a row the browser renders; in one it skips they say no.
@@ -162,30 +204,35 @@ async function withRows(run, { saved = null } = {}) {
           ),
       ),
     beside: (from, to) =>
-      React.act(() =>
+      React.act(() => {
+        const time = ++observationTime;
         cellsIn(0)
           .slice(from, to + 1)
           .forEach(({ callback }) =>
-            callback({ isIntersecting: false, boundingClientRect: place(600) }),
-          ),
-      ),
+            callback({ time, isIntersecting: false, boundingClientRect: place(600) }),
+          );
+      }),
     skipped: (row = 0) =>
-      React.act(() =>
+      React.act(() => {
+        const time = ++observationTime;
         cellsIn(row).forEach(({ callback }) =>
-          callback({ isIntersecting: false, boundingClientRect: place(0) }),
-        ),
-      ),
+          callback({ time, isIntersecting: false, boundingClientRect: place(0) }),
+        );
+      }),
     push: (offset) =>
       React.act(() => {
         const track = document.querySelector(".harbor-row-track");
         track.scrollLeft = offset;
         track.dispatchEvent(new dom.window.Event("scroll"));
       }),
-    frame: () =>
+    frame: (count = 1) =>
       React.act(async () => {
-        const due = frames;
-        frames = [];
-        due.forEach(({ task }) => task(0));
+        // A slow render can span multiple callbacks before React commits.
+        for (let i = 0; i < count; i++) {
+          const due = frames;
+          frames = [];
+          due.forEach(({ task }) => task(0));
+        }
         await Promise.resolve();
       }),
     settle: async () => {
@@ -214,7 +261,84 @@ async function withRows(run, { saved = null } = {}) {
 const names = (from, to, name = "card") =>
   Array.from({ length: to - from + 1 }, (_, i) => `${name}${from + i}`);
 
+test("webOS prepares poster cells without animating unseen rows", async () => {
+  await withRows(
+    async (page) => {
+      await page.render(page.row("first"), page.row("next"));
+      await page.measure();
+      await page.near(300, 1200);
+      await page.seen(true, false);
+      await page.settle();
+      const [first, next] = document.querySelectorAll(".harbor-row-shell");
+      assert.equal(first.hasAttribute("data-row-preparing"), false);
+      assert.equal(next.hasAttribute("data-row-preparing"), true);
+      assert.ok(page.built("next").length);
+      // On a 1080 px LG the last 56 px are visible below the reported root.
+      await page.atBottom(1, 1039, 1024);
+      assert.equal(next.hasAttribute("data-row-preparing"), false);
+      await page.seen(false, true);
+      assert.equal(first.hasAttribute("data-row-preparing"), false);
+    },
+    { webOS: true, catalog: true },
+  );
+});
+
+test("webOS bounds offscreen work even when a transition spans several frames", async () => {
+  await withRows(
+    async (page) => {
+      await page.render(page.row("card"));
+      await page.measure();
+      await page.settle();
+      await page.near(1200);
+      await page.frame(4);
+      assert.deepEqual(page.built(), names(0, 3));
+      await page.frame(4);
+      assert.deepEqual(page.built(), names(0, 7));
+      assert.equal(page.framesWanted(), 0);
+    },
+    { webOS: true },
+  );
+});
+
 // 1000 px hold six cards of 150 px with a gap of 20 px.
+test("webOS uses the measured Home grid to prepare nearby cards on horizontal scroll", async () => {
+  await withRows(
+    async (page) => {
+      await page.render(page.row("card"));
+      await page.measure();
+      await page.near(600);
+      await page.settle();
+      assert.deepEqual(page.cellMargins(), []);
+      assert.deepEqual(page.built(), names(0, 7));
+      const placeholders = document.querySelectorAll("[data-row-placeholder]");
+      assert.ok(placeholders.length > 0);
+      assert.ok(Array.from(placeholders).every((cell) => !cell.childElementCount));
+      await page.push(510);
+      await page.settle();
+      assert.deepEqual(page.built(), names(0, 10));
+      assert.equal(
+        document.querySelectorAll("[data-row-placeholder]").length,
+        placeholders.length - 3,
+      );
+      assert.ok(page.width("card9"));
+    },
+    { webOS: true },
+  );
+});
+
+test("a phone row prepares a flick's worth of cards, the ones on screen first", async () => {
+  await withRows(async (page) => {
+    page.phone();
+    await page.render(page.row("card", 20, { compactLookahead: true }));
+    assert.deepEqual(page.nearMargins(), ["450px 0px"]);
+    await page.measure();
+    await page.near(600);
+    await page.settle();
+    assert.deepEqual(page.cellMargins(), ["1200px"]);
+    assert.deepEqual(page.built(), names(0, 5));
+  });
+});
+
 test("a near row builds the cards it will show although the browser still skips it", async () => {
   await withRows(async (page) => {
     await page.render(page.row("card"));
@@ -566,4 +690,319 @@ test("a row that was on screen when it came near keeps its cards when the browse
     await page.after(60_000);
     assert.deepEqual(page.built(), names(0, 5));
   });
+});
+
+test("Big Picture keeps only the Standard rows that were on screen", async () => {
+  await withRows(
+    async (page) => {
+      await page.render(page.row("front"), page.row("ahead"));
+      await page.measure();
+      await page.near(300, 1100);
+      await page.seen(true, false);
+      await page.settle();
+      const front = page.built("front");
+      assert.ok(front.length && page.built("ahead").length);
+      const main = document.querySelector("main");
+      main.dataset.standardCovered = "";
+      await page.seen(false, false);
+      await page.far();
+      await page.after(16000);
+      assert.deepEqual(page.built("front"), front);
+      assert.deepEqual(page.built("ahead"), []);
+      delete main.dataset.standardCovered;
+      await page.near(300);
+      await page.seen(true);
+      await page.settle();
+      await page.seen(false);
+      await page.far();
+      await page.after(16000);
+      assert.deepEqual(page.built("front"), []);
+    },
+    { webOS: true },
+  );
+});
+
+for (const shape of ["portrait", "landscape", "square", "rank", "service", "tile", "cta"]) {
+  test(`parking a measured webOS ${shape} grid retires its mounted cells without rendering empty columns`, async () => {
+    await withRows(
+      async (page) => {
+        await page.render(page.row("tile", 80, { shape }));
+        await page.measure();
+        await page.near(600);
+        await page.settle();
+        const count = page.built().length;
+        assert.ok(count > 0 && page.cellsRendered.includes(79));
+        page.cellsRendered.length = 0;
+        await page.far();
+        await page.after(300);
+        assert.deepEqual(page.built(), []);
+        const empty = document.querySelectorAll(".harbor-row-track > [data-row-placeholder]");
+        assert.equal(empty.length, 80);
+        assert.ok(Array.from(empty).every((slot) => !slot.childElementCount));
+        const track = document.querySelector(".harbor-row-track");
+        assert.equal(track.dataset.rowShape, shape);
+        assert.equal(
+          track.style.getPropertyValue("--row-placeholder-space"),
+          shape === "square" || shape === "portrait" ? "46px" : "0px",
+        );
+        assert.equal(page.cellsRendered.length, count);
+        await page.near(600);
+        await page.settle();
+        assert.equal(page.built().length, count);
+        assert.ok(!page.cellsRendered.includes(79));
+      },
+      { webOS: true },
+    );
+  });
+}
+
+test("long LG catalog scrolls retire distant rows and a quick reversal cancels retirement", async () => {
+  await withRows(
+    async (page) => {
+      await page.render(page.row("tile"));
+      await page.measure();
+      await page.near(300);
+      await page.seen(true);
+      await page.settle();
+      const initial = page.built();
+      assert.ok(initial.length);
+      await page.seen(false);
+      await page.far();
+      await page.after(500);
+      await page.near(1400);
+      await page.after(2000);
+      assert.deepEqual(page.built(), initial);
+      await page.far();
+      await page.after(1000);
+      await page.after(300);
+      assert.deepEqual(page.built(), []);
+      await page.near(1300);
+      await page.settle();
+      assert.deepEqual(page.built(), initial);
+    },
+    { webOS: true, catalog: true, scrolling: true },
+  );
+});
+
+test("only the opening TV columns of Continue Watching mount ahead of measurement", async () => {
+  for (const webOS of [true, false]) {
+    await withRows(
+      async (page) => {
+        await page.render(page.row("resume", 50, { webOsEagerColumns: 5 }));
+        assert.equal(page.built().length, webOS ? 5 : 0);
+      },
+      { webOS, catalog: true },
+    );
+  }
+});
+
+test("returning to a webOS shelf starts at its previous width and still corrects on resize", async () => {
+  await withRows(
+    async (page) => {
+      const props = { min: 260, shape: "landscape", webOsEagerColumns: 2, scrollKey: "resume" };
+      const size = () =>
+        document.querySelector(".harbor-row-track").style.getPropertyValue("--row-cell-width");
+      await page.render(page.row("first", 10, props));
+      await page.measure(1000);
+      await page.settle();
+      const measured = size();
+      assert.notEqual(measured, "260px");
+      await page.render(page.row("second", 10, props));
+      assert.equal(size(), measured);
+      await page.measure(1120);
+      await page.settle();
+      assert.notEqual(size(), measured);
+      await page.render(page.row("third", 10, { ...props, scrollKey: "another" }));
+      assert.equal(size(), "260px");
+    },
+    { webOS: true, catalog: true },
+  );
+});
+
+test("webOS reserves landscape cells without mounting nested placeholders", async () => {
+  await withRows(
+    async (page) => {
+      await page.render(
+        page.row("wide", 30, { min: 260, shape: "landscape", webOsEagerColumns: 2 }),
+      );
+      const track = document.querySelector(".harbor-row-track");
+      const slots = () => track.querySelectorAll("[data-row-placeholder]");
+      assert.equal(slots().length, 28);
+      assert.ok(Array.from(slots()).every((cell) => !cell.childElementCount));
+      assert.equal(track.style.getPropertyValue("--row-placeholder-space"), "0px");
+      await page.measure();
+      await page.near(300);
+      await page.settle();
+      assert.deepEqual(page.cellMargins(), []);
+      assert.deepEqual(page.built(), names(0, 3, "wide"));
+      await page.push(420);
+      await page.settle();
+      assert.deepEqual(page.built(), names(0, 5, "wide"));
+    },
+    { webOS: true, catalog: true },
+  );
+});
+
+test("parking Standard Home keeps only the visible LG rows ready for return", async () => {
+  await withRows(
+    async (page) => {
+      const layer = document.querySelector("#app");
+      layer.setAttribute("data-home-page", "");
+      await page.render(
+        React.createElement(
+          page.ScrollRootContext.Provider,
+          { value: layer },
+          page.row("visible"),
+          page.row("below"),
+        ),
+      );
+      await page.measure();
+      await page.near(300, 1200);
+      await page.seen(true, false);
+      await page.settle();
+      const visible = page.built("visible");
+      assert.ok(visible.length && page.built("below").length);
+      layer.setAttribute("data-layer-inactive", "");
+      await page.seen(false, false);
+      await page.far();
+      await page.after(16000);
+      assert.deepEqual(page.built(), visible);
+      layer.removeAttribute("data-layer-inactive");
+      await page.near(300);
+      await page.seen(true);
+      await page.settle();
+      assert.deepEqual(page.built(), visible);
+      await page.far();
+      await page.seen(false);
+      await page.after(16000);
+      assert.deepEqual(page.built(), []);
+    },
+    { webOS: true },
+  );
+});
+
+test("a featured LG rail can retain its visible columns without eagerly mounting the list", async () => {
+  await withRows(
+    async (page) => {
+      await page.render(page.row("resume", 50, { retainWindow: true }));
+      await page.measure();
+      await page.settle();
+      assert.deepEqual(page.built(), []);
+      await page.near(300);
+      await page.settle();
+      const first = page.built();
+      assert.ok(first.length && first.length < 50);
+      await page.far();
+      await page.after(1000);
+      await page.after(300);
+      assert.deepEqual(page.built(), first);
+      await page.render(page.row("resume", 50, { retainWindow: false }));
+      await page.far();
+      await page.after(1000);
+      await page.after(300);
+      assert.deepEqual(page.built(), []);
+    },
+    { webOS: true, catalog: true, scrolling: true },
+  );
+});
+
+test("vertical wheel input keeps a measured LG row on its cached width", async () => {
+  await withRows(
+    async (page) => {
+      await page.render(page.row("first"));
+      await page.near(300);
+      await page.container(1000);
+      await page.settle();
+      const track = document.querySelector(".harbor-row-track");
+      let reads = 0;
+      Object.defineProperty(track, "clientWidth", {
+        get() {
+          reads++;
+          return 1000;
+        },
+      });
+      const wheel = (deltaX, deltaY) =>
+        track.dispatchEvent(new window.WheelEvent("wheel", { deltaX, deltaY }));
+      wheel(0, 120);
+      await page.container(960);
+      await page.settle();
+      assert.equal(reads, 0);
+      wheel(120, 0);
+      await page.container(940);
+      await page.settle();
+      assert.ok(reads > 0);
+    },
+    { webOS: true, catalog: true },
+  );
+});
+
+test("a retained rail shares the row measurement and releases its surface out of range", async () => {
+  await withRows(
+    async (page) => {
+      const renderTrack = (width, near) =>
+        React.createElement("div", {
+          "data-track-width": width,
+          "data-track-near": String(near),
+        });
+      await page.render(page.row("catalog", 20, { renderTrack }));
+      await page.container(1000);
+      await page.settle();
+      const surface = () => document.querySelector("[data-track-width]");
+      assert.equal(surface().dataset.trackNear, "false");
+      await page.near(400);
+      await page.settle();
+      assert.equal(surface().dataset.trackNear, "true");
+      assert.equal(document.querySelector(".harbor-row-track"), null);
+      assert.ok(Number(surface().dataset.trackWidth) > 144);
+      const first = surface().dataset.trackWidth;
+      await page.container(846);
+      await page.settle();
+      assert.notEqual(surface().dataset.trackWidth, first);
+      await page.far();
+      await page.settle();
+      assert.equal(surface().dataset.trackNear, "false");
+      await page.render(page.row("catalog"));
+      assert.equal(surface(), null);
+      assert.ok(document.querySelector(".harbor-row-track"));
+    },
+    { webOS: true, catalog: true },
+  );
+});
+
+test("returning to a TV tab leaves an untouched row parked and resets a moved row", async () => {
+  await withRows(
+    async (page) => {
+      await page.render(page.row("card", 40, { scrollKey: "home:popular" }));
+      await page.measure();
+      await page.near(0);
+      await page.settle();
+      const track = document.querySelector(".harbor-row-track");
+      let offset = 0;
+      const writes = [];
+      Object.defineProperty(track, "scrollLeft", {
+        get: () => offset,
+        set: (left) => {
+          writes.push(left);
+          offset = left;
+        },
+      });
+      const reset = async () => {
+        window.dispatchEvent(
+          new window.CustomEvent("harbor:reset-row-scrolls", {
+            detail: { prefix: "home:" },
+          }),
+        );
+        await page.frame();
+      };
+      await reset();
+      assert.deepEqual(writes, []);
+      await page.push(400);
+      await reset();
+      assert.equal(page.offset(), 0);
+      assert.deepEqual(writes, [400, 0]);
+      await reset();
+      assert.deepEqual(writes, [400, 0]);
+    },
+    { webOS: true },
+  );
 });

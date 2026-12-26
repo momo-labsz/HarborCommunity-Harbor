@@ -38,7 +38,12 @@ function rig(start = 1_000_000) {
   let clock = start;
   const store = new HostTrustStore(memoryStorage());
   const pairing = new HostPairing({ store, now: () => clock, identity: async () => SELF });
-  const router = createPlayOnRouter({ store, pairing, reply: () => {} });
+  const router = createPlayOnRouter({
+    store,
+    pairing,
+    reply: () => {},
+    controlAllowed: () => true,
+  });
   return {
     store,
     pairing,
@@ -135,7 +140,7 @@ test("a token the sender proposes is adopted and never echoed in the broadcast a
   assert.equal(ack.token, undefined);
   assert.equal(ack.adopted, true);
   assert.equal(pairTokenFromAck(ack as never, proposed), proposed);
-  const ok = await verifyPlayOnFrame(playMeta(proposed), false, r.store);
+  const ok = await verifyPlayOnFrame(playMeta(proposed), false, r.store, () => true);
   assert.equal(ok.ok, true);
 });
 
@@ -333,18 +338,63 @@ test("queueMeta is gated by the same check", async () => {
     command: { action: "queueMeta", metaId: "tt2", metaType: "series", fromInstance: PEER.id },
     ...(t ? { token: t } : {}),
   });
-  assert.equal((await verifyPlayOnFrame(queue(token), false, r.store)).ok, true);
-  assert.deepEqual(await verifyPlayOnFrame(queue(), false, r.store), {
+  assert.equal((await verifyPlayOnFrame(queue(token), false, r.store, () => true)).ok, true);
+  assert.deepEqual(await verifyPlayOnFrame(queue(), false, r.store, () => true), {
     ok: false,
     code: "not-paired",
   });
-  assert.deepEqual(await verifyPlayOnFrame(queue("e".repeat(48)), false, r.store), {
+  assert.deepEqual(await verifyPlayOnFrame(queue("e".repeat(48)), false, r.store, () => true), {
     ok: false,
     code: "untrusted",
   });
-  assert.equal((await verifyPlayOnFrame(queue(), true, r.store)).ok, true);
+  assert.equal((await verifyPlayOnFrame(queue(), true, r.store, () => true)).ok, true);
 });
 
 test("remoteFrameAllowed no longer lets an unauthed Play-on envelope through", () => {
   assert.equal(remoteFrameAllowed(playMeta() as never, false), false);
+});
+
+test("streaming-only pairing persists and cannot issue legacy commands", async () => {
+  const storage = memoryStorage();
+  const store = new HostTrustStore(storage);
+  const pairing = new HostPairing({ store, identity: async () => SELF });
+  const router = createPlayOnRouter({
+    store,
+    pairing,
+    reply: () => {},
+    controlAllowed: () => true,
+  });
+  const granted = await router.handle({ ...begin(), streamingOnly: true }, 7, false);
+  assert.equal(granted.ack?.streamingOnly, true);
+  assert.equal(pairing.current()?.streamingOnly, true);
+  const token = "a".repeat(48);
+  await router.handle(
+    { ...code(pairing.current()!.code, "c1", token), streamingOnly: false },
+    7,
+    false,
+  );
+  const reloaded = new HostTrustStore(storage);
+  assert.equal(reloaded.peer(PEER.id)?.streamingOnly, true);
+  for (const action of ["playMeta", "queueMeta", "setTheme", "setConfig"]) {
+    assert.equal(
+      (
+        await verifyPlayOnFrame(
+          { t: "cmd", token, command: { action, fromInstance: PEER.id } },
+          false,
+          reloaded,
+        )
+      ).ok,
+      false,
+    );
+  }
+});
+
+test("a paired device cannot start or queue titles while its control is turned off", async () => {
+  const r = rig();
+  const token = "f".repeat(48);
+  await r.store.remember(PEER, token, 1);
+  const denied = await verifyPlayOnFrame(playMeta(token), false, r.store, () => false);
+  const phone = await verifyPlayOnFrame(playMeta(), true, r.store, () => false);
+  assert.deepEqual(denied, { ok: false, code: "refused" });
+  assert.equal(phone.ok, true, "the phone remote has its own switch");
 });

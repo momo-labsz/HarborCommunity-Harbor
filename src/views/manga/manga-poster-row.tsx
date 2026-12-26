@@ -12,6 +12,7 @@ export function MangaPosterRow({
   scrollKey,
   min = 144,
   alwaysActive = false,
+  webOsEagerColumns,
   releasePosters = true,
 }: {
   items: MangaSummary[] | null;
@@ -21,6 +22,7 @@ export function MangaPosterRow({
   scrollKey?: string;
   min?: number;
   alwaysActive?: boolean;
+  webOsEagerColumns?: number;
   releasePosters?: boolean;
 }) {
   if (items && items.length === 0) return null;
@@ -31,6 +33,7 @@ export function MangaPosterRow({
       shape="portrait"
       scrollKey={scrollKey}
       alwaysActive={alwaysActive || items === null}
+      webOsEagerColumns={webOsEagerColumns}
     >
       {items === null
         ? Array.from({ length: 8 }).map((_, i) => (

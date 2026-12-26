@@ -125,7 +125,10 @@ export function ShortcutsOverlay({ onClose }: { onClose: () => void }) {
                       tabIndex={0}
                       className="-mx-1.5 flex items-center justify-between gap-3 rounded-md px-1.5 py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                     >
-                      <dt dir="auto" className="min-w-0 truncate text-[13px] text-ink-muted">
+                      <dt
+                        dir="auto"
+                        className="min-w-0 break-words text-[13px] leading-snug text-ink-muted"
+                      >
                         {t(item.label)}
                       </dt>
                       <dd className="shrink-0">

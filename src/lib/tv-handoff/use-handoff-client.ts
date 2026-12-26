@@ -29,6 +29,7 @@ export type UseHandoffClient = {
   done: HandoffStepId[];
   reject: HandoffClientReject | null;
   deliver: (payload: HandoffPayload) => Promise<HandoffClientResult>;
+  finish: () => Promise<HandoffClientResult>;
   abandon: () => void;
   retry: () => void;
 };
@@ -94,8 +95,17 @@ export function useHandoffClient(code: string | null): UseHandoffClient {
     return client.deliver(payload);
   }, []);
 
+  const finish = useCallback(async (): Promise<HandoffClientResult> => {
+    const client = clientRef.current;
+    if (!client) return { ok: false, reason: "offline" };
+    return client.finish();
+  }, []);
   const abandon = useCallback(() => clientRef.current?.abandon(), []);
-  const retry = useCallback(() => clientRef.current?.unpark(), []);
+  const retry = useCallback(() => {
+    const client = clientRef.current;
+    if (client?.state().connection === "open") void client.claim();
+    else client?.unpark();
+  }, []);
 
   return useMemo<UseHandoffClient>(
     () => ({
@@ -105,9 +115,10 @@ export function useHandoffClient(code: string | null): UseHandoffClient {
       done: state.offer?.done ?? EMPTY,
       reject: state.lastReject,
       deliver,
+      finish,
       abandon,
       retry,
     }),
-    [code, state, deliver, abandon, retry],
+    [code, state, deliver, finish, abandon, retry],
   );
 }

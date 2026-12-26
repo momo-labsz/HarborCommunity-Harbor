@@ -1,6 +1,18 @@
 import { ArrowDownToLine, BookCheck, ChevronDown, Clock3, Loader2, Sparkles } from "lucide-react";
+import { chosen } from "@/lib/chosen";
 import { Search } from "@/components/icons/search-icon";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { isTvBuild } from "@/lib/platform";
+import { VirtualGrid } from "@/components/virtual-grid";
+import {
+  memo,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { useT } from "@/lib/i18n";
 import { Row } from "@/components/row";
 import {
@@ -13,6 +25,8 @@ import {
 import { useMangaFavorites } from "@/lib/manga-favorites";
 import { mangaSearchScore, rankMangaSearch } from "@/lib/manga/search-relevance";
 import { useSessionState } from "@/lib/session-state";
+import { useSettings } from "@/lib/settings";
+import { usesBuiltInStyles } from "@/lib/theme";
 import { subscribeMangaLibraryChanged } from "@/lib/manga/library-events";
 import {
   activeMangaSource,
@@ -44,25 +58,35 @@ import {
   loadMangaLangFilter,
   subscribeMangaLangFilter,
 } from "./manga-browse/langs";
-import { MangaCard } from "./manga-browse/manga-card";
+import { MangaCard as MangaCardView } from "./manga-browse/manga-card";
 import { useOpenTitle } from "./use-open-title";
 import { PrivateReadingToggle } from "./private-reading-toggle";
 import { useMangaDownloadsCount } from "@/lib/manga-downloads";
+
+const MangaCard = memo(MangaCardView);
 
 type Status = "loading" | "ready" | "error";
 type SortMode = "latest" | "new" | "chapters";
 type StatusFilter = "all" | "completed" | "ongoing";
 
 const GRID = "repeat(auto-fill, minmax(150px, 1fr))";
+const mangaKey = (manga: MangaSummary) => manga.id;
+const mangaCover = (manga: MangaSummary) => manga.cover;
+// A portrait cover, the title's two reserved lines and their gap.
+const mangaRowHeight = (width: number) => width * 1.5 + 36 + 10;
 type SearchResultGroup = { sourceId: string; name: string; items: MangaSummary[] };
 
 export function MangaBrowse({
+  scrollRef,
+  active,
   onOpen,
   onManageSources,
   onOpenDownloads,
   onBrowseExtension,
   onOpenLibrary,
 }: {
+  scrollRef: RefObject<HTMLElement | null>;
+  active: boolean;
   onOpen: (mangaId: string) => void;
   onManageSources: () => void;
   onOpenDownloads: () => void;
@@ -71,6 +95,7 @@ export function MangaBrowse({
 }) {
   const t = useT();
   const downloadsCount = useMangaDownloadsCount();
+  const { settings } = useSettings();
   const [query, setQuery] = useSessionState<string>("manga.query", "");
   const [tagId, setTagId] = useSessionState<string>("manga.tag", "");
   const [sortMode, setSortMode] = useSessionState<SortMode>("manga.sort", "latest");
@@ -310,7 +335,9 @@ export function MangaBrowse({
 
   useEffect(() => {
     if (
+      !active ||
       queryRef.current.trim() ||
+      loadingMore ||
       initialPending.current ||
       status !== "ready" ||
       !hasMore ||
@@ -320,10 +347,10 @@ export function MangaBrowse({
     const id = reqRef.current;
     const next = offsetRef.current;
     const timer = window.setTimeout(() => {
-      if (id === reqRef.current) void fetchPage(next).catch(() => {});
+      if (id === reqRef.current && !morePending.current) void fetchPage(next).catch(() => {});
     }, 600);
     return () => window.clearTimeout(timer);
-  }, [status, hasMore, items.length, fetchPage]);
+  }, [active, status, hasMore, items.length, loadingMore, fetchPage]);
 
   const displayItems = useMemo<(MangaSummary & { sourceId?: string })[]>(() => {
     let list: (MangaSummary & { sourceId?: string })[];
@@ -452,25 +479,56 @@ export function MangaBrowse({
   const showSentinel =
     !initialPending.current && hasMore && status === "ready" && displayItems.length > 0;
   useEffect(() => {
-    if (!showSentinel) return;
+    if (!showSentinel || !active) return;
     const el = sentinelRef.current;
     if (!el) return;
     const obs = new IntersectionObserver(
       (entries) => {
         if (entries[0]?.isIntersecting) loadMoreRef.current();
       },
-      { root: null, rootMargin: "800px 0px" },
+      // An intermediate overflow clip defeats a viewport root's lookahead.
+      {
+        root: isTvBuild() ? scrollRef.current : null,
+        // A page can end partway through a row. Start the next batch
+        // while there is still time to mount and decode its first covers.
+        rootMargin: isTvBuild() ? "0px 0px 2400px" : "800px 0px",
+      },
     );
     obs.observe(el);
     return () => obs.disconnect();
-  }, [showSentinel]);
+  }, [showSentinel, active, scrollRef]);
+
+  const resolveFavorite = useCallback(
+    (entry: MangaSummary & { sourceId?: string }) =>
+      void openTitle(entry.id, entry.title, entry.altTitle, entry.sourceId),
+    [openTitle],
+  );
+  const uniform =
+    isTvBuild() &&
+    tagId !== FAVORITES &&
+    usesBuiltInStyles(settings) &&
+    displayItems.every((item) => item.year == null);
+  const resolveOpen = tagId === FAVORITES ? resolveFavorite : undefined;
+  const renderCard = useCallback(
+    (m: (typeof displayItems)[number], _index: number, width?: number) => (
+      <MangaCard
+        key={uniform ? undefined : m.id}
+        cardWidth={width}
+        manga={m}
+        onOpen={onOpen}
+        resolveOpen={resolveOpen}
+        missing={tagId === FAVORITES && missing.has(m.id)}
+      />
+    ),
+    [uniform, onOpen, tagId, resolveOpen, missing],
+  );
 
   const emptyKind = tagId === FAVORITES ? "favorites" : query.trim() || tagId ? "search" : "source";
 
   return (
     <div className="flex flex-col gap-7">
-      <div className="flex flex-wrap items-center gap-3 mb-1">
-        <div className="relative min-w-[160px] max-w-sm flex-1">
+      <div data-manga-browse-controls className="flex flex-wrap items-center gap-3 mb-1">
+        <div className="relative max-w-sm flex-1">
           <Search
             size={16}
             className="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-ink-subtle"
@@ -583,22 +641,30 @@ export function MangaBrowse({
         <BrowseEmpty kind={emptyKind} onRetry={reload} />
       ) : (
         <>
-          <div className="grid gap-x-4 gap-y-7" style={{ gridTemplateColumns: GRID }}>
-            {displayItems.map((m) => (
-              <MangaCard
-                key={m.id}
-                manga={m}
-                onOpen={onOpen}
-                resolveOpen={
-                  tagId === FAVORITES
-                    ? (entry) =>
-                        void openTitle(entry.id, entry.title, entry.altTitle, entry.sourceId)
-                    : undefined
-                }
-                missing={tagId === FAVORITES && missing.has(m.id)}
+          {isTvBuild() ? (
+            <div data-manga-browse-grid>
+              <VirtualGrid
+                items={displayItems}
+                scrollRef={scrollRef}
+                paused={!active}
+                estimateRowHeight={288}
+                gapY={28}
+                overscan={2}
+                getArtwork={mangaCover}
+                uniformHeight={uniform ? mangaRowHeight : undefined}
+                getKey={mangaKey}
+                renderItem={renderCard}
               />
-            ))}
-          </div>
+            </div>
+          ) : (
+            <div
+              data-manga-browse-grid
+              className="grid gap-x-4 gap-y-7"
+              style={{ gridTemplateColumns: GRID }}
+            >
+              {displayItems.map((item, i) => renderCard(item, i))}
+            </div>
+          )}
           <div ref={sentinelRef} className="h-4" />
           {loadingMore && (
             <div className="flex justify-center py-6">
@@ -647,6 +713,7 @@ function FilterButton({
           ? "bg-ink text-canvas"
           : "bg-elevated/40 text-ink-muted ring-1 ring-edge-soft/60 hover:bg-elevated hover:text-ink"
       }`}
+      {...chosen(active)}
     >
       {icon}
       {label}
@@ -681,7 +748,8 @@ function SearchGroupSection({
         </h3>
       </button>
       <div className={open ? "" : "hidden"}>
-        <Row min={140}>
+        {/* Another search shows other titles, and its row begins at the left end. */}
+        <Row min={140} scrollKey={`manga:search:${name}`} scrollAnchorKey={items[0]?.id ?? ""}>
           {items.map((manga) => (
             <MangaCard key={manga.id} manga={manga} onOpen={onOpen} />
           ))}

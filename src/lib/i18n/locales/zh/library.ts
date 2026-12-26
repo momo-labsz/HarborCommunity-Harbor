@@ -149,14 +149,10 @@ const library: Record<string, string> = {
     "播放看过一部分的内容时，显示提示，让您选择从上次位置继续或从头开始。也适用于从 Stremio 或 Trakt 同步的项目。",
   "Please add your TMDB API key in the Library & Metadata settings to view this folder.":
     "请在“媒体库与元数据”设置中添加 TMDB API 密钥，以查看此文件夹。",
-  "Bring your Letterboxd watchlist, diary, liked films and lists into Harbor via the Stremboxd bridge.":
-    "通过 Stremboxd 桥接服务，将你的 Letterboxd 想看清单、日记、喜欢的电影和列表导入 Harbor。",
   "Public mode uses just your username: watchlist, liked films, popular and Top 250. No password needed.":
     "公开模式只需用户名，即可访问想看清单、喜欢的电影、热门电影和 Top 250，无需密码。",
   "Remove list": "移除列表",
-  "letterboxd.com/username/list/slug": "letterboxd.com/username/list/slug",
   Watchlist: "想看清单",
-  "Could not resolve that Letterboxd list URL.": "无法解析该 Letterboxd 列表 URL。",
   "Saved frame": "保存的画面",
   "Auto-sync subtitles": "自动同步字幕",
   "Community sync": "社区同步",
@@ -295,7 +291,6 @@ const library: Record<string, string> = {
   "Watchlist is what you've saved for later. History is everything you've watched. Local is files on your computer.":
     "待看清单是你保存以便稍后观看的内容；观看历史包含你看过的所有内容；本地内容是你电脑上的文件。",
   "Watchlist only": "仅待看清单",
-  "In Watchlist": "已在待看清单中",
   "Add to Watchlist": "添加到待看清单",
   "Remove from library": "从媒体库中移除",
   "Confirm remove from library": "确认从媒体库中移除",
@@ -476,7 +471,6 @@ const library: Record<string, string> = {
   "Stremio reports a different order than was saved.": "Stremio 报告的顺序与已保存的顺序不同。",
   "A safety copy of your addon order. One is saved automatically before Harbor writes any change, and you can save one yourself any time. The five most recent are kept.":
     "插件顺序的安全副本。Harbor 每次写入更改前都会自动保存一个，你也可以随时手动保存。系统会保留最近五个。",
-  "+ Watchlist": "+ 片单",
   "Add {n} titles from your Harbor watchlist to Trakt? Trakt skips any it already has.":
     "要将 Harbor 片单中的 {n} 部作品添加到 Trakt 吗？Trakt 会跳过已有的作品。",
   "Add {n} titles from your Trakt watchlist to Harbor?":
@@ -789,7 +783,6 @@ const library: Record<string, string> = {
   "View collection page": "查看合集页面",
   "When people share a collection it shows up here. Build one you love and share it, that is how it starts.":
     "当有人分享合集时，它就会显示在这里。创建一个你喜欢的合集并分享出去，一切就从这里开始。",
-  "Your Letterboxd watchlist is empty.": "你的 Letterboxd 想看列表为空。",
   "Loading your library...": "正在加载你的媒体库…",
   "Nothing saved yet. Add a title from any details page.":
     "尚未保存任何内容。可从任意详情页添加作品。",
@@ -884,15 +877,11 @@ const library: Record<string, string> = {
   "Open the library, hit Share a theme, and your first publication shows up here with its review status, downloads, and version history.":
     "打开媒体库，点击“分享主题”。首次发布后，这里将显示审核状态、下载量和版本历史。",
   "Paused on Trakt": "已在 Trakt 上暂停观看",
-  "On Letterboxd": "在 Letterboxd 上查看",
   "Open Letterboxd profile": "打开 Letterboxd 个人资料",
-  "Connect Letterboxd": "连接 Letterboxd",
   "No Letterboxd lists shared yet": "尚未分享任何 Letterboxd 列表",
-  "Link Letterboxd and the films and lists you keep there show up right here.":
-    "关联 Letterboxd，你在那里收藏的电影和列表就会显示在这里。",
   "Show your Letterboxd card": "显示你的 Letterboxd 卡片",
-  "Off by default. Shows your Letterboxd name, lists and film counts on your profile for anyone who visits. Manage the connection itself in Settings, Letterboxd.":
-    "默认关闭。启用后，任何访问者都能在你的个人资料中看到 Letterboxd 名称、列表和电影数量。连接本身可在“设置”的“Letterboxd”中管理。",
+  "Off by default. Shows your Letterboxd name, lists and film counts on your profile. Only you can see them. Manage the connection itself in Settings, Letterboxd.":
+    "默认关闭。启用后，你的个人资料中会显示 Letterboxd 名称、列表和电影数量。仅你自己可见。连接本身可在“设置”的“Letterboxd”中管理。",
   Tabs: "标签页",
   "Show tabs": "显示标签页",
   "Choose which tabs appear in your library": "选择媒体库中显示的标签页",

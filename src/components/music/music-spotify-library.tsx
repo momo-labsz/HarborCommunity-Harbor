@@ -25,6 +25,7 @@ import { useT } from "@/lib/i18n";
 import { useSectionBack } from "@/lib/section-back";
 import { connectSource } from "@/lib/music/catalog";
 import { guardMusicSource } from "@/lib/music/source-consent";
+import { forWhoBegan } from "./for-who-began";
 import {
   createSpotifyPlaylist,
   importSpotifyCollection,
@@ -281,13 +282,15 @@ export function MusicSpotifyLibrary({
     setNotice("");
     setProgress(0);
     try {
-      const result = await importSpotifyCollection({
-        kind: target ? "playlist" : "liked",
-        playlistId: target?.id,
-        name: target?.name ?? t("music.spotifyLibrary.liked"),
-        signal: controller.signal,
-        onProgress: setProgress,
-      });
+      const result = await forWhoBegan(() =>
+        importSpotifyCollection({
+          kind: target ? "playlist" : "liked",
+          playlistId: target?.id,
+          name: target?.name ?? t("music.spotifyLibrary.liked"),
+          signal: controller.signal,
+          onProgress: setProgress,
+        }),
+      );
       onImported(result.playlist);
       setNotice(
         t("music.spotifyLibrary.imported", {

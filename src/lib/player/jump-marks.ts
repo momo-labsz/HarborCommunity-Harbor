@@ -17,6 +17,11 @@ export function jumpTargets(durationSec: number): number[] {
   return Array.from({ length: 10 }, (_, d) => (durationSec * d) / 10);
 }
 
+/** Preview times only. Skip the often-black first frame without moving the jump target. */
+export function jumpPreviewTimes(durationSec: number): number[] {
+  return jumpTargets(durationSec).map((at) => (at === 0 ? Math.min(10, durationSec / 20) : at));
+}
+
 export function setJumpMarksPinned(pinned: boolean): void {
   emit({ ...state, pinned });
 }

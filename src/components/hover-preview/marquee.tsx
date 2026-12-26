@@ -1,3 +1,4 @@
+import { TitleLogo } from "@/components/title-logo";
 import {
   Check,
   ChevronDown,
@@ -151,11 +152,11 @@ function MarqueeCrown({ data, height }: { data: PreviewData; height: number }) {
       />
       <div data-stagger="0" className="absolute inset-x-5 bottom-4 flex max-w-[72%] items-end">
         {logo ? (
-          <img
+          <TitleLogo
             src={logo}
             alt={data.meta.name}
             draggable={false}
-            className="max-h-[48px] w-auto max-w-full object-contain object-left drop-shadow-[0_2px_10px_rgba(0,0,0,0.6)]"
+            className="max-h-[48px] w-auto max-w-full object-contain object-left rtl:object-right drop-shadow-[0_2px_10px_rgba(0,0,0,0.6)]"
           />
         ) : (
           <h3 className="line-clamp-2 font-display text-[21px] font-semibold leading-[1.12] tracking-[-0.01em] text-ink drop-shadow-[0_2px_10px_rgba(0,0,0,0.55)]">

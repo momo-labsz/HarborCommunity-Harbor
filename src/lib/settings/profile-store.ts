@@ -12,6 +12,7 @@ import {
 import {
   TRAKT_LEGACY_MIGRATED_KEY,
   applySecretChanges,
+  changedSecrets,
   mergeSecrets,
   missingSecrets,
   parseSecrets,
@@ -190,8 +191,37 @@ export function applyLegacyToActive(): boolean {
   return ok;
 }
 
+/** Whether somebody has the settings of everybody; null for who is not on this PC. */
+export function hasSharedSettings(profileId: string): boolean | null {
+  const { profiles } = JSON.parse(localStorage.getItem(PROFILES_KEY) ?? "{}") as {
+    profiles?: Array<{ id: string; settingsLinked?: boolean }>;
+  };
+  const profile = profiles?.find(({ id }) => id === profileId);
+  return profile ? profile.settingsLinked !== false : null;
+}
+
+/** Changes the settings of somebody who is not there. Nothing of it shows for who is. */
+export function changeStoredSettings(profileId: string, patch: Partial<Settings>): boolean {
+  try {
+    const linked = hasSharedSettings(profileId);
+    if (linked === null) return false;
+    const before = loadEffective(profileId, linked);
+    const after = { ...before, ...patch };
+    if (secretsSettled()) writeSettingsSecrets(profileId, linked, changedSecrets(before, after));
+    persist(after, profileId, linked, false);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Returns the settings.json copy, which drops secrets once secrets.json is writable. */
 export function persistEffective(settings: Settings, profileId: string, linked: boolean): string {
+  return persist(settings, profileId, linked, true);
+}
+
+/** `open`: they are the settings of who is there, which the parts read that draw nothing. */
+function persist(settings: Settings, profileId: string, linked: boolean, open: boolean): string {
   const source = sourceKeyFor(profileId, linked);
   const secretKey = settingsSecretsKey(profileId, linked);
   if (secretsSettled()) fillMissingSecrets(secretKey, settings);
@@ -199,10 +229,10 @@ export function persistEffective(settings: Settings, profileId: string, linked: 
   const stamp = { _savedAt: lastSavedAt, _savedSource: source };
   const json = JSON.stringify({ ...JSON.parse(serializeForBlob(settings)), ...stamp });
   const ok = setItemWithRecoveryDetailed(source, json).ok;
-  setItemWithRecoveryDetailed(MIRROR_KEY, json);
+  if (open) setItemWithRecoveryDetailed(MIRROR_KEY, json);
   if (secretsSettled() && !secretsDurable()) {
     stripOnceDurable(source, secretKey);
-    stripOnceDurable(MIRROR_KEY, secretKey);
+    if (open) stripOnceDurable(MIRROR_KEY, secretKey);
   }
   if (!ok) {
     console.error(

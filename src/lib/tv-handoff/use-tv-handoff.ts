@@ -1,3 +1,5 @@
+import { isWebOsTv } from "@/lib/platform";
+import { webOsSetupTransport, type WebOsSetupState } from "./webos-setup";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { formatHandoffCode, handoffUrl } from "./handoff-code";
 import { startHandoffHost, type HandoffHost } from "./handoff-host";
@@ -51,9 +53,10 @@ export type TvHandoff = {
 
 export type UseTvHandoffOptions = {
   active: boolean;
-  /** `settings.serveWebUi || settings.remoteControlEnabled`. */
+  /** `settings.remoteControlEnabled`. */
   servingEnabled: boolean;
   steps: readonly HandoffStepId[];
+  onFinish?: () => void;
   onPayload: (payload: HandoffPayload) => void | Promise<void>;
   ttlMs?: number;
 };
@@ -87,14 +90,27 @@ export function useTvHandoff(opts: UseTvHandoffOptions): TvHandoff {
   const { active, servingEnabled, ttlMs } = opts;
   const stepKey = opts.steps.join(",");
 
-  const [lanHost, setLanHost] = useState<string | null>(null);
+  const transport = useMemo(() => (isWebOsTv() ? webOsSetupTransport() : undefined), []);
+  const [webOs, setWebOs] = useState<WebOsSetupState>("off");
+  useEffect(() => {
+    if (!transport || !active || !servingEnabled) {
+      setWebOs("off");
+      return;
+    }
+    return transport.open(setWebOs);
+  }, [transport, active, servingEnabled]);
+  const [nativeHost, setLanHost] = useState<string | null>(null);
   const [lanResolved, setLanResolved] = useState(false);
-  const [serveRunning, setServeRunning] = useState(false);
+  const [nativeRunning, setServeRunning] = useState(false);
+  const lanHost = transport ? (typeof webOs === "object" ? webOs.ip : null) : nativeHost;
+  const serveRunning = transport ? !!lanHost : nativeRunning;
   const [serveGraceOver, setServeGraceOver] = useState(false);
   const [offer, setOffer] = useState<HandoffOffer | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [stalled, setStalled] = useState(false);
 
+  const finishRef = useRef(opts.onFinish);
+  finishRef.current = opts.onFinish;
   const payloadRef = useRef(opts.onPayload);
   payloadRef.current = opts.onPayload;
   const hostRef = useRef<HandoffHost | null>(null);
@@ -104,7 +120,7 @@ export function useTvHandoff(opts: UseTvHandoffOptions): TvHandoff {
   // address renders perfectly and goes nowhere, with the stall copy blaming the
   // phone's network for it.
   useEffect(() => {
-    if (!active) return;
+    if (!active || transport) return;
     let alive = true;
     let timer = 0;
     const tick = () => {
@@ -120,14 +136,14 @@ export function useTvHandoff(opts: UseTvHandoffOptions): TvHandoff {
       alive = false;
       if (timer) window.clearTimeout(timer);
     };
-  }, [active]);
+  }, [active, transport]);
 
   // Fast polling only while a bind is genuinely being waited on. Serving off is
   // the default state of this screen, and 2.5 IPC round trips a second for as
   // long as someone reads it is the worst cost on the weakest hardware.
   const wantFastServePoll = active && servingEnabled && !serveRunning;
   useEffect(() => {
-    if (!active) return;
+    if (!active || transport) return;
     let alive = true;
     let id = 0;
     const tick = () => {
@@ -142,7 +158,7 @@ export function useTvHandoff(opts: UseTvHandoffOptions): TvHandoff {
       alive = false;
       if (id) window.clearTimeout(id);
     };
-  }, [active, wantFastServePoll]);
+  }, [active, wantFastServePoll, transport]);
 
   useEffect(() => {
     if (!active || !servingEnabled || serveRunning) {
@@ -164,6 +180,8 @@ export function useTvHandoff(opts: UseTvHandoffOptions): TvHandoff {
     const host = startHandoffHost({
       steps: stepKey ? (stepKey.split(",") as HandoffStepId[]) : [],
       ttlMs,
+      transport,
+      onFinish: () => finishRef.current?.(),
       onPayload: (p) => payloadRef.current(p),
       onChange: (next, tok) => {
         setOffer(next);
@@ -175,7 +193,7 @@ export function useTvHandoff(opts: UseTvHandoffOptions): TvHandoff {
       host.stop();
       if (hostRef.current === host) hostRef.current = null;
     };
-  }, [ready, stepKey, ttlMs]);
+  }, [ready, stepKey, ttlMs, transport]);
 
   const offerId = offer?.offerId ?? null;
   const claimed = offer?.state === "claimed";
@@ -197,16 +215,21 @@ export function useTvHandoff(opts: UseTvHandoffOptions): TvHandoff {
   const qr = useMemo(() => (url ? buildHandoffQr(url) : null), [url]);
 
   return useMemo<TvHandoff>(() => {
-    const phase = derivePhase({
-      active,
-      lanResolved,
-      lanHost,
-      servingEnabled,
-      serveRunning,
-      serveGraceOver,
-      offer,
-      stalled,
-    });
+    const phase: TvHandoffPhase =
+      transport && active && !servingEnabled
+        ? "servingOff"
+        : transport && active && webOs === "failed"
+          ? "serveFailed"
+          : derivePhase({
+              active,
+              lanResolved: transport ? webOs === "noAddress" || !!lanHost : lanResolved,
+              lanHost,
+              servingEnabled,
+              serveRunning,
+              serveGraceOver,
+              offer,
+              stalled,
+            });
     const live = phase === "waiting" || phase === "stalled" || phase === "claimed";
     return {
       phase,
@@ -221,6 +244,8 @@ export function useTvHandoff(opts: UseTvHandoffOptions): TvHandoff {
     };
   }, [
     active,
+    webOs,
+    transport,
     lanResolved,
     lanHost,
     servingEnabled,

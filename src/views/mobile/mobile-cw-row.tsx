@@ -1,3 +1,4 @@
+import { TitleLogo } from "@/components/title-logo";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { X } from "lucide-react";
 import { Play } from "@/components/icons/play-filled";
@@ -43,7 +44,8 @@ import {
   isCwAdvanceSource,
   isCwMember,
   isFinishedSeriesCheckpoint,
-  library,
+  cachedLibrary,
+  libraryIfChanged,
   libraryMetaType,
   type LibraryItem,
 } from "@/lib/stremio";
@@ -77,15 +79,9 @@ function localToLibraryItem(e: LocalCwEntry): LibraryItem {
 
 // listLocalCw() is synchronous while the cloud library is not, so the first
 // merge is local-only. Consumers that must not flash a partial list wait on this.
+const EMPTY_LIBRARY: LibraryItem[] = [];
 let cwReady = false;
 const readySubs = new Set<() => void>();
-
-// The latch is global but items is per mount, so a remount used to arrive with
-// ready already true and an empty list, and home rendered the local-only merge
-// for a frame before the cloud library landed. Holding the last resolved list
-// here means a remount starts correct instead of starting wrong.
-let cloudCache: LibraryItem[] = [];
-let cloudKey: string | null = null;
 
 function markCwReady(): void {
   if (cwReady) return;
@@ -112,7 +108,11 @@ export function useMobileCwReady(): boolean {
   );
 }
 
-export function useMobileCw(limit = 14, includeAdvanceSources = false): LibraryItem[] {
+export function useMobileCw(
+  limit = 14,
+  includeAdvanceSources = false,
+  refreshTab?: string,
+): LibraryItem[] {
   const { authKey } = useAuth();
   const { settings } = useSettings();
   const { activeProfile, profiles } = useProfiles();
@@ -129,9 +129,8 @@ export function useMobileCw(limit = 14, includeAdvanceSources = false): LibraryI
         (settings.cwSources.trakt || settings.cwSources.simkl || settings.cwSources.publicmetadb)),
     ),
   );
-  const [items, setItems] = useState<LibraryItem[]>(() =>
-    authKey && cloudKey === authKey ? cloudCache : [],
-  );
+  const [cloud, setCloud] = useState(() => ({ authKey, items: cachedLibrary(authKey) }));
+  const items = (cloud.authKey === authKey ? cloud.items : cachedLibrary(authKey)) ?? EMPTY_LIBRARY;
   const [localVersion, setLocalVersion] = useState(0);
   const dismissVersion = useCwDismissVersion();
   const animeIdsVersion = useSyncExternalStore(subscribeAnimeCwIds, animeCwIdsVersion);
@@ -142,27 +141,34 @@ export function useMobileCw(limit = 14, includeAdvanceSources = false): LibraryI
       return;
     }
     if (!authKey) {
-      cloudKey = null;
-      cloudCache = [];
-      setItems([]);
+      setCloud({ authKey, items: undefined });
       markCwReady();
       return;
     }
-    if (cloudKey === authKey) setItems(cloudCache);
-    else resetCwReady();
+    if (refreshTab === "") return;
+    const cached = cachedLibrary(authKey);
+    if (cached) {
+      setCloud((old) =>
+        old.authKey === authKey && old.items === cached ? old : { authKey, items: cached },
+      );
+      markCwReady();
+    } else resetCwReady();
     let cancelled = false;
-    library(authKey)
-      .then((li) => {
-        cloudKey = authKey;
-        cloudCache = li;
-        if (!cancelled) setItems(li);
+    libraryIfChanged(authKey)
+      .then((items) => {
+        if (!cancelled)
+          setCloud((old) =>
+            old.authKey === authKey && old.items === items ? old : { authKey, items },
+          );
       })
       .catch(() => {})
-      .finally(markCwReady);
+      .finally(() => {
+        if (!cancelled) markCwReady();
+      });
     return () => {
       cancelled = true;
     };
-  }, [authKey, isNuvioProvider]);
+  }, [authKey, isNuvioProvider, refreshTab]);
 
   useEffect(() => {
     const bump = () => setLocalVersion((v) => v + 1);
@@ -433,12 +439,13 @@ function MobileCwCard({
           <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/5 to-black/15" />
           {logo && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-5 pb-7">
-              <img
+              <TitleLogo
                 src={logo}
                 alt=""
                 loading="lazy"
                 decoding="async"
                 className="max-h-[50%] w-auto max-w-[76%] object-contain drop-shadow-[0_2px_10px_rgba(0,0,0,0.6)]"
+                onDark
               />
             </div>
           )}

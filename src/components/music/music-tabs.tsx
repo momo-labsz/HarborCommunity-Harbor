@@ -8,13 +8,20 @@ import {
 } from "react";
 import { useT, useUiLanguage } from "@/lib/i18n";
 
-export type MusicTabId = "forYou" | "explore" | "library" | "sources";
+export type MusicTabId = "forYou" | "explore" | "radio" | "library" | "sources";
 
-export const MUSIC_TABS: readonly MusicTabId[] = ["forYou", "library", "explore", "sources"];
+export const MUSIC_TABS: readonly MusicTabId[] = [
+  "forYou",
+  "library",
+  "explore",
+  "radio",
+  "sources",
+];
 
 const TAB_LABEL_KEY: Record<MusicTabId, string> = {
   forYou: "music.tab.forYou",
   explore: "music.tab.explore",
+  radio: "music.tab.radio",
   library: "music.tab.library",
   sources: "music.tab.sources",
 };

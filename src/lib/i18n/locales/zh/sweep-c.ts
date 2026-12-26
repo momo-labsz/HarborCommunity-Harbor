@@ -617,7 +617,6 @@ const sweepC: Record<string, string> = {
   Hidden: "已隐藏",
   "Hidden by filter: {reason}": "因筛选条件而隐藏：{reason}",
   "Hidden card": "隐藏的卡片",
-  "Hidden catalogs": "隐藏的目录",
   "Hidden from visitors": "对访客隐藏",
   "Hidden gems": "冷门佳作",
   "Hidden Gems": "冷门佳作",
@@ -1132,9 +1131,7 @@ const sweepC: Record<string, string> = {
   "Let structural tiers auto-apply": "让结构层级自动应用",
   "Letter spacing": "字间距",
   Letterboxd: "Letterboxd",
-  "Letterboxd password": "Letterboxd 密码",
   "Letterboxd Reviews": "Letterboxd 评论",
-  "Letterboxd unavailable right now.": "Letterboxd 当前不可用。",
   "Letterboxd username": "Letterboxd 用户名",
   Letters: "字母",
   Licensed: "已获授权",
@@ -1146,7 +1143,6 @@ const sweepC: Record<string, string> = {
   "Lightest, for weaker cards.": "最轻量，适合性能较弱的显卡。",
   "Lights Out": "熄灯时刻",
   like: "例如",
-  "Liked Films": "喜欢的电影",
   "Likely cam": "疑似枪版",
   Likes: "点赞",
   "limit reached": "已达上限",
@@ -1206,7 +1202,6 @@ const sweepC: Record<string, string> = {
   "Loading favorites…": "正在加载收藏…",
   "Loading friends' reviews…": "正在加载好友的评论…",
   "Loading groups": "正在加载群组",
-  "Loading Letterboxd…": "正在加载 Letterboxd…",
 };
 
 export default sweepC;

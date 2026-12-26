@@ -32,6 +32,16 @@ import type { Meta } from "@/lib/cinemeta";
 import type { PlayEpisode } from "@/lib/view";
 
 const DURATION_MS = { movie: 6_300_000, series: 2_640_000 };
+
+/** Real activity time for a cloud progress row; never mint "now" for missing dates. */
+function progressWhen(record: NuvioWatchProgress): string {
+  const last = record.last_watched;
+  if (typeof last === "number" && Number.isFinite(last) && last > 0) {
+    return new Date(last).toISOString();
+  }
+  const updated = record.updated_at ? Date.parse(record.updated_at) : NaN;
+  return new Date(Number.isFinite(updated) && updated > 0 ? updated : 0).toISOString();
+}
 // v2 drops cached cards whose next-up target was never checked against episode metadata (S01E11 of a ten-episode season).
 const PLAYBACK_ITEMS_CACHE_PREFIX = "harbor.nuvio.playback_items.v2.";
 
@@ -535,9 +545,7 @@ export function buildNuvioPlaybackItems(
             : DURATION_MS.movie;
       let offsetMs = progressSec * 1000;
 
-      const when =
-        r.updated_at ||
-        (r.last_watched ? new Date(r.last_watched).toISOString() : new Date().toISOString());
+      const when = progressWhen(r);
       const remoteT = r.last_watched || 0;
 
       // Prefer newer local playback offset if available
@@ -655,11 +663,7 @@ export function buildNuvioPlaybackItems(
       let targetOffsetMs = latestOffsetMs;
       const targetSeason = latestSeason;
       const targetEpisode = latestEpisode;
-      const when =
-        latest.updated_at ||
-        (latest.last_watched
-          ? new Date(latest.last_watched).toISOString()
-          : new Date().toISOString());
+      const when = progressWhen(latest);
       const remoteT = latest.last_watched || 0;
 
       const existing = readEpisodeResume(
@@ -736,11 +740,7 @@ export function buildNuvioPlaybackItems(
         const subEpisode = subsequent.episode!;
         const subDur = (subsequent.duration_seconds || 0) * 1000 || DURATION_MS.series;
         const subOffset = (subsequent.progress_seconds || 0) * 1000;
-        const when =
-          subsequent.updated_at ||
-          (subsequent.last_watched
-            ? new Date(subsequent.last_watched).toISOString()
-            : new Date().toISOString());
+        const when = progressWhen(subsequent);
 
         const item: LibraryItem = {
           _id: contentId,
@@ -805,11 +805,7 @@ export function buildNuvioPlaybackItems(
         // Watched history ahead of playback means the real target comes from the Next Up seed pass, not from this finished row.
         if (!fullyWatched && !nearNextResume && !watchedAhead) {
           // Emit the finished furthest episode for the verifier, or a failed verification leaves no card; it stays provisional, so display withholds it.
-          const finishedWhen =
-            furthest.updated_at ||
-            (furthest.last_watched
-              ? new Date(furthest.last_watched).toISOString()
-              : new Date().toISOString());
+          const finishedWhen = progressWhen(furthest);
           const manualUnwatched = [contentId, ...aliases].some(
             (id) =>
               manualWatchedStateForIndependentHistory(id, furthestSeason, furthestEpisode) ===
@@ -993,7 +989,9 @@ export function buildNuvioPlaybackItems(
     const title = seed.title || libMatch?.name || localMatch?.name || canonical;
     const poster = libMatch?.poster || localMatch?.poster || undefined;
     const background = libMatch?.background || localMatch?.background || undefined;
-    const when = new Date(seed.markedAt || Date.now()).toISOString();
+    const when = new Date(
+      Number.isFinite(seed.markedAt) && seed.markedAt > 0 ? seed.markedAt : 0,
+    ).toISOString();
 
     const nextUpItem: LibraryItem = {
       _id: canonical,
@@ -1572,7 +1570,7 @@ function reconcileVerifiedLocalNextUp(
           videoId: `${current.id}:${season}:${episode}`,
           positionMs: 0,
           external: "nuvio",
-          t: Date.now(),
+          t: current.t,
         },
         ownerId,
       );

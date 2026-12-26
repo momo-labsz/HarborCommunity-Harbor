@@ -17,6 +17,7 @@ import { torrentEngineStatus } from "@/lib/torrent/local-engine";
 import { directTorrentEnabled, torrentsDisabled } from "@/lib/torrent/stremio-stream";
 import { useAuth } from "@/lib/auth";
 import type { Meta } from "@/lib/cinemeta";
+import { absoluteNumberInVideos } from "@/lib/episode-absolute";
 import { useDebridClients } from "@/lib/debrid/registry";
 import {
   cachedDebridPreparationSignature,
@@ -28,7 +29,7 @@ import { HostSourceBanner } from "@/components/host-source-banner";
 import { HoverTooltip } from "@/components/hover-tooltip";
 import { StreamModeToggle } from "@/components/stream-mode-toggle";
 import { filterStreamsByMode } from "@/lib/streams/mode";
-import { consumeRecentStubEvent } from "@/lib/dead-streams";
+import { consumeRecentStubEvent, isStreamDead } from "@/lib/dead-streams";
 import { peekCachedLogo, resolveLogo } from "@/lib/logo";
 import {
   readPlayback,
@@ -46,7 +47,9 @@ import {
   preferredSourceAddonPending,
   streamOfferedByAddon,
 } from "@/lib/playback-history";
-import { readSeasonLock } from "@/lib/season-lock";
+import { keepSeasonLockOnAutomaticPlay, readSeasonLock } from "@/lib/season-lock";
+import { startAsRequested } from "@/lib/remote/phone-playback";
+import { usePlayRemoteMatch, useRemotePick } from "./play-picker/use-remote-pick";
 import { continuationStream } from "@/lib/player/continue-playback";
 import { useSettings } from "@/lib/settings";
 import type { ParsedStream, ScoredStream, Tier } from "@/lib/streams/types";
@@ -102,6 +105,8 @@ import { useAnimeAltTitles } from "./play-picker/use-anime-alt-titles";
 import { useImdbId } from "./play-picker/use-imdb-id";
 import { usePipelineResult } from "./play-picker/use-pipeline-result";
 import { animeAbsoluteFromStreamIds } from "@/lib/streams/anime-identity";
+import { oncePerPress, usePickerKeys } from "./play-picker/picker-keys";
+import { useSilentAddons } from "./play-picker/use-silent-addons";
 import { useStreamIds } from "./play-picker/use-stream-ids";
 import { findLocalEpisodeVersions, findLocalMovieVersions } from "@/lib/local-library/versions";
 import { localPlayerSrc } from "@/lib/local-library/player-src";
@@ -113,9 +118,11 @@ import { LocalStreamList } from "./play-picker/local-stream-card";
 import { SubtitleSelectStep } from "./play-picker/subtitle-select-step";
 import { prefetchResumeStart } from "@/lib/player/resume-start";
 import { isLivePlaybackSrc } from "@/lib/player/live-src";
+import { useWholeWindow } from "@/lib/player/use-whole-window";
 
 const TIER_ORDER: Tier[] = ["4K_DV", "4K_HDR", "4K", "1080p_HDR", "1080p", "720p", "SD", "ROUGH"];
 
+const NO_STREAMS: ScoredStream[] = [];
 const RESOLVE_TIMEOUT_MS = 150_000;
 
 const TORRENTS_BANNER_DISMISS_KEY = "harbor.stream-picker.torrents-disabled.dismissed.v1";
@@ -145,7 +152,9 @@ export function PlayPicker({
   intent,
   seasonEpisodes,
   resume,
+  remote,
   continuation,
+  startPositionMs,
   playerActive,
 }: {
   meta: Meta;
@@ -156,13 +165,15 @@ export function PlayPicker({
   intent?: "play" | "download";
   seasonEpisodes?: PlayEpisode[];
   resume?: boolean;
+  remote?: import("@/lib/view").RemotePick;
   continuation?: import("@/lib/playback-history").PlaybackContinuation;
+  startPositionMs?: number;
   playerActive?: boolean;
 }) {
   const t = useT();
   const isDownload = intent === "download";
   const isSeasonDownload = isDownload && (seasonEpisodes?.length ?? 0) > 0;
-  const { openPlayer, openSettings, exitPickerToDetail } = useView();
+  const { goBack, openPlayer, openSettings, exitPickerToDetail } = useView();
   const backToDetail = () => {
     if (playerActive) void exitWindowFullscreen();
     exitPickerToDetail(meta);
@@ -576,6 +587,11 @@ export function PlayPicker({
 
   const kidProfile = useActiveKid();
   const p2pAutoConsent = settings.p2pAutoConsent || !!kidProfile;
+  const derivedAbsolute = useMemo(
+    () =>
+      isAnimeMetaId ? null : absoluteNumberInVideos(meta.videos, episode?.season, episode?.episode),
+    [isAnimeMetaId, meta.videos, episode?.season, episode?.episode],
+  );
   const autoCandidates = useAutoCandidates({
     filteredPicker,
     previousPlayback,
@@ -593,10 +609,12 @@ export function PlayPicker({
     sourceEntryFirst: !lastSeriesSourceIsLineage,
     season: !isAnimeMetaId ? (episode?.season ?? null) : null,
     episode: !isAnimeMetaId ? (episode?.episode ?? null) : null,
+    absoluteEpisode: episode?.absoluteNumber ?? derivedAbsolute,
     expectedTitle: meta.name,
     expectedTitles: animeTitles,
     isAnime: isAnimeRequest,
     filterDisabled,
+    lastResort: !!autoPlay && pipelineDone && (attempt ?? 0) === 0,
   });
 
   const autoFiredRef = useRef(false);
@@ -604,7 +622,9 @@ export function PlayPicker({
   const [autoExhausted, setAutoExhausted] = useState(false);
   const [autoCancelled, setAutoCancelled] = useState(false);
   const isLiveLikeContent = isLivePlaybackSrc({ meta });
+  const pick = useRemotePick(inSession ? undefined : remote, pipelineDone, filteredPicker?.allRaw);
   const autoActive =
+    !pick.blocked &&
     !!((autoPlay && !isLiveLikeContent) || wasInvitedTo(inviteKey)) &&
     !autoCancelled &&
     !autoExhausted &&
@@ -759,9 +779,13 @@ export function PlayPicker({
   const [pendingPreselect, setPendingPreselect] = useState<PlayerSrc | null>(null);
   const openPlayerGated = useCallback(
     (s: PlayerSrc) => {
-      const source = queueItemId
-        ? { ...s, meta: metaForDisplay, episode, queueItemId }
-        : { ...s, queueItemId: undefined };
+      s = startAsRequested(s, remote);
+      const source = {
+        ...s,
+        ...(queueItemId && { meta: metaForDisplay, episode }),
+        queueItemId: queueItemId || undefined,
+        startPositionMs: startPositionMs ?? s.startPositionMs,
+      };
       const applicable =
         settings.subtitlePreselect &&
         !isDownload &&
@@ -778,6 +802,7 @@ export function PlayPicker({
       setPendingPreselect(source);
     },
     [
+      remote,
       settings.subtitlePreselect,
       isDownload,
       inSession,
@@ -785,9 +810,23 @@ export function PlayPicker({
       queueItemId,
       metaForDisplay,
       episode,
+      startPositionMs,
     ],
   );
 
+  // The episode's own file that a resume started with. When it fails, the fallbacks here and the
+  // player's retries (`attempt`) go on from the second candidate, past the kept source that leads.
+  const resumeStartRef = useRef<ScoredStream | null>(null);
+  const keepSeasonLock = useCallback(
+    (stream: ScoredStream) =>
+      !!episode &&
+      keepSeasonLockOnAutomaticPlay(meta, episode, stream, {
+        resumed: resumeStartRef.current,
+        retry: (attempt ?? 0) > 0,
+        roomGuest: !!hostSourceForMedia,
+      }),
+    [meta, episode, attempt, hostSourceForMedia],
+  );
   const {
     onPlay,
     onCache,
@@ -812,6 +851,7 @@ export function PlayPicker({
     debrids,
     isCached,
     seasonLock,
+    keepSeasonLock,
     p2pAutoConsent,
     streamMode: settings.streamMode,
     inSession,
@@ -841,6 +881,12 @@ export function PlayPicker({
     [onPlay],
   );
 
+  usePlayRemoteMatch(
+    pick.match,
+    playManually,
+    pipelineDone && !autoCancelled && !inSession ? remote?.onMiss : undefined,
+  );
+
   useEffect(() => {
     if (!resolving) return;
     const t = window.setTimeout(() => {
@@ -855,21 +901,24 @@ export function PlayPicker({
   const rememberedInstant =
     !!previousMatch && (isCached(previousMatch) || !!previousMatch.url || p2pAutoConsent);
   const rememberedFiredRef = useRef(false);
+  const rememberedDead = useMemo(
+    () => !!previousMatch && isStreamDead(previousMatch),
+    [previousMatch],
+  );
   const rememberedHandledFirst =
-    !autoCancelled &&
+    autoActive &&
     !!previousMatch &&
+    !rememberedDead &&
     !!resume &&
     !wasInvitedTo(inviteKey) &&
-    !isDownload &&
-    !roomGuestPick &&
     !inSession &&
     !rememberedAddonPending &&
-    !filteredPicker?.noneCached &&
     rememberedInstant &&
     (attempt ?? 0) === 0;
   useEffect(() => {
     if (rememberedFiredRef.current || !rememberedHandledFirst || !previousMatch) return;
     rememberedFiredRef.current = true;
+    resumeStartRef.current = previousMatch;
     onPlay(previousMatch, true, false, true);
   }, [rememberedHandledFirst, previousMatch, onPlay]);
 
@@ -989,6 +1038,7 @@ export function PlayPicker({
     return () => window.clearTimeout(t);
   }, [streamIds]);
   const addonsSettled = pipelineDone || maxWaitElapsed;
+  const silentAddons = useSilentAddons(addons, addonQuorum, pipelineStartedAt, pipelineDone);
 
   const noStreamIds = addonsSettled && (!streamIds || streamIds.length === 0);
   const noDebrids = addonsSettled && !!streamIds && streamIds.length > 0 && debrids.length === 0;
@@ -1048,6 +1098,7 @@ export function PlayPicker({
   }, [streamIds]);
   useEffect(() => {
     if (
+      !pick.blocked &&
       autoPlay &&
       pipelineDone &&
       autoCandidates.length === 0 &&
@@ -1056,7 +1107,7 @@ export function PlayPicker({
     ) {
       setAutoExhausted(true);
     }
-  }, [autoPlay, pipelineDone, autoCandidates.length, autoExhausted, autoCancelled]);
+  }, [pick.blocked, autoPlay, pipelineDone, autoCandidates.length, autoExhausted, autoCancelled]);
 
   const engineWarming = isEngineWarmingError(pickerError);
   const pickerErrorText = pickerError ? translatePickerError(t, pickerError) : null;
@@ -1085,6 +1136,7 @@ export function PlayPicker({
   // false between stream IDs resolving and the first source arriving, exposing
   // the picker for a frame before switching back to the loading screen.
   const showAutoTransition = !pickerErrorText && !isDownload && (autoActive || resolving != null);
+  const showTransition = showAutoTransition || pick.waiting;
   void terminalEmpty;
 
   const pickerScrollKey = useMemo(() => {
@@ -1093,9 +1145,19 @@ export function PlayPicker({
       ? `picker:${meta.id}:${episode.season}:${episode.episode}${attemptKey}`
       : `picker:${meta.id}${attemptKey}`;
   }, [attempt, episode, meta.id]);
-  useScrollMemory(pickerScrollKey, mainRef, !showAutoTransition);
+  useScrollMemory(pickerScrollKey, mainRef, !showTransition);
+
+  const condensed = settings.pickerLayout === "condensed" && !isDownload;
+  usePickerKeys(
+    (allCount > 0 || pipelineDone) &&
+      !(condensed && loading) &&
+      !(pendingPreselect || p2pConfirm || showAutoTransition || debridDown || autoExhausted),
+    pipelineDone,
+  );
 
   const noSourcesConfigured = addons !== null && addons.length === 0 && debrids.length === 0;
+  // The next episode may begin in a small window, but whoever has to choose needs the whole one.
+  useWholeWindow(!showAutoTransition || !!pendingPreselect || !!p2pConfirm || noSourcesConfigured);
 
   if (pendingPreselect) {
     return (
@@ -1133,7 +1195,7 @@ export function PlayPicker({
     );
   }
 
-  if (showAutoTransition) {
+  if (showTransition) {
     return (
       <AutoPlayTransition
         meta={metaForDisplay}
@@ -1146,6 +1208,7 @@ export function PlayPicker({
         onCancel={() => {
           abortResolve();
           setResolving(null);
+          pick.cancel();
           setAutoCancelled(true);
         }}
       />
@@ -1164,7 +1227,9 @@ export function PlayPicker({
         meta={meta}
         episode={episode}
         absoluteEpisode={animeAbsoluteEpisode}
-        triedCount={autoCandidates.length}
+        tried={autoCandidates.length}
+        found={allCount}
+        onBack={goBack}
         onBrowseManually={() => {
           setAutoCancelled(true);
           setAutoExhausted(false);
@@ -1182,7 +1247,12 @@ export function PlayPicker({
   );
 
   return (
-    <main ref={setMainRef} className="absolute inset-0 z-60 overflow-y-auto bg-canvas">
+    <main
+      ref={setMainRef}
+      data-tv-way-back=""
+      onKeyDownCapture={oncePerPress}
+      className="absolute inset-0 z-60 overflow-y-auto bg-canvas"
+    >
       {(!modern || settings.pickerModernBackdrop) && <BackdropLayer src={backdropSrc} />}
 
       <div
@@ -1268,8 +1338,9 @@ export function PlayPicker({
         {torrentsDisabled() && !hideTorrentsBanner && (
           <div className="flex items-center justify-between gap-3 rounded-2xl border border-amber-300/30 bg-amber-400/10 px-5 py-3.5 text-[13px] text-amber-100">
             <span className="min-w-0 flex-1">
-              Torrents are disabled in settings. Uncached streams will not play unless they come
-              from a debrid service or a direct link.
+              {t(
+                "Torrents are disabled in settings. Uncached streams will not play unless they come from a debrid service or a direct link.",
+              )}
             </span>
             <div className="flex shrink-0 items-center gap-2">
               <button
@@ -1277,7 +1348,7 @@ export function PlayPicker({
                 onClick={() => openSettings("p2p", "engine", "P2P streaming")}
                 className="rounded-md border border-amber-300/40 px-3 py-1 text-[12px] font-semibold text-amber-100 transition-colors hover:bg-amber-300/10"
               >
-                Open Settings
+                {t("Open Settings")}
               </button>
               <button
                 type="button"
@@ -1299,7 +1370,7 @@ export function PlayPicker({
         )}
 
         {!addonsSettled && (!filteredPicker || filteredPicker.all.length === 0) && (
-          <CinematicLoader meta={metaForDisplay} />
+          <CinematicLoader meta={metaForDisplay} silent={silentAddons} />
         )}
 
         {result?.debridErrors && result.debridErrors.length > 0 && (
@@ -1365,7 +1436,10 @@ export function PlayPicker({
           !filteredPicker?.noneCached && (
             <PickerEmptyLadder
               meta={meta}
+              otherTitles={animeTitles}
               result={result}
+              streams={filteredPicker?.all ?? NO_STREAMS}
+              silent={silentAddons}
               addonsSettled={addonsSettled}
               pipelineDone={pipelineDone}
               streamIds={streamIds}
@@ -1441,6 +1515,7 @@ export function PlayPicker({
             failedStreams={failedStreams}
             preserveOrder={addonOrderMode || !!hostMatch}
             matchFor={hostMatch ? matchFor : undefined}
+            pick={currentPick}
             onPlay={playManually}
             download={isDownload}
             downloadStateFor={(stream) =>
@@ -1454,7 +1529,12 @@ export function PlayPicker({
           />
         ) : (
           <>
-            {!loading && result && <SourceDiagnostic result={result} debrids={debrids} />}
+            {!loading && result && <SourceDiagnostic result={result} />}
+            {allCount > 0 && silentAddons.length > 0 && (
+              <p role="status" className="text-[12.5px] text-ink-muted">
+                {t("Still waiting for {names}", { names: silentAddons.join(", ") })}
+              </p>
+            )}
 
             {!loading && currentPick && (
               <PrimaryCard
@@ -1736,17 +1816,17 @@ function PickerScrollTop({
   }, [scrollRef]);
   if (!show) return null;
   const circle =
-    "flex h-14 w-14 items-center justify-center rounded-full bg-canvas/80 text-ink shadow-[0_14px_36px_-12px_rgba(0,0,0,0.7)] ring-1 ring-edge-soft backdrop-blur-md transition-transform duration-200 hover:scale-105 active:scale-95";
+    "flex h-14 w-14 max-sm:h-12 max-sm:w-12 items-center justify-center rounded-full bg-canvas/80 text-ink shadow-[0_14px_36px_-12px_rgba(0,0,0,0.7)] ring-1 ring-edge-soft backdrop-blur-md transition-transform duration-200 hover:scale-105 active:scale-95";
   return (
     <>
-      <div className="animate-in fade-in slide-in-from-bottom-3 fixed bottom-7 start-7 z-[60]">
+      <div className="animate-in fade-in slide-in-from-bottom-3 fixed bottom-7 start-7 z-[60] max-sm:bottom-4 max-sm:start-4">
         <HoverTooltip label={t("Back")} side="top" align="center">
           <button type="button" onClick={onBack} aria-label={t("Back")} className={circle}>
             <ChevronLeft size={26} strokeWidth={2.4} className="dir-icon" />
           </button>
         </HoverTooltip>
       </div>
-      <div className="animate-in fade-in slide-in-from-bottom-3 fixed bottom-7 end-7 z-[60] flex items-center gap-3">
+      <div className="animate-in fade-in slide-in-from-bottom-3 fixed bottom-7 end-7 z-[60] max-sm:bottom-4 max-sm:end-4 flex items-center gap-3">
         {onRefresh && (
           <HoverTooltip label={t("Refresh sources")} side="top" align="center">
             <button
@@ -1764,10 +1844,10 @@ function PickerScrollTop({
           type="button"
           onClick={() => scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" })}
           aria-label={t("Scroll to top")}
-          className="flex h-14 items-center gap-2.5 rounded-full bg-accent px-6 text-canvas shadow-[0_16px_40px_-10px_rgba(0,0,0,0.7)] transition-transform duration-200 hover:scale-105 active:scale-95"
+          className="flex h-14 max-sm:h-12 max-sm:w-12 max-sm:justify-center items-center gap-2.5 rounded-full bg-accent px-6 max-sm:px-0 text-canvas shadow-[0_16px_40px_-10px_rgba(0,0,0,0.7)] transition-transform duration-200 hover:scale-105 active:scale-95"
         >
           <ArrowUp size={24} strokeWidth={2.6} />
-          <span className="text-[16px] font-bold">{t("Top")}</span>
+          <span className="text-[16px] font-bold max-sm:hidden">{t("Top")}</span>
         </button>
       </div>
     </>

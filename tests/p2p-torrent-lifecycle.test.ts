@@ -280,7 +280,7 @@ test("completed P2P downloads are reused by exact torrent identity", () => {
   assert.match(downloads, /pickCompletedTorrentDownload\(/);
   assert.match(downloads, /await exists\(match\.path\)/);
   assert.match(resolve, /allowCompletedDownload = true/);
-  assert.match(resolve, /if \(allowCompletedDownload && stream\.infoHash\)/);
+  assert.match(resolve, /if \(allowCompletedDownload && stream\.infoHash && !exactFileIntent\)/);
   const lookup = resolve.indexOf("completedTorrentDownloadFor(stream.infoHash");
   const add = resolve.indexOf("torrentEngineAdd(");
   assert.ok(lookup >= 0 && add > lookup, "completed download lookup must run before torrent add");

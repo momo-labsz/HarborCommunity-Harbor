@@ -164,3 +164,14 @@ test("the play path prewarming another source keeps the hover prewarm", async ()
   prewarm.releaseIntentPrewarm();
   assert.deepEqual(fake.abandoned, [HASH]);
 });
+
+test("another chosen streaming server keeps this device from looking for peers", () => {
+  const deps = install(fakeDeps());
+  stored.set(
+    "harbor.settings",
+    JSON.stringify({ remoteStreamServerUrl: "http://192.0.2.4:11470" }),
+  );
+  assert.equal(prewarm.prewarmP2pStream(target("c".repeat(40)), { intent: true }), null);
+  assert.deepEqual(deps.calls, []);
+  stored.delete("harbor.settings");
+});

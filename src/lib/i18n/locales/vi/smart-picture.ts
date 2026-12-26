@@ -57,6 +57,24 @@ const smartPicture: Record<string, string> = {
   "Running lighter": "Đang chạy nhẹ hơn",
   "With the mpv profile Maximum quality, Smart picture uses its own scalers and deband while it runs.":
     "Với cấu hình mpv Chất lượng tối đa, Hình ảnh thông minh dùng bộ co giãn và tính năng khử dải màu của riêng mình trong khi chạy.",
+  "shaders.load.light": "Nhẹ",
+  "shaders.load.quality": "Chất lượng",
+  "shaders.load.heavy": "Nặng",
+  "shaders.strength.light": "Nhẹ",
+  "shaders.strength.balanced": "Cân bằng",
+  "shaders.strength.max": "Tối đa",
+  "shaders.variant.light": "Nhẹ",
+  "High quality HDR to SDR tone and gamut mapping as a shader pipeline, for PQ (HDR10) sources. Use this instead of Harbor's built-in tone-mapping. Turn off the built-in HDR to SDR conversion first, it cannot run alongside this. Needs the gpu-next renderer, so it is reliable on Windows and unverified on macOS.":
+    "Ánh xạ tông màu và gam màu HDR sang SDR chất lượng cao dưới dạng chuỗi shader, dành cho nguồn PQ (HDR10). Hãy dùng tùy chọn này thay cho ánh xạ tông màu tích hợp của Harbor. Trước tiên hãy tắt tính năng chuyển đổi HDR sang SDR tích hợp, vì hai tính năng không thể chạy cùng lúc. Cần bộ dựng hình gpu-next, nên hoạt động ổn định trên Windows và chưa được kiểm chứng trên macOS.",
+  "Not verified on macOS yet. It needs the gpu-next renderer, which is reliable on Windows.":
+    "Chưa được kiểm chứng trên macOS. Cần bộ dựng hình gpu-next, vốn hoạt động ổn định trên Windows.",
+  "Shader files": "Tệp shader",
+  "Downloaded and ready to use. Re-download to pick up a newer version from the author.":
+    "Đã tải xuống và sẵn sàng sử dụng. Tải xuống lại để nhận phiên bản mới hơn từ tác giả.",
+  "Light on the graphics card.": "Nhẹ đối với card đồ họa.",
+  "Moderate load on the graphics card.": "Mức tải vừa phải đối với card đồ họa.",
+  "Heavy on the graphics card.": "Nặng đối với card đồ họa.",
+  "Applies to live action when you play it.": "Áp dụng cho phim người đóng khi bạn phát.",
 };
 
 export default smartPicture;

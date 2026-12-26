@@ -6,6 +6,7 @@ import { formatSeekStep, nudgeStep, sanitizeSeekStep } from "@/lib/seek-step";
 import { useSettings } from "@/lib/settings";
 import type { Settings } from "@/lib/settings/types";
 import { DEFAULT } from "@/lib/settings/defaults";
+import { PlayerMenuKeys } from "../menu-keys";
 import { KeyChips } from "./hotkey-label";
 import { Tooltip } from "./tooltip";
 
@@ -101,19 +102,8 @@ export function SeekStepBtn({
     const onDoc = (e: PointerEvent) => {
       if (!wrapRef.current?.contains(e.target as Node)) setPickerOpen(false);
     };
-    // Capture and stop Escape so closing the menu never also reaches the player's close key.
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      setPickerOpen(false);
-    };
     window.addEventListener("pointerdown", onDoc);
-    window.addEventListener("keydown", onKey, true);
-    return () => {
-      window.removeEventListener("pointerdown", onDoc);
-      window.removeEventListener("keydown", onKey, true);
-    };
+    return () => window.removeEventListener("pointerdown", onDoc);
   }, [pickerOpen]);
 
   const cancelTimer = () => {
@@ -267,9 +257,11 @@ export function SeekStepBtn({
       </Tooltip>
       {pickerOpen && (
         <div
+          data-tv-focus-scope
           role="menu"
-          className="absolute bottom-[calc(100%+12px)] left-1/2 z-30 w-60 max-w-[calc(100vw-32px)] -translate-x-1/2 rounded-md bg-elevated p-1.5 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)] animate-menu-pop"
+          className="absolute bottom-[calc(100%+12px)] left-1/2 z-30 w-60 max-w-[calc(100vw-32px)] -translate-x-1/2 rounded-lg bg-elevated p-1.5 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)] animate-menu-pop"
         >
+          <PlayerMenuKeys onClose={() => setPickerOpen(false)} />
           <div className="flex items-center justify-between gap-2 ps-2.5 pe-1 pb-1 pt-0.5">
             <span className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-ink-subtle">
               {word}
@@ -297,7 +289,7 @@ export function SeekStepBtn({
             steps.map((s) => (
               <div
                 key={s.key}
-                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] text-ink"
+                className="flex w-full items-center gap-2 rounded-[8px] px-2.5 py-1.5 text-[13px] text-ink"
               >
                 <span className="min-w-0 flex-1 truncate">{s.label}</span>
                 <StepButton
@@ -326,7 +318,7 @@ export function SeekStepBtn({
                   playNudge();
                   setPickerOpen(false);
                 }}
-                className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-start text-[13px] text-ink transition-colors hover:bg-canvas/60"
+                className="flex w-full items-center gap-2.5 rounded-[8px] px-2.5 py-2 text-start text-[13px] text-ink transition-colors hover:bg-canvas/60"
               >
                 <span className="min-w-0 flex-1 truncate tabular-nums">{a.label}</span>
                 <KeyChips ids={[a.hotkey]} />

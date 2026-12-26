@@ -2,9 +2,10 @@ import { FastForward } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useSettings, type Settings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
+import { PlayerMenuKeys } from "../menu-keys";
 import { useMenuSide } from "../menu-side";
 import { Tooltip } from "./tooltip";
-import { watchOutsideMouseDown } from "@/lib/player/overlay-dismiss";
+import { watchMenuDismiss } from "@/lib/player/overlay-dismiss";
 
 type SkipKey = "autoSkipIntro" | "autoSkipRecap" | "autoSkipOutro" | "autoSkipAd";
 
@@ -22,7 +23,7 @@ function Switch({ on }: { on: boolean }) {
         on ? "justify-end bg-accent" : "justify-start bg-canvas/70"
       }`}
     >
-      <span className="h-4 w-4 rounded-full bg-white" />
+      <span className={`h-4 w-4 rounded-full ${on ? "bg-on-accent" : "bg-white"}`} />
     </span>
   );
 }
@@ -45,10 +46,7 @@ export function AutoSkipMenu({
   }, [open, onOpenChange]);
   useEffect(() => {
     if (!open) return;
-    const close = (e: MouseEvent) => {
-      if (!wrap.current?.contains(e.target as Node)) setOpen(false);
-    };
-    return watchOutsideMouseDown(close);
+    return watchMenuDismiss(wrap, () => setOpen(false));
   }, [open]);
 
   // Injected-ad skipping only exists while ad detection is on, so that row follows the setting.
@@ -93,12 +91,19 @@ export function AutoSkipMenu({
         </button>
       </Tooltip>
       {open && (
-        <div className="fixed end-14 bottom-[150px] max-h-[calc(100vh-174px)] w-[280px] max-w-[calc(100vw-72px)] overflow-y-auto rounded-md bg-elevated shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)] animate-menu-pop">
+        <div
+          data-back-layer
+          data-tv-focus-scope
+          className="fixed end-14 bottom-[150px] max-h-[calc(100vh-174px)] w-[280px] max-w-[calc(100vw-72px)] overflow-y-auto rounded-md bg-elevated shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)] animate-menu-pop"
+        >
+          <PlayerMenuKeys onClose={() => setOpen(false)} />
           <div className="p-2">
             <div className="px-3 pt-1 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.18em] text-ink-subtle">
               {t("Auto-skip")}
             </div>
             <button
+              role="switch"
+              aria-checked={allOn}
               onClick={() => setAll(!allOn)}
               className="mb-1 flex h-9 w-full items-center justify-between gap-3 rounded-lg border-b border-edge-soft/60 px-3 text-start text-[13.5px] font-medium text-ink transition-colors hover:bg-canvas/55"
             >
@@ -111,6 +116,8 @@ export function AutoSkipMenu({
                 return (
                   <button
                     key={o.key}
+                    role="switch"
+                    aria-checked={on}
                     onClick={() => update({ [o.key]: !on } as Partial<Settings>)}
                     className={`flex h-9 w-full items-center justify-between gap-3 rounded-lg px-3 text-start text-[13.5px] transition-colors ${
                       on

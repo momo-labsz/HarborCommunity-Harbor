@@ -232,9 +232,9 @@ mod tests {
 
     #[test]
     fn redacts_generic_long_token() {
-        let secret = "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8S9t0";
+        let secret = "aB3dE5gH7jK9".repeat(4);
         let out = diagnostics_scrub(&format!("debrid host token {secret} in url"));
-        assert!(!out.contains(secret));
+        assert!(!out.contains(secret.as_str()));
         assert!(out.contains("[REDACTED]"));
     }
 

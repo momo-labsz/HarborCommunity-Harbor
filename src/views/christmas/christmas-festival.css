@@ -1,89 +1,32 @@
 .christmas-view {
-  --xf-surface: color-mix(in srgb, #203449 28%, var(--color-surface));
+  /* Frost: one ice tint over the theme's own colours, so light themes get a pale frost too. */
+  --xf-ice: #a9c6e6;
+  --xf-surface: color-mix(in srgb, var(--xf-ice) 6%, transparent);
   --xf-muted: var(--color-ink-muted);
-  --xf-gold: color-mix(in srgb, #d6b47c 65%, var(--color-ink));
-  --xf-edge: var(--color-edge-soft);
+  --xf-accent: color-mix(in srgb, var(--xf-ice) 70%, var(--color-ink));
+  --xf-edge: color-mix(in srgb, var(--xf-ice) 16%, transparent);
+  /* Solid, unlike the frost fill: the shade that keeps text readable over a film still. */
+  --xf-scrim: color-mix(in srgb, #203449 28%, var(--color-surface));
+  /* Where frost colours text: pale ice on dark themes, a deeper ice on light ones. */
+  --xf-frost-ink: var(--xf-ice);
+  --xf-glow: 0.4;
   --xf-gap: clamp(20px, 4%, 52px);
   container: christmas-festival/inline-size;
 }
-.xf-hero {
-  position: relative;
-  isolation: isolate;
-  min-height: 520px;
-  padding: 100px var(--xf-gap) 90px;
-  display: flex;
-  align-items: center;
-  overflow: hidden;
-  background: var(--color-canvas);
-}
-.xf-hero-art {
-  position: absolute;
-  inset: 0;
-  z-index: -2;
-  overflow: hidden;
-}
-.xf-hero-art img {
-  position: absolute;
-  inset: 0 0 0 19%;
-  width: 81%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center;
-}
-.xf-hero-art:after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(
-      to right,
-      var(--color-canvas) 8%,
-      color-mix(in srgb, var(--color-canvas) 92%, transparent) 26%,
-      color-mix(in srgb, var(--color-canvas) 20%, transparent) 72%,
-      transparent
-    ),
-    linear-gradient(to top, var(--color-canvas), transparent 42%);
+/* Pale ice on a light canvas would vanish, so text takes more of the theme's ink there. */
+:root[data-theme-mode="light"] .christmas-view {
+  --xf-accent: color-mix(in srgb, var(--xf-ice) 50%, var(--color-ink));
+  --xf-frost-ink: color-mix(in srgb, var(--xf-ice) 60%, var(--color-ink));
+  --xf-glow: 0.18;
 }
 .xf-snow {
   pointer-events: none;
   z-index: -1;
 }
-.xf-hero-copy {
-  position: relative;
-  width: min(60%, 680px);
-}
-.xf-brand {
-  margin-bottom: 30px;
-}
-.xf-brand > span {
-  font-size: 12px;
-  letter-spacing: 0.22em;
-  color: var(--xf-gold);
-  text-transform: uppercase;
-}
-.xf-brand h1 {
-  font:
-    400 clamp(36px, 5cqi, 72px)/1.02 Georgia,
-    serif;
-  letter-spacing: -0.05em;
-  color: var(--color-ink);
-}
 .xf-overline {
-  color: var(--xf-gold);
-  font-size: 12px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-.xf-hero h2 {
-  font:
-    400 clamp(32px, 4cqi, 59px)/1.05 Georgia,
-    serif;
-  margin: 13px 0 10px;
-  letter-spacing: -0.04em;
-}
-.xf-hero p {
+  color: var(--xf-accent);
   font-size: 14px;
-  color: var(--xf-muted);
+  font-weight: 550;
 }
 .xf-actions {
   display: flex;
@@ -97,7 +40,7 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
-  border-radius: 5px;
+  border-radius: 999px;
   padding: 12px 20px;
   background: var(--color-ink);
   color: var(--color-canvas);
@@ -110,41 +53,13 @@
   color: var(--color-ink);
   border: 1px solid var(--xf-edge);
 }
-.xf-hero-switch {
-  position: absolute;
-  inset-inline-end: var(--xf-gap);
-  bottom: 27px;
-  display: flex;
-  gap: 10px;
-}
-.xf-hero-switch button {
-  width: 95px;
-  text-align: start;
-  opacity: 0.65;
-  border-bottom: 2px solid transparent;
-  padding-bottom: 7px;
-}
-.xf-hero-switch button[aria-pressed="true"] {
-  opacity: 1;
-  border-color: var(--xf-gold);
-}
-.xf-hero-switch img {
-  width: 100%;
-  aspect-ratio: 1.7;
-  object-fit: cover;
-  border-radius: 4px;
-}
-.xf-hero-switch span {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 10px;
-  margin-top: 5px;
-}
 .christmas-rows.xf-rows {
   padding: 10px var(--xf-gap) 110px;
   gap: 60px;
+}
+/* The section links stop below the fixed top bar. */
+.christmas-rows.xf-rows [id^="xf-"] {
+  scroll-margin-block-start: 104px;
 }
 .xf-launch {
   display: flex;
@@ -159,14 +74,14 @@
   justify-content: flex-start;
   background: var(--xf-surface);
   border: 1px solid var(--xf-edge);
-  border-radius: 5px;
+  border-radius: 999px;
   padding: 17px 19px;
   font-size: 14px;
   font-weight: 600;
 }
 .xf-launch svg,
 .xf-heading svg {
-  color: var(--xf-gold);
+  color: var(--xf-accent);
   flex: none;
 }
 .xf-heading {
@@ -176,15 +91,10 @@
   margin-bottom: 20px;
 }
 .xf-heading h2 {
-  font-size: clamp(20px, 2.1cqi, 29px);
-  font-weight: 650;
-  letter-spacing: -0.025em;
-}
-.xf-heading p,
-.xf-advent-story p {
-  font-size: 13px;
-  color: var(--xf-muted);
-  margin-top: 4px;
+  font-family: var(--font-display);
+  font-size: clamp(22px, 2.2cqi, 32px);
+  font-weight: 500;
+  letter-spacing: -0.01em;
 }
 .xf-section-head {
   display: flex;
@@ -203,102 +113,7 @@
   text-align: start;
 }
 .xf-text-button:hover {
-  color: var(--xf-gold);
-}
-.xf-cabin {
-  display: grid;
-  grid-template-columns: minmax(200px, 0.85fr) minmax(0, 2.15fr);
-  gap: 30px;
-  align-items: center;
-  padding: 25px 28px;
-  border: 1px solid var(--xf-edge);
-  border-radius: 8px;
-  background: var(--xf-surface);
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-}
-.xf-cabin:before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse at 20% 0%, #647e9a22, transparent 70%);
-  z-index: -1;
-}
-.xf-advent-story small {
-  font-size: 11px;
-  color: var(--xf-gold);
-}
-.xf-advent-story h3 {
-  font:
-    400 clamp(24px, 3cqi, 41px)/1.12 Georgia,
-    serif;
-  margin: 10px 0;
-}
-.xf-advent-story .xf-primary {
-  margin-top: 18px;
-}
-.xf-advent-story p:last-child {
-  margin-top: 14px;
-}
-.xf-doors {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 7px;
-}
-.xf-door {
-  height: 79px;
-  display: grid;
-  place-items: end center;
-  width: 100%;
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  border: 1px solid var(--xf-edge);
-  border-radius: 3px;
-  background: var(--color-surface);
-  color: var(--color-ink);
-  font:
-    21px Georgia,
-    serif;
-  padding-bottom: 6px;
-}
-.xf-door img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  z-index: -2;
-}
-.xf-door:not(.xf-locked):after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(0deg, #101922f0, transparent);
-}
-.xf-door:not(.xf-locked) {
-  color: #f5ead8;
-}
-.xf-door:before {
-  content: "";
-  position: absolute;
-  inset: 3px;
-  border: 1px solid #b7a88755;
-  pointer-events: none;
-}
-.xf-door[aria-pressed="true"] {
-  border-color: #e2bf7e;
-  box-shadow: 0 0 0 1px #e2bf7e;
-}
-.xf-locked {
-  place-items: center;
-  opacity: 0.55;
-  padding: 0;
+  color: var(--xf-accent);
 }
 .xf-night {
   display: grid;
@@ -308,21 +123,18 @@
   overflow: hidden;
   background: var(--xf-surface);
   border: 1px solid var(--xf-edge);
-  border-radius: 8px;
+  border-radius: 18px;
 }
 .xf-night-form {
   padding: 32px;
 }
 .xf-night-form > small {
-  font-size: 11px;
-  letter-spacing: 1px;
-  text-transform: uppercase;
-  color: var(--xf-gold);
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--xf-accent);
 }
 .xf-night-form h2 {
-  font:
-    400 clamp(27px, 3.5cqi, 48px)/1.12 Georgia,
-    serif;
+  font: 400 clamp(27px, 3.5cqi, 48px)/1.12 var(--font-display);
   letter-spacing: -0.035em;
   margin: 10px 0;
 }
@@ -346,7 +158,7 @@
   border: 1px solid var(--xf-edge);
   background: var(--color-surface);
   padding: 10px 12px;
-  border-radius: 5px;
+  border-radius: 999px;
   font-size: 12px;
 }
 .xf-options button[aria-pressed="true"] {
@@ -355,7 +167,8 @@
 }
 .xf-night-result {
   padding: 25px;
-  background: color-mix(in srgb, var(--color-canvas) 65%, transparent);
+  background: color-mix(in srgb, var(--xf-ice) 4%, transparent);
+  border-inline-start: 1px solid var(--xf-edge);
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -395,7 +208,7 @@
   isolation: isolate;
   overflow: hidden;
   background: var(--xf-surface);
-  border-radius: 5px;
+  border-radius: 10px;
   display: grid;
   place-items: center;
 }
@@ -475,7 +288,7 @@
   align-items: center;
   gap: 11px;
   background: var(--xf-surface);
-  border-radius: 5px;
+  border-radius: 12px;
   padding: 9px;
   text-align: start;
   font-size: 13px;
@@ -483,7 +296,7 @@
   border: 1px solid transparent;
 }
 .xf-maker-nav button[aria-pressed="true"] {
-  border-color: var(--xf-gold);
+  border-color: var(--xf-accent);
 }
 .xf-maker-nav img {
   width: 58px;
@@ -494,7 +307,7 @@
   filter: grayscale(0.7);
 }
 .xf-maker-feature {
-  border-radius: 7px;
+  border-radius: 18px;
   background: var(--xf-surface);
   overflow: hidden;
   border: 1px solid var(--xf-edge);
@@ -521,13 +334,11 @@
   inset: 0;
   z-index: -1;
   background:
-    linear-gradient(90deg, var(--xf-surface), transparent 95%),
-    linear-gradient(0deg, var(--xf-surface), transparent 40%);
+    linear-gradient(90deg, var(--xf-scrim), transparent 95%),
+    linear-gradient(0deg, var(--xf-scrim), transparent 40%);
 }
 .xf-maker-stage h3 {
-  font:
-    400 clamp(26px, 3.3cqi, 45px)/1.07 Georgia,
-    serif;
+  font: 400 clamp(26px, 3.3cqi, 45px)/1.07 var(--font-display);
   margin: 10px 0;
 }
 .xf-maker-stage small {
@@ -614,7 +425,7 @@
   text-align: start;
   background: var(--xf-surface);
   border: 1px solid var(--xf-edge);
-  border-radius: 5px;
+  border-radius: 14px;
   padding: 12px;
   min-width: 0;
 }
@@ -653,12 +464,12 @@
 }
 .xf-postcard small:first-child,
 .xf-special small:first-child {
-  color: var(--xf-gold);
+  color: var(--xf-accent);
 }
 .xf-carol,
 .xf-reading {
   background: var(--xf-surface);
-  border-radius: 7px;
+  border-radius: 18px;
   padding: 30px;
 }
 .xf-timeline {
@@ -667,10 +478,8 @@
   gap: 24px;
 }
 .xf-year {
-  font:
-    20px Georgia,
-    serif;
-  color: var(--xf-gold);
+  font: 20px var(--font-display);
+  color: var(--xf-accent);
   border-top: 1px solid var(--xf-edge);
   padding: 12px 0;
 }
@@ -707,7 +516,7 @@
   scroll-snap-align: start;
 }
 .xf-rows button:focus-visible,
-.xf-hero button:focus-visible {
+.xf-frost button:focus-visible {
   outline: 2px solid var(--color-ink);
   outline-offset: 3px;
 }
@@ -716,10 +525,7 @@
 .xf-special:hover {
   background: color-mix(in srgb, var(--xf-surface) 80%, var(--color-ink));
 }
-@container christmas-festival(max-width:1000px) {
-  .xf-doors {
-    grid-template-columns: repeat(8, minmax(0, 1fr));
-  }
+@container christmas-festival (max-width:1000px) {
   .xf-postcards,
   .xf-specials {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -731,29 +537,12 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
-@container christmas-festival(max-width:650px) {
-  .xf-hero {
-    min-height: 440px;
-    padding-top: 70px;
-  }
-  .xf-hero-copy {
-    width: 90%;
-  }
-  .xf-hero-switch button {
-    width: 65px;
-  }
-  .xf-cabin,
+@container christmas-festival (max-width:650px) {
   .xf-night,
   .xf-makers,
   .xf-reading-shelves,
   .xf-editorial {
     grid-template-columns: 1fr;
-  }
-  .xf-doors {
-    grid-template-columns: repeat(8, minmax(0, 1fr));
-  }
-  .xf-door {
-    height: 60px;
   }
   .xf-maker-nav {
     display: grid;
@@ -776,18 +565,6 @@
   .xf-editorial .xf-rail {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .xf-hero-art img {
-    inset: 0;
-    width: 100%;
-  }
-  .xf-hero-art:after {
-    background: linear-gradient(
-      0deg,
-      var(--color-canvas),
-      color-mix(in srgb, var(--color-canvas) 75%, transparent) 45%,
-      transparent
-    );
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .xf-film img {
@@ -805,7 +582,6 @@
   width: clamp(70px, 10cqi, 148px);
   bottom: -40px;
   opacity: 0.65;
-  z-index: 0;
   pointer-events: none;
   transform: translateX(25%);
 }
@@ -818,7 +594,7 @@
   overflow: hidden;
   padding: 40px 30px 40px clamp(125px, 16cqi, 245px);
   background: var(--xf-surface);
-  border-radius: 6px;
+  border-radius: 18px;
 }
 .xf-after-art {
   position: absolute;
@@ -836,8 +612,8 @@
   inset: 0;
   background: linear-gradient(
     90deg,
-    var(--xf-surface),
-    color-mix(in srgb, var(--xf-surface) 85%, transparent) 40%,
+    var(--xf-scrim),
+    color-mix(in srgb, var(--xf-scrim) 85%, transparent) 40%,
     transparent
   );
 }
@@ -850,9 +626,7 @@
   pointer-events: none;
 }
 .xf-after-dark h2 {
-  font:
-    400 clamp(32px, 4cqi, 55px)/1.1 Georgia,
-    serif;
+  font: 400 clamp(32px, 4cqi, 55px)/1.1 var(--font-display);
   margin: 12px 0;
 }
 .xf-after-dark p {
@@ -877,7 +651,7 @@
   position: relative;
   display: block;
   overflow: hidden;
-  border-radius: 5px;
+  border-radius: 14px;
 }
 .xf-rows .christmas-mix-covers > span {
   position: absolute;
@@ -932,12 +706,6 @@
 }
 .xf-rows .christmas-music {
   padding: 0;
-}
-
-.xf-hero-tagline {
-  max-width: 430px;
-  margin-top: 14px;
-  line-height: 1.65;
 }
 .xf-maker-feature .xf-poster {
   max-width: none;
@@ -1064,8 +832,8 @@
   }
   .xf-maker-stage::after {
     background:
-      linear-gradient(90deg, var(--xf-surface), transparent),
-      linear-gradient(0deg, var(--xf-surface), transparent 60%);
+      linear-gradient(90deg, var(--xf-scrim), transparent),
+      linear-gradient(0deg, var(--xf-scrim), transparent 60%);
   }
   .xf-maker-feature > .xf-rail-shell {
     align-self: center;
@@ -1135,160 +903,8 @@
     transform: translate3d(36px, calc(100dvh + 24px), 0);
   }
 }
-/* Top-down wrapped present: bow loosens, ribbons pull away, then lid lifts. */
-.xf-gift-reveal {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  display: grid;
-  place-items: center;
-  pointer-events: none;
-  background: linear-gradient(145deg, #29394b, #172330);
-  animation: xf-gift-reveal 1150ms ease-in-out both;
-}
-.xf-gift-reveal svg {
-  width: 96%;
-  height: 96%;
-  overflow: visible;
-  animation-delay: inherit;
-}
-.xf-gift-reveal svg g,
-.xf-ribbon-knot {
-  animation-delay: inherit;
-  transform-box: fill-box;
-  transform-origin: center;
-}
-.xf-gift-lid {
-  animation: xf-gift-lid 1150ms ease-in-out both;
-  transform-origin: center top !important;
-}
-.xf-gift-box {
-  animation: xf-gift-box 1150ms ease-in-out both;
-}
-.xf-ribbon-left {
-  animation: xf-ribbon-left 1150ms ease-in-out both;
-}
-.xf-ribbon-right {
-  animation: xf-ribbon-right 1150ms ease-in-out both;
-}
-.xf-ribbon-horizontal {
-  animation: xf-ribbon-horizontal 1150ms ease-in-out both;
-}
-.xf-ribbon-vertical {
-  animation: xf-ribbon-vertical 1150ms ease-in-out both;
-}
-.xf-ribbon-knot {
-  animation: xf-ribbon-knot 1150ms ease-in-out both;
-}
-@keyframes xf-ribbon-left {
-  0%,
-  5% {
-    transform: none;
-    opacity: 1;
-  }
-  27% {
-    transform: translate(-13px, 3px) rotate(-16deg) scaleX(0.82);
-    opacity: 1;
-  }
-  42%,
-  100% {
-    transform: translate(-35px, 9px) rotate(-25deg);
-    opacity: 0;
-  }
-}
-@keyframes xf-ribbon-right {
-  0%,
-  5% {
-    transform: none;
-    opacity: 1;
-  }
-  27% {
-    transform: translate(13px, 3px) rotate(16deg) scaleX(0.82);
-    opacity: 1;
-  }
-  42%,
-  100% {
-    transform: translate(35px, 9px) rotate(25deg);
-    opacity: 0;
-  }
-}
-@keyframes xf-ribbon-knot {
-  0%,
-  12% {
-    transform: none;
-    opacity: 1;
-  }
-  32%,
-  100% {
-    transform: scale(0.2);
-    opacity: 0;
-  }
-}
-@keyframes xf-ribbon-horizontal {
-  0%,
-  20% {
-    transform: none;
-    opacity: 1;
-  }
-  45%,
-  100% {
-    transform: translateX(-70px) scaleX(0.65);
-    opacity: 0;
-  }
-}
-@keyframes xf-ribbon-vertical {
-  0%,
-  20% {
-    transform: none;
-    opacity: 1;
-  }
-  45%,
-  100% {
-    transform: translateY(43px) scaleY(0.75);
-    opacity: 0;
-  }
-}
-@keyframes xf-gift-lid {
-  0%,
-  44% {
-    transform: none;
-    opacity: 1;
-  }
-  69% {
-    transform: translateY(-12px) perspective(160px) rotateX(58deg);
-    opacity: 1;
-  }
-  91%,
-  100% {
-    transform: translateY(-38px) perspective(160px) rotateX(83deg);
-    opacity: 0;
-  }
-}
-@keyframes xf-gift-box {
-  0%,
-  65% {
-    opacity: 1;
-    transform: none;
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.08);
-  }
-}
-@keyframes xf-gift-reveal {
-  0%,
-  55% {
-    opacity: 1;
-    visibility: visible;
-  }
-  100% {
-    opacity: 0;
-    visibility: hidden;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
-  .xf-page-snow,
-  .xf-gift-reveal {
+  .xf-page-snow {
     display: none;
   }
   .xf-snow-field > span {
@@ -1359,10 +975,10 @@
 .xf-maker-stage::after {
   background: linear-gradient(
     90deg,
-    var(--xf-surface) 2%,
-    color-mix(in srgb, var(--xf-surface) 76%, transparent) 24%,
-    color-mix(in srgb, var(--xf-surface) 12%, transparent) 55%,
-    color-mix(in srgb, var(--xf-surface) 82%, transparent) 92%
+    var(--xf-scrim) 2%,
+    color-mix(in srgb, var(--xf-scrim) 76%, transparent) 24%,
+    color-mix(in srgb, var(--xf-scrim) 12%, transparent) 55%,
+    color-mix(in srgb, var(--xf-scrim) 82%, transparent) 92%
   );
 }
 .xf-maker-stage > div {
@@ -1421,10 +1037,6 @@
     grid-auto-columns: clamp(105px, 30cqi, 145px);
   }
 }
-
-.xf-ribbon-knot {
-  animation-delay: inherit;
-}
 .xf-reading-rail {
   scroll-snap-type: none;
 }
@@ -1450,7 +1062,7 @@
   gap: 6px;
   padding: 8px 12px;
   border: 1px solid var(--xf-edge);
-  border-radius: 5px;
+  border-radius: 999px;
   background: var(--xf-surface);
   color: var(--color-ink);
   font-size: 12px;
@@ -1459,7 +1071,7 @@
   opacity: 0.35;
 }
 .xf-plan-controls button:not(:disabled):hover {
-  border-color: var(--xf-gold);
+  border-color: var(--xf-accent);
 }
 @container christmas-festival (max-width:650px) {
   .xf-timeline {

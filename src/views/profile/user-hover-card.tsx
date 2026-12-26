@@ -1,3 +1,4 @@
+import { BadgeImage } from "@/components/badge-image";
 import {
   cloneElement,
   useEffect,
@@ -10,7 +11,9 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { requestOpenProfile } from "@/lib/social/open-profile";
+import { currentAuthor } from "@/lib/theme-auth";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
+import { useStateOf } from "@/lib/use-state-of";
 import { useT } from "@/lib/i18n";
 import { useContextMenuActions } from "@/lib/context-menu";
 import { userContextTarget } from "./context-targets";
@@ -29,15 +32,18 @@ const TTL = 30000;
 const cache = new Map<string, { data: CardData; at: number }>();
 const inflight = new Map<string, Promise<CardData>>();
 
+// Somebody is a friend of one account and not of another.
+const keyOf = (handle: string) => `${currentAuthor()?.id ?? ""}:${handle}`;
+
 function loadCard(handle: string): Promise<CardData> {
-  const key = handle.toLowerCase();
+  const key = keyOf(handle);
   const cached = cache.get(key);
   if (cached && Date.now() - cached.at < TTL) return Promise.resolve(cached.data);
   const pending = inflight.get(key);
   if (pending) return pending;
   const req = Promise.all([
-    loadProfileCardSummary(key),
-    fetchBadges(key).catch(() => [] as Badge[]),
+    loadProfileCardSummary(handle),
+    fetchBadges(handle).catch(() => [] as Badge[]),
   ])
     .then(([summary, badges]) => {
       const data: CardData = { summary, badges };
@@ -191,8 +197,9 @@ export function ProfileHoverCard({
   const reduced = useReducedMotion();
   const self = useSelfAvatar();
   const key = handle.toLowerCase();
-  const [data, setData] = useState<CardData | null>(() => cache.get(key)?.data ?? null);
-  const [failed, setFailed] = useState(false);
+  const cacheKey = keyOf(key);
+  const [data, setData] = useStateOf<CardData | null>(cacheKey, cache.get(cacheKey)?.data ?? null);
+  const [failed, setFailed] = useStateOf(cacheKey, false);
   const [placed, setPlaced] = useState<{ top: number; left: number } | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const { summary: sharedSummary } = useProfileCardSummary(handle, cardRef);
@@ -202,12 +209,12 @@ export function ProfileHoverCard({
     loadCard(key)
       .then((d) => !cancelled && setData(d))
       .catch(() => {
-        if (!cancelled && !cache.get(key)) setFailed(true);
+        if (!cancelled && !cache.get(cacheKey)) setFailed(true);
       });
     return () => {
       cancelled = true;
     };
-  }, [key]);
+  }, [key, cacheKey, setData, setFailed]);
 
   useLayoutEffect(() => {
     const el = cardRef.current;
@@ -286,18 +293,10 @@ function BadgeDot({ badge }: { badge: Badge }) {
       align="center"
       className="grid h-6 w-6 place-items-center"
     >
-      {badge.iconUrl ? (
-        <img
-          src={badge.iconUrl}
-          alt=""
-          draggable={false}
-          className="h-full w-full object-contain drop-shadow-[0_1px_3px_rgba(0,0,0,0.4)]"
-        />
-      ) : (
-        <span className="text-[10px] font-semibold text-ink">
-          {badge.name.charAt(0).toUpperCase()}
-        </span>
-      )}
+      <BadgeImage
+        src={badge.iconUrl}
+        className="h-full w-full object-contain drop-shadow-[0_1px_3px_rgba(0,0,0,0.4)]"
+      />
     </HoverTooltip>
   );
 }

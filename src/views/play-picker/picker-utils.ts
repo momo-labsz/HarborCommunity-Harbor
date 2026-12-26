@@ -262,6 +262,7 @@ export function groupRejections(rejected: Rejection[]): Array<{ label: string; c
   const counts = new Map<string, number>();
   for (const r of rejected) {
     const label = rejectionLabel(r.reason);
+    if (label === null) continue;
     counts.set(label, (counts.get(label) ?? 0) + 1);
   }
   return [...counts.entries()]
@@ -269,22 +270,30 @@ export function groupRejections(rejected: Rejection[]): Array<{ label: string; c
     .sort((a, b) => b.count - a.count);
 }
 
-export function rejectionLabel(reason: string): string {
+/** Null for what an add-on sent to say something, and not to be played. */
+export function rejectionLabel(reason: string): string | null {
+  if (reason === "no-playable-source" || reason.startsWith("addon-")) return null;
   if (reason.startsWith("suspicious-extension:")) return "sketchy files";
   if (reason.startsWith("cinema-window-")) return "cam rips";
   if (reason === "size-stub") return "tiny stubs";
   if (reason.startsWith("size-too-large-")) return "oversized";
-  if (reason.startsWith("year-mismatch")) return "year mismatch";
-  if (reason.startsWith("season-mismatch") || reason.startsWith("episode-mismatch"))
-    return "wrong episode";
-  if (reason === "season-pack-no-file-idx") return "season packs";
+  if (reason.startsWith("year-mismatch") || reason.startsWith("cinema-year-mismatch"))
+    return "year mismatch";
+  if (/^(season|episode|anime-episode)-mismatch/.test(reason)) return "wrong episode";
+  if (reason.startsWith("season-pack-")) return "season packs";
   if (reason.startsWith("scam-score-")) return "scam metadata";
   if (reason === "dead-torrent-zero-seeders") return "dead torrents";
   if (reason === "language-mismatch") return "language";
   if (reason === "trailer-or-extra") return "trailers/extras";
-  if (reason === "movie-stub-too-small") return "stub files";
-  if (reason === "title-mismatch") return "wrong movie";
-  return reason;
+  if (/^(movie|episode|new-release)-stub/.test(reason)) return "stub files";
+  if (
+    reason.endsWith("title-mismatch") ||
+    reason === "series-result-for-movie" ||
+    reason === "filename-missing-sequel"
+  )
+    return "wrong title";
+  // Names of known fakes, and files that cannot be what they say.
+  return "sketchy files";
 }
 
 export function isRoughSource(s: ScoredStream): boolean {
@@ -453,7 +462,6 @@ const DEBRID_FAIL_CODES = new Set([
   "provider-failure",
   "link-failure",
   "timeout",
-  "stalled",
   "error",
   "still-downloading",
 ]);
@@ -550,6 +558,7 @@ export type PlayErrorCode =
   | "debrid-queue-unsupported"
   | "episode-unconfirmed"
   | "exact-file-unavailable"
+  | "home-server-playback"
   | "unknown-playback";
 
 type Translate = (key: string, vars?: Record<string, string | number>) => string;
@@ -724,6 +733,8 @@ export function translatePickerError(t: Translate, error: PickerError): string {
       );
     case "episode-unconfirmed":
       return t("Harbor couldn't find this episode's file in this source. Pick another source.");
+    case "home-server-playback":
+      return t("Could not play this copy. Try again or choose another source.");
     case "unknown-playback":
       return error.detail;
   }

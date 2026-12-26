@@ -20,6 +20,7 @@ import { isCwDismissed, useCwDismissVersion } from "@/lib/cw-dismiss";
 import { setExternalCwSources } from "@/lib/feed/external-cw";
 import { useExternalCw } from "@/lib/feed/external-cw";
 import { watchedThresholdForId } from "@/lib/watched-threshold";
+import { useStateOf } from "@/lib/use-state-of";
 import {
   ANIME_CLOUD_ID,
   cwMemberViaResume,
@@ -160,20 +161,16 @@ export function useContinueWatching(excludeId?: string, limit = 12): CwCard[] {
       (!hideSharedCw && (cwSources.trakt || cwSources.simkl || cwSources.publicmetadb)),
     ),
   );
-  const [items, setItems] = useState<LibraryItem[]>([]);
+  const [items, setItems] = useStateOf(authKey, cwCacheKey === authKey ? cwCacheItems : []);
   const [localVersion, setLocalVersion] = useState(0);
   const animeIdsVersion = useSyncExternalStore(subscribeAnimeCwIds, animeCwIdsVersion);
   const dismissVersion = useCwDismissVersion();
 
   useEffect(() => {
-    if (!authKey) {
-      setItems([]);
-      return;
-    }
+    if (!authKey) return;
     let cancelled = false;
     let timer: number | null = null;
     let attempt = 0;
-    if (cwCacheKey === authKey && cwCacheItems.length > 0) setItems(cwCacheItems);
     const load = () => {
       library(authKey)
         .then((li) => {

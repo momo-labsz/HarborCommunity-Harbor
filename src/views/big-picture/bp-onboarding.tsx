@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type ComponentType } from "react";
-import { useBigPicture } from "@/lib/big-picture";
+import { useBigPictureActive } from "@/lib/big-picture";
 import { useOnboarding } from "@/lib/onboarding";
 import { SFX } from "@/lib/sfx";
 import { pushBpBack } from "./bp-back";
@@ -191,7 +191,7 @@ export type BpOnboardingGate = {
 
 export function useBpOnboardingGate(ready: boolean): BpOnboardingGate {
   const { onboarded, finishOnboarding } = useOnboarding();
-  const { active } = useBigPicture();
+  const active = useBigPictureActive();
   const [snoozed, setSnoozed] = useState(false);
   const [resumeIndex, setResumeIndex] = useState(readResumeIndex);
 
@@ -350,7 +350,18 @@ export function BpOnboarding({
     >
       {/* Above the frame, so the hand-off code outlives the screen that shows
           it. A delivery landing while the TV has moved on still applies. */}
-      <BpHandoffProvider active>
+      <BpHandoffProvider
+        active
+        onFinish={() => {
+          if (leaveOpen || step.id !== "phone") return;
+          guardRef.current = null;
+          setIndex((i) =>
+            BP_ONBOARD_STEPS[i].id === "phone"
+              ? BP_ONBOARD_STEPS.findIndex((s) => s.id === "layout")
+              : i,
+          );
+        }}
+      >
         <BpOnboardFrame
           key={step.id}
           step={step}

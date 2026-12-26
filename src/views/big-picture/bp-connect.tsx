@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, Smartphone } from "lucide-react";
 import { QR_DARK, QR_LIGHT } from "@/lib/tv-handoff/handoff-qr";
 import { useSettings } from "@/lib/settings";
 import { SFX } from "@/lib/sfx";
 import { useBpT } from "./bp-i18n";
+import { landBpFocusIn } from "./use-bp-focus";
 import { BpHandoffProvider, useBpHandoff } from "./onboarding/bp-handoff-context";
 import { handoffNote } from "./onboarding/bp-handoff-panel";
 import { BpOnboardField } from "./onboarding/bp-onboard-field";
@@ -21,6 +22,18 @@ function BpConnectBody({ onBack }: { onBack?: () => void }) {
   const [draft, setDraft] = useState("");
   const [typing, setTyping] = useState(false);
   const [check, setCheck] = useState<CheckState>("idle");
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const swapped = useRef(false);
+
+  // Typing swaps the row the ring was on for the key field, and back again.
+  useEffect(() => {
+    if (!swapped.current) return;
+    return landBpFocusIn(() => bodyRef.current);
+  }, [typing]);
+  const showTyping = (next: boolean) => {
+    swapped.current = true;
+    setTyping(next);
+  };
 
   const hasKey = facts.tmdbKey.trim().length > 0;
   const servingOff = handoff.phase === "servingOff";
@@ -41,7 +54,7 @@ function BpConnectBody({ onBack }: { onBack?: () => void }) {
       }
       update({ tmdbKey: key });
       setDraft("");
-      setTyping(false);
+      showTyping(false);
       setCheck("idle");
     } catch {
       setCheck("unreachable");
@@ -73,7 +86,7 @@ function BpConnectBody({ onBack }: { onBack?: () => void }) {
   const next = () => String(row++);
 
   return (
-    <div className="flex min-h-full flex-col gap-[clamp(14px,2.2vh,28px)]">
+    <div ref={bodyRef} className="flex min-h-full flex-col gap-[clamp(14px,2.2vh,28px)]">
       {/* A standing layout. Both call sites wrap this in an overflow-y-auto, so
           any row that does not fit at 641px scrolls the heading up under the top
           bar's scrim the moment the ring moves: the sentence naming the screen
@@ -162,7 +175,7 @@ function BpConnectBody({ onBack }: { onBack?: () => void }) {
               onPress={() => {
                 setDraft("");
                 setCheck("idle");
-                setTyping(false);
+                showTyping(false);
               }}
             />
             {checkNote && <span className={`${BODY} text-ink-subtle`}>{checkNote}</span>}
@@ -183,14 +196,14 @@ function BpConnectBody({ onBack }: { onBack?: () => void }) {
               label={t("Turn on phone setup")}
               primary
               autofocus
-              onPress={() => update({ serveWebUi: true, remoteControlEnabled: true })}
+              onPress={handoff.enable}
             />
           )}
           <BpConnectAction
             label={t("Type a key on this TV")}
             primary={!servingOff}
             autofocus={!servingOff}
-            onPress={() => setTyping(true)}
+            onPress={() => showTyping(true)}
           />
         </div>
       )}

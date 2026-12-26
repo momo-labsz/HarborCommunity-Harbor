@@ -3,6 +3,7 @@ import { useMobileRemote } from "../mobile-remote";
 import { useRegisterSheet } from "../mobile-sheet-lock";
 import { SHEET_EXIT_CSS, useSheetDrag, useSheetPresence } from "../remote-extras";
 import { useT } from "@/lib/i18n";
+import { READER_PAPER_LABEL } from "@/lib/reader-paper";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { RemoteUpscaleControl } from "../manga-read/remote-upscale-control";
 import type { RemoteMangaState } from "@/lib/remote/protocol";
@@ -17,9 +18,9 @@ const FITS: Array<{ v: Fit; label: string }> = [
 ];
 
 const BGS: Array<{ v: Bg; label: string; color: string }> = [
-  { v: "dark", label: "Dark", color: "#0b0b0d" },
-  { v: "gray", label: "Dim", color: "#404040" },
-  { v: "light", label: "Light", color: "#f5f5f5" },
+  { v: "dark", label: READER_PAPER_LABEL.dark, color: "#0b0b0d" },
+  { v: "gray", label: READER_PAPER_LABEL.dim, color: "#404040" },
+  { v: "light", label: READER_PAPER_LABEL.light, color: "#f5f5f5" },
 ];
 
 export function MangaSettingsSheet({

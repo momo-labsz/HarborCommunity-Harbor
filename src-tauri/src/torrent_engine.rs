@@ -9,6 +9,7 @@ mod live_tests;
 mod engine_file_tests;
 mod netcheck;
 mod selftest;
+pub(crate) mod paired;
 mod stream_route;
 mod trackers;
 

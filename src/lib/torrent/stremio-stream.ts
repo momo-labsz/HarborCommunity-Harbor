@@ -1,6 +1,8 @@
+import { pinnedEngine } from "@/lib/devices/paired-engine";
 import { readActiveSettingsRaw } from "@/lib/settings/profile-store";
 import {
   DEFAULT_BUNDLED_PORT,
+  fetchFromServer,
   getStremioServerUrl,
   isBundledEngineUrl,
   remoteStreamServerUrl,
@@ -97,16 +99,20 @@ export async function createAndListFiles(
       ? { season: seriesInfo.season, episode: seriesInfo.episode }
       : {};
   try {
-    const res = await fetch(`${base ?? getStremioServerUrl()}/${hash}/create`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        torrent: { infoHash: hash },
-        peerSearch: { sources: [`dht:${hash}`, ...trackers], min: 40, max: 200 },
-        guessFileIdx,
-      }),
-      signal: ctrl.signal,
-    });
+    const res = await fetchFromServer(
+      `${base ?? getStremioServerUrl()}/${hash}/create`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          torrent: { infoHash: hash },
+          peerSearch: { sources: [`dht:${hash}`, ...trackers], min: 40, max: 200 },
+          guessFileIdx,
+        }),
+        signal: ctrl.signal,
+      },
+      timeoutMs,
+    );
     if (!res.ok) return null;
     const json = (await res.json()) as {
       files?: RawFile[];
@@ -165,14 +171,19 @@ export function torrentsDisabled(): boolean {
 export function directTorrentEnabled(): boolean {
   if (torrentsDisabled()) return false;
   if (remoteStreamServerUrl()) return true;
-  return localTorrentAllowed();
+  return !pinnedEngine() && localTorrentAllowed();
 }
 
 export function directStreamAvailable(stream: { infoHash?: string | null }): boolean {
   if (torrentsDisabled()) return false;
   if (!stream.infoHash) return false;
-  if (!("__TAURI_INTERNALS__" in window)) return false;
-  return directTorrentEnabled();
+  if (remoteStreamServerUrl()) return true;
+  return (
+    !pinnedEngine() &&
+    typeof window !== "undefined" &&
+    "__TAURI_INTERNALS__" in window &&
+    localTorrentAllowed()
+  );
 }
 
 const P2P_MIN_SEEDERS = 2;

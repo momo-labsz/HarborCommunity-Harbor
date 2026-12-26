@@ -89,6 +89,10 @@ export type PlayerSnapshot = {
   hdrGamma: string;
   errorMessage: string | null;
   errorCode: "decode" | "codec" | "network" | "source" | "unknown" | null;
+  /** What the server answered when the link failed; absent when it said nothing. */
+  errorHttpStatus?: number | null;
+  /** The link opened, but what came was no video: a web page, a text, an empty file. */
+  errorNoVideo?: boolean;
   noAudio?: boolean;
 };
 

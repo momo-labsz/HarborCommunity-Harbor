@@ -25,7 +25,6 @@ function fixture(opts: { primary?: boolean; blob?: Record<string, unknown> } = {
       },
       subscribeSecretsReady: () => () => {},
     },
-    "./pending-sync": { clearPendingStops: () => {} },
     "./config": { REFRESH_THRESHOLD_SEC: 300 },
   };
   const source = readFileSync(new URL("../src/lib/trakt/session.ts", import.meta.url), "utf8");

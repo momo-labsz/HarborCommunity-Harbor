@@ -1,4 +1,4 @@
-import { createContext } from "react";
+import { createContext, type Dispatch, type SetStateAction } from "react";
 import type { SearchResults } from "@/lib/search";
 import type { AddonQuery } from "@/lib/search-addons";
 
@@ -9,12 +9,13 @@ export type SearchState = {
   // Keep pending addon slots separate so results remain null until there is something to show.
   addonQueries: AddonQuery[];
   status: "idle" | "typing" | "loading" | "done";
+  allProvidersFailed: boolean;
   recent: string[];
 };
 
 export type SearchActions = {
   setOpen: (open: boolean) => void;
-  setQuery: (q: string) => void;
+  setQuery: Dispatch<SetStateAction<string>>;
   clear: () => void;
   closeForNavigation: () => void;
   recordRecent: (q: string) => void;

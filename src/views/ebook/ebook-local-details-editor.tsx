@@ -1,4 +1,7 @@
+import { confirmDialog } from "@/lib/dialog";
+import { useT } from "@/lib/i18n";
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 import { ImagePlus, Pencil, RotateCcw, X } from "lucide-react";
 import type { EBook } from "@/lib/ebook/api";
 import {
@@ -41,6 +44,7 @@ async function importedCover(file: File): Promise<string> {
 }
 
 export function EBookLocalDetailsEditor({ ebook, onClose, onSaved }: Props) {
+  const t = useT();
   const previous = localEBookDetails(ebook.id);
   const [title, setTitle] = useState(previous?.title ?? ebook.title);
   const [authors, setAuthors] = useState((previous?.authors ?? ebook.authors).join(", "));
@@ -92,7 +96,9 @@ export function EBookLocalDetailsEditor({ ebook, onClose, onSaved }: Props) {
     }
   };
 
-  const restore = () => {
+  const restore = async () => {
+    if (!(await confirmDialog(t("Reset book details? This removes your edits and custom cover."))))
+      return;
     try {
       resetLocalEBookDetails(ebook);
       onSaved();
@@ -105,7 +111,7 @@ export function EBookLocalDetailsEditor({ ebook, onClose, onSaved }: Props) {
   const inputClass =
     "w-full rounded-xl border border-edge-soft bg-canvas/70 px-3 py-2.5 text-[14px] text-ink outline-none focus:border-accent";
   const labelClass = "block space-y-1.5 text-[13px] font-medium text-ink-muted";
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-[220] flex items-center justify-center bg-black/75 px-4 py-6 backdrop-blur-sm"
       role="presentation"
@@ -116,16 +122,16 @@ export function EBookLocalDetailsEditor({ ebook, onClose, onSaved }: Props) {
       <section
         role="dialog"
         aria-modal="true"
-        aria-label="Edit local eBook details"
+        aria-label={t("Edit local eBook details")}
         className="flex max-h-full w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-edge-soft bg-elevated text-ink shadow-2xl"
       >
         <header className="flex items-center justify-between border-b border-edge-soft px-6 py-4">
           <div className="flex items-center gap-2 text-lg font-semibold">
-            <Pencil size={19} /> Edit book details
+            <Pencil size={19} /> {t("Edit book details")}
           </div>
           <button
             type="button"
-            aria-label="Close edit details"
+            aria-label={t("Close edit details")}
             onClick={onClose}
             className="rounded-full p-2 hover:bg-raised"
           >
@@ -138,8 +144,9 @@ export function EBookLocalDetailsEditor({ ebook, onClose, onSaved }: Props) {
           className="min-h-0 space-y-5 overflow-y-auto p-6"
         >
           <p className="text-xs text-ink-muted">
-            These changes affect your local Harbor library only. The original PDF or EPUB is not
-            modified.
+            {t(
+              "These changes affect your local Harbor library only. The original PDF or EPUB is not modified.",
+            )}
           </p>
           <div className="grid gap-5 sm:grid-cols-[120px_1fr]">
             <div className="space-y-3">
@@ -147,7 +154,7 @@ export function EBookLocalDetailsEditor({ ebook, onClose, onSaved }: Props) {
                 {cover || ebook.cover ? (
                   <img
                     src={cover || ebook.cover}
-                    alt="Cover preview"
+                    alt={t("Cover preview")}
                     className="h-full w-full object-cover"
                   />
                 ) : (
@@ -157,13 +164,13 @@ export function EBookLocalDetailsEditor({ ebook, onClose, onSaved }: Props) {
                 )}
               </div>
               <label className="block cursor-pointer rounded-lg border border-edge-soft bg-raised px-2 py-2 text-center text-xs hover:border-accent">
-                Change cover
+                {t("Change cover")}
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp,image/avif"
                   onChange={changeCover}
                   className="sr-only"
-                  aria-label="Choose local book cover"
+                  aria-label={t("Choose local book cover")}
                 />
               </label>
               {cover && (
@@ -172,13 +179,13 @@ export function EBookLocalDetailsEditor({ ebook, onClose, onSaved }: Props) {
                   onClick={() => setCover("")}
                   className="w-full text-xs text-ink-muted hover:text-ink"
                 >
-                  Use original cover
+                  {t("Use original cover")}
                 </button>
               )}
             </div>
             <div className="space-y-4">
               <label className={labelClass}>
-                Title
+                {t("Title")}
                 <input
                   required
                   maxLength={240}
@@ -188,7 +195,7 @@ export function EBookLocalDetailsEditor({ ebook, onClose, onSaved }: Props) {
                 />
               </label>
               <label className={labelClass}>
-                Authors (comma-separated)
+                {t("Authors (comma-separated)")}
                 <input
                   className={inputClass}
                   value={authors}
@@ -196,7 +203,7 @@ export function EBookLocalDetailsEditor({ ebook, onClose, onSaved }: Props) {
                 />
               </label>
               <label className={labelClass}>
-                Publication year
+                {t("Publication year")}
                 <input
                   type="number"
                   min="1"
@@ -207,7 +214,7 @@ export function EBookLocalDetailsEditor({ ebook, onClose, onSaved }: Props) {
                 />
               </label>
               <label className={labelClass}>
-                Genres (comma-separated)
+                {t("Genres (comma-separated)")}
                 <input
                   className={inputClass}
                   value={genres}
@@ -217,7 +224,7 @@ export function EBookLocalDetailsEditor({ ebook, onClose, onSaved }: Props) {
             </div>
           </div>
           <label className={labelClass}>
-            Description
+            {t("Description")}
             <textarea
               rows={4}
               maxLength={10000}
@@ -239,7 +246,7 @@ export function EBookLocalDetailsEditor({ ebook, onClose, onSaved }: Props) {
             disabled={working}
             className="inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm text-ink-muted hover:bg-raised disabled:opacity-50"
           >
-            <RotateCcw size={16} /> Reset edits
+            <RotateCcw size={16} /> {t("Reset edits")}
           </button>
           <div className="flex items-center gap-3">
             <button
@@ -247,7 +254,7 @@ export function EBookLocalDetailsEditor({ ebook, onClose, onSaved }: Props) {
               onClick={onClose}
               className="rounded-full px-4 py-2 text-sm text-ink-muted hover:bg-raised"
             >
-              Cancel
+              {t("Cancel")}
             </button>
             <button
               type="submit"
@@ -255,11 +262,12 @@ export function EBookLocalDetailsEditor({ ebook, onClose, onSaved }: Props) {
               disabled={working || !title.trim()}
               className="rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-canvas disabled:opacity-50"
             >
-              {working ? "Processing cover…" : "Save changes"}
+              {working ? t("Processing cover…") : t("Save changes")}
             </button>
           </div>
         </footer>
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }

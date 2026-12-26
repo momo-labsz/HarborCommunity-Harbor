@@ -80,19 +80,31 @@ const dom = new JSDOM(`<style>${css.text}</style>`);
 
 /** Renders the shell the way App.tsx does in this state, and reads what the theme makes of it. */
 function look(state: State) {
-  const shown = find(
+  const element = find(
     app,
     "<Sidebar />",
     (node): node is ts.JsxSelfClosingElement =>
       ts.isJsxSelfClosingElement(node) && node.tagName.getText() === "Sidebar",
-  ).parent;
+  );
+  const shown = ts.isParenthesizedExpression(element.parent)
+    ? element.parent.parent
+    : element.parent;
   assert.ok(ts.isBinaryExpression(shown));
+  const prop = element.attributes.properties.find(
+    (attr) => ts.isJsxAttribute(attr) && attr.name.getText() === "parked",
+  );
+  assert.ok(
+    prop && ts.isJsxAttribute(prop) && prop.initializer && ts.isJsxExpression(prop.initializer),
+  );
+  const parked = evaluate(prop.initializer.expression!, state);
   const { document, getComputedStyle } = dom.window;
   document.body.innerHTML = renderToStaticMarkup(
     h(
       "div",
       marks(app, "data-harbor-shell", state),
-      evaluate(shown.left, state) ? h("aside", marks(sidebar, "data-harbor-sidebar", state)) : null,
+      evaluate(shown.left, state)
+        ? h("aside", marks(sidebar, "data-harbor-sidebar", { ...state, parked }))
+        : null,
       h("header", null, h("div", { "data-harbor-topbar-content": "" })),
     ),
   );
@@ -108,10 +120,22 @@ function look(state: State) {
 
 const COLLAPSED_ON_HOME: State = {
   topKind: "home",
+  usePhoneShell: () => false,
+  isMobilePhoneLayout: () => false,
+  skipStandardHome: false,
+  settingsOverHome: false,
+  picker: null,
+  bigPicture: false,
+  immersive: false,
   player: null,
   kid: null,
   baseLayout: "sidebar",
-  settings: { sidebarCollapsed: true },
+  settings: {},
+  sidebarRoom: "strip",
+  room: "strip",
+  harborMenu: false,
+  underTitleBar: false,
+  held: false,
   chromeHidden: false,
   liveHasSources: true,
   installFeatures: { games: true },
@@ -133,12 +157,24 @@ const STATES: { name: string; change: State; rail: boolean; room: boolean }[] = 
   { name: "Games", change: { topKind: "games" }, rail: true, room: false },
   {
     name: "the expanded sidebar",
-    change: { settings: { sidebarCollapsed: false } },
+    change: { sidebarRoom: "open", room: "open" },
     rail: false,
     room: false,
   },
   { name: "Big Picture or a trailer", change: { chromeHidden: true }, rail: false, room: false },
+  {
+    name: "webOS launching directly into Big Picture",
+    change: { skipStandardHome: true, bigPicture: true },
+    rail: false,
+    room: false,
+  },
   { name: "Settings", change: { topKind: "settings" }, rail: false, room: false },
+  {
+    name: "Settings over a retained webOS Home",
+    change: { topKind: "settings", settingsOverHome: true },
+    rail: false,
+    room: false,
+  },
   { name: "the stream picker", change: { topKind: "picker" }, rail: false, room: false },
   { name: "Live with its own page", change: { topKind: "live" }, rail: false, room: false },
   { name: "the player", change: { player: {} }, rail: false, room: false },

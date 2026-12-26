@@ -1,3 +1,4 @@
+import { isWeb } from "@/lib/platform";
 import {
   useCallback,
   useEffect,
@@ -159,7 +160,10 @@ export function MusicMast({
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const next = query.trim();
-    if (!next) return;
+    if (!next) {
+      inputRef.current?.focus();
+      return;
+    }
     setDismissed(true);
     inputRef.current?.blur();
     rememberMusicSearch(next, scope);
@@ -408,6 +412,9 @@ function SourceCount({
   }
 
   if (status === "error") {
+    if (isWeb()) {
+      return <span>{t("Music sources require the desktop app in this preview.")}</span>;
+    }
     return (
       <>
         <span className="max-w-[42ch] truncate" title={error}>

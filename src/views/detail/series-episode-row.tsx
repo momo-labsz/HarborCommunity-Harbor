@@ -1,7 +1,6 @@
-import { Check, Eye } from "lucide-react";
+import { Check } from "lucide-react";
 import { EpisodeReleaseCountdown } from "@/components/episode-release-countdown";
 import { Play } from "@/components/icons/play-filled";
-import { HoverTooltip } from "@/components/hover-tooltip";
 import { useEffect, useMemo, useState } from "react";
 import { EpisodeRatingBadge } from "./episode-rating-badge";
 import { Poster } from "@/components/poster";
@@ -19,11 +18,13 @@ import { bidiIsolate } from "@/lib/bidi";
 import { prefetchSegments } from "@/lib/skip-intro";
 import { NewBadge, UpcomingBadge } from "./badges";
 import { EpisodeDownloadButton } from "./episode-download-button";
+import { EpisodeDetailsButton } from "./episode-details-button";
 import { EpisodeReviewsButton } from "./episode-reviews-dialog";
 import { isNewEpisode, isUpcomingEpisode } from "./helpers";
 
 export function EpisodeRow({
   meta,
+  eagerStill,
   ep,
   progress,
   cinemetaThumbnail,
@@ -33,6 +34,7 @@ export function EpisodeRow({
   onContextMenu,
 }: {
   meta: Meta;
+  eagerStill?: boolean;
   ep: Episode;
   progress: { ratio: number; watched: boolean; startedAt: number };
   cinemetaThumbnail?: string;
@@ -92,8 +94,12 @@ export function EpisodeRow({
       data-ep={ep.episodeNumber}
       data-heatmap-season={ep.seasonNumber}
       data-heatmap-episode={ep.episodeNumber}
+      data-episode-list-row
       data-no-card-ring
-      style={{ contentVisibility: "auto", containIntrinsicSize: "auto 160px" }}
+      style={{
+        contentVisibility: "auto",
+        containIntrinsicSize: "auto var(--episode-row-height, 160px)",
+      }}
       onContextMenu={(e) => onContextMenu?.(e, ep.seasonNumber, ep.episodeNumber, progress.watched)}
       onMouseEnter={() => prefetchSegments(meta, playEpisode)}
       className="group flex gap-6 rounded-lg px-4 py-5 transition-colors hover:bg-elevated/30"
@@ -114,17 +120,25 @@ export function EpisodeRow({
         onFocus={() => prefetchSegments(meta, playEpisode)}
         className="flex min-w-0 flex-1 gap-6 text-start"
       >
-        <div className="relative w-[200px] shrink-0 overflow-hidden rounded-lg">
+        <div
+          data-episode-list-still
+          className="relative w-[200px] shrink-0 overflow-hidden rounded-lg"
+        >
           <div className={spoiler?.thumb ? SPOILER_THUMB_CLASS : undefined}>
             <Poster
               src={still}
               seed={String(ep.id)}
+              episodeNumber={ep.episodeNumber}
               ratio="landscape"
               lazy
+              cardWidth={eagerStill ? 200 : undefined}
               onError={() => setImgIdx((i) => Math.min(i + 1, Math.max(0, candidates.length - 1)))}
             />
           </div>
-          <div className="absolute inset-0 flex items-center justify-center bg-canvas/40 opacity-0 transition-opacity group-hover:opacity-100">
+          <div
+            data-episode-list-play
+            className="absolute inset-0 flex items-center justify-center bg-canvas/40 opacity-0 transition-opacity group-hover:opacity-100"
+          >
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-ink text-canvas">
               <Play size={18} fill="currentColor" />
             </div>
@@ -199,16 +213,9 @@ export function EpisodeRow({
         episode={ep.episodeNumber}
         episodeTitle={ep.name || undefined}
       />
-      <HoverTooltip label={t("Episode details")} align="center" className="shrink-0 self-center">
-        <button
-          type="button"
-          onClick={() => openEpisodeDetail(meta.id, ep.seasonNumber, ep.episodeNumber, meta)}
-          aria-label={t("Episode details")}
-          className="flex h-10 w-10 items-center justify-center rounded-full text-ink-subtle transition-colors hover:bg-elevated hover:text-ink"
-        >
-          <Eye size={18} strokeWidth={2} />
-        </button>
-      </HoverTooltip>
+      <EpisodeDetailsButton
+        onClick={() => openEpisodeDetail(meta.id, ep.seasonNumber, ep.episodeNumber, meta)}
+      />
       <EpisodeDownloadButton meta={meta} episode={playEpisode} />
     </div>
   );

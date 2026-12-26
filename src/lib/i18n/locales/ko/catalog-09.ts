@@ -195,7 +195,9 @@ const catalog09: Record<string, string> = {
   "Share diagnostics": "진단 정보 공유",
   "Share list": "목록 공유",
   "Needs Share watch activity on and a public profile.":
-    "시청 활동 공유를 켜고 프로필을 공개해야 합니다.",
+    "'시청 활동 공유'을(를) 켜고 프로필을 공개해야 합니다.",
+  "Save your profile to apply the Share watch activity change.":
+    "'시청 활동 공유' 변경 사항을 적용하려면 프로필을 저장하세요.",
   "Share live watching status": "실시간 시청 상태 공유",
   "Share profile": "프로필 공유",
   "Share something with {group}": "{group}에 공유하기",
@@ -359,7 +361,6 @@ const catalog09: Record<string, string> = {
   "Show me more like this": "비슷한 작품 더 보기",
   "Show more": "더 보기",
   "Show more chapters": "챕터 더 보기",
-  "Show my rating on movie posters": "영화 포스터에 내 평점 표시",
   "Show off your taste": "취향 뽐내기",
   "Show off. [b]bold[/b], [color=gold]color[/color], [youtube]link[/youtube], [img]https://...[/img] and more.":
     "마음껏 꾸며 보세요. [b]굵게[/b], [color=gold]색상[/color], [youtube]링크[/youtube], [img]https://...[/img] 등을 사용할 수 있습니다.",
@@ -445,11 +446,11 @@ const catalog09: Record<string, string> = {
   "Show {label}": "{label} 표시",
   "Show {langs} only": "{langs}만 표시",
   "Show {n} more addons": "애드온 {n}개 더 표시",
-  "Show {n} more addons#few": "애드온 {n}개 더 보기#few",
-  "Show {n} more addons#one": "애드온 {n}개 더 보기#one",
+  "Show {n} more addons#few": "애드온 {n}개 더 보기",
+  "Show {n} more addons#one": "애드온 {n}개 더 보기",
   "Show {n} more reviews": "리뷰 {n}개 더 보기",
-  "Show {n} more reviews#few": "리뷰 {n}개 더 보기#few",
-  "Show {n} more reviews#one": "리뷰 {n}개 더 보기#one",
+  "Show {n} more reviews#few": "리뷰 {n}개 더 보기",
+  "Show {n} more reviews#one": "리뷰 {n}개 더 보기",
   Showcase: "쇼케이스",
   "Showing all sources.": "모든 소스를 표시합니다.",
   "Showing first {n1} of {n2} channels. Use search or a category to narrow down.":

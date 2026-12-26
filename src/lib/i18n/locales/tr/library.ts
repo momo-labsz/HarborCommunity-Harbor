@@ -144,7 +144,6 @@ const library: Record<string, string> = {
   "How it works": "Nasıl çalışır?",
   "Implement the MangaProvider object: popular, search, detail, chapters, pageUrls, and optional tags. Nothing else.":
     "MangaProvider nesnesini uygulayın: popular, search, detail, chapters, pageUrls ve isteğe bağlı tags. Başka hiçbir şey gerekmez.",
-  "In Watchlist": "İzleme Listesinde",
   "Inside it, one folder per manga, named like the title.":
     "İçinde her manga için başlıkla aynı adı taşıyan ayrı bir klasör bulunmalıdır.",
   "Install it in Extensions": "Eklentiler bölümünden yükleyin",

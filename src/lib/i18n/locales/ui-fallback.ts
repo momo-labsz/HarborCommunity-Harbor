@@ -1,5 +1,25 @@
 // Newly introduced UI copy remains usable until each locale provides an override.
 const uiFallback: Record<string, string> = {
+  "Access token": "Access token",
+  "Check the link and try again.": "Check the link and try again.",
+  "Check the server address and credentials.": "Check the server address and credentials.",
+  Connect: "Connect",
+  "Could not load music. Try searching or reconnecting.":
+    "Could not load music. Try searching or reconnecting.",
+  "Could not open link.": "Could not open link.",
+  Disconnect: "Disconnect",
+  Link: "Link",
+  "Load player": "Load player",
+  "Loading…": "Loading…",
+  "Music source": "Music source",
+  "No results": "No results",
+  "On this device": "On this device",
+  Password: "Password",
+  "Paste a Spotify track, album, artist or playlist link. Playback may be limited to previews.":
+    "Paste a Spotify track, album, artist or playlist link. Playback may be limited to previews.",
+  Search: "Search",
+  "Search for a song to start listening.": "Search for a song to start listening.",
+  "Server URL": "Server URL",
   "music.lyrics.providers": "Lyrics providers",
   "music.lyrics.primary": "Primary lyrics provider",
   "music.lyrics.primaryHelp": "Used first for synchronized and plain lyrics.",
@@ -13,6 +33,21 @@ const uiFallback: Record<string, string> = {
     "Could not copy diagnostics. If a report appears below, copy it manually.",
   "music.recovery.diagnosticsCollecting": "Collecting playback diagnostics...",
   "Continuous scrolling": "Continuous scrolling",
+  "Unable to play this stream.": "Unable to play this stream.",
+  "Choose audio files": "Choose audio files",
+  "Choose audio files on this device to play with mpv.":
+    "Choose audio files on this device to play with mpv.",
+  Track: "Track",
+  "Could not open the file picker.": "Could not open the file picker.",
+  "Explore Harbor": "Explore Harbor",
+  "Music sources require the desktop app in this preview.":
+    "Music sources require the desktop app in this preview.",
+  "Close filters": "Close filters",
+  "Music playback is available in the desktop app.":
+    "Music playback is available in the desktop app.",
+  "Sign in or create an account": "Sign in or create an account",
+  "Notification center": "Notification center",
+  "Settings pages": "Settings pages",
   "Search their ratings": "Search their ratings",
   "Other ratings": "Other ratings",
   "No other ratings yet.": "No other ratings yet.",
@@ -613,9 +648,6 @@ const uiFallback: Record<string, string> = {
   "6-digit code": "6-digit code",
   "640 × 360. Fastest to start, softest picture.": "640 × 360. Fastest to start, softest picture.",
   "90 seconds": "90 seconds",
-  "A Letterboxd list you added by address.": "A Letterboxd list you added by address.",
-  "A list by {owner}, {n} films.": "A list by {owner}, {n} films.",
-  "A list by {owner}.": "A list by {owner}.",
   "A pack file lists your images with names and sets. Point items at files next to the JSON, at http links, or inline them as data URIs. Hover a set you imported and press Export to write one out.":
     "A pack file lists your images with names and sets. Point items at files next to the JSON, at http links, or inline them as data URIs. Hover a set you imported and press Export to write one out.",
   "A pack swaps Harbor's built-in badge art, or adds whole new badges of its own.":
@@ -686,8 +718,6 @@ const uiFallback: Record<string, string> = {
   Bench: "Bench",
   "Both shows direct, debrid, and peer-to-peer results together. Direct/debrid keeps torrents out of the way unless nothing else is available. P2P puts torrents first.":
     "Both shows direct, debrid, and peer-to-peer results together. Direct/debrid keeps torrents out of the way unless nothing else is available. P2P puts torrents first.",
-  "Bring your Letterboxd watchlist, diary, liked films and lists into Harbor through the Stremboxd bridge.":
-    "Bring your Letterboxd watchlist, diary, liked films and lists into Harbor through the Stremboxd bridge.",
   "Browse community badge packs": "Browse community badge packs",
   "Build a pack in one of these tools, export the JSON, host it as a gist, then paste the raw link below.":
     "Build a pack in one of these tools, export the JSON, host it as a gist, then paste the raw link below.",
@@ -713,8 +743,6 @@ const uiFallback: Record<string, string> = {
   "Changing the metadata language reloads Harbor so the new language takes effect. Apply when you're done with the options above.":
     "Changing the metadata language reloads Harbor so the new language takes effect. Apply when you're done with the options above.",
   "Charity Navigator": "Charity Navigator",
-  "Checks the username against Stremboxd and turns on the catalogs it finds.":
-    "Checks the username against Stremboxd and turns on the catalogs it finds.",
   "Chips are off, so the row stays bare.": "Chips are off, so the row stays bare.",
   "Choose a file": "Choose a file",
   "Choose source": "Choose source",
@@ -740,7 +768,6 @@ const uiFallback: Record<string, string> = {
     "Connect Discord or Telegram and Harbor posts a message when something you follow is about to drop. Hit Send test to send yourself a sample first.",
   "Connect Jellyfin, Emby, and Plex libraries on this device. Credentials stay in native secret storage. Each server keeps its own refresh schedule, and cached titles stay available while a server is offline.":
     "Connect Jellyfin, Emby, and Plex libraries on this device. Credentials stay in native secret storage. Each server keeps its own refresh schedule, and cached titles stay available while a server is offline.",
-  "Connected. {n} catalogs are available.": "Connected. {n} catalogs are available.",
   "Content Advisory": "Content Advisory",
   "Content advisory style": "Content advisory style",
   "Continue Watching on Home": "Continue Watching on Home",
@@ -851,10 +878,6 @@ const uiFallback: Record<string, string> = {
     "Forces a compatibility present mode that removes a thin bright line some monitors show at the screen edge. Side effects: 4K playback can drop to a slideshow and HDR content looks dimmer, because this mode bypasses the HDR display path. Leave off unless you see that line. Restart playback to apply.",
   "Frosts the still image on each unwatched episode in the list.":
     "Frosts the still image on each unwatched episode in the list.",
-  "Full mode is active, so diary, friends activity and your ratings all work.":
-    "Full mode is active, so diary, friends activity and your ratings all work.",
-  "Full mode signs in with your Letterboxd password so your diary, friends activity and personal ratings work too. The password goes only to Stremboxd to fetch a token, and Harbor never stores it.":
-    "Full mode signs in with your Letterboxd password so your diary, friends activity and personal ratings work too. The password goes only to Stremboxd to fetch a token, and Harbor never stores it.",
   "Full pack format reference: docs/avatar-packs.md in the Harbor repository.":
     "Full pack format reference: docs/avatar-packs.md in the Harbor repository.",
   "Full time": "Full time",
@@ -986,8 +1009,6 @@ const uiFallback: Record<string, string> = {
   "Keyboard size": "Keyboard size",
   L: "L",
   "Latest chapters": "Latest chapters",
-  "Letterboxd asked for a second step. Enter the six digit code, then connect again.":
-    "Letterboxd asked for a second step. Enter the six digit code, then connect again.",
   "Licence texts": "Licence texts",
   "Lift subtitles clear of a letterbox bar or a burned-in logo.":
     "Lift subtitles clear of a letterbox bar or a burned-in logo.",
@@ -1088,8 +1109,6 @@ const uiFallback: Record<string, string> = {
     "Opens Stremio's donation page in your browser.",
   "Opens anilist.co in your browser, where you can read what AniList does and make a free account.":
     "Opens anilist.co in your browser, where you can read what AniList does and make a free account.",
-  "Opens stremboxd.com, the community bridge that reads Letterboxd on Harbor's behalf.":
-    "Opens stremboxd.com, the community bridge that reads Letterboxd on Harbor's behalf.",
   "Opens three editors for CSS, JavaScript, and an HTML overlay. Changes apply as you type.":
     "Opens three editors for CSS, JavaScript, and an HTML overlay. Changes apply as you type.",
   "Opens trakt.tv in your browser, where you can read what Trakt does and make a free account.":
@@ -1107,8 +1126,6 @@ const uiFallback: Record<string, string> = {
     "Paste a link to a png, webp, or svg. Harbor will use it for this badge everywhere streams show format chips.",
   "Paste a stream": "Paste a stream",
   "Paste from clipboard": "Paste from clipboard",
-  "Paste the address of any public Letterboxd list to add it as its own row.":
-    "Paste the address of any public Letterboxd list to add it as its own row.",
   "Paste the page address": "Paste the page address",
   "Pattern to match": "Pattern to match",
   "Peek at a title on hover": "Peek at a title on hover",
@@ -1149,8 +1166,6 @@ const uiFallback: Record<string, string> = {
   "Previous match": "Previous match",
   "Probes the server's settings endpoint from this device and reports what came back.":
     "Probes the server's settings endpoint from this device and reports what came back.",
-  "Public mode reads your account with nothing but your username. You get your watchlist, liked films, popular this week and the Top 250, and no password is needed.":
-    "Public mode reads your account with nothing but your username. You get your watchlist, liked films, popular this week and the Top 250, and no password is needed.",
   "Pull every title on your Trakt watchlist into Harbor. Anything already saved is left alone.":
     "Pull every title on your Trakt watchlist into Harbor. Anything already saved is left alone.",
   "Pulls what you have part-watched on Simkl into the row, marked with the Simkl logo. Requires a connected Simkl account.":
@@ -1161,8 +1176,6 @@ const uiFallback: Record<string, string> = {
     "Puts a small bookmark on posters you have already saved.",
   "Puts the current offset on screen while you nudge subtitle timing with Z or X, so you can see how far you have shifted them.":
     "Puts the current offset on screen while you nudge subtitle timing with Z or X, so you can see how far you have shifted them.",
-  "Puts the score you gave a film in the corner of its poster, wherever Letterboxd has one for you.":
-    "Puts the score you gave a film in the corner of its poster, wherever Letterboxd has one for you.",
   "Read the source, file an issue, or fork it and send a patch.":
     "Read the source, file an issue, or fork it and send a patch.",
   "Reading your environment details…": "Reading your environment details…",
@@ -1234,8 +1247,6 @@ const uiFallback: Record<string, string> = {
     "Send every title in your Harbor watchlist up to Trakt. Safe to run again, Trakt skips anything it already has.",
   "Send the alert through the Telegram bot set up on the Destinations tab.":
     "Send the alert through the Telegram bot set up on the Destinations tab.",
-  "Sent once to Stremboxd to obtain a sign-in token. Harbor never keeps it.":
-    "Sent once to Stremboxd to obtain a sign-in token. Harbor never keeps it.",
   "Set as home team": "Set as home team",
   "Shader files": "Shader files",
   "Shadow strength": "Shadow strength",
@@ -1269,7 +1280,6 @@ const uiFallback: Record<string, string> = {
   "Sign in to sync your library, add-ons and watch history with Stremio.":
     "Sign in to sync your library, add-ons and watch history with Stremio.",
   "Sign in with Discord": "Sign in with Discord",
-  "Sign in with Full mode to use this catalog.": "Sign in with Full mode to use this catalog.",
   "Sign out of Stremio": "Sign out of Stremio",
   "Signed in": "Signed in",
   "Signed in as {email}. Your library, add-ons and watch history sync with Stremio.":
@@ -1284,8 +1294,6 @@ const uiFallback: Record<string, string> = {
   "Refresh interval": "Refresh interval",
   "Refresh unit": "Refresh unit",
   "No collections on these servers.": "No collections on these servers.",
-  "Signs in to Letterboxd and unlocks your diary, friends activity and ratings.":
-    "Signs in to Letterboxd and unlocks your diary, friends activity and ratings.",
   "Simkl is a free site for tracking the movies, shows, and anime you watch. Open it to read more or to make an account.":
     "Simkl is a free site for tracking the movies, shows, and anime you watch. Open it to read more or to make an account.",
   "Simkl progress": "Simkl progress",
@@ -1354,8 +1362,6 @@ const uiFallback: Record<string, string> = {
     "The filled part of the timeline. Default follows your Harbor accent.",
   "The full text of every licence covering software distributed with Harbor. Select any entry to save a copy.":
     "The full text of every licence covering software distributed with Harbor. Select any entry to save a copy.",
-  "The handle in your profile address, letterboxd.com/your-name.":
-    "The handle in your profile address, letterboxd.com/your-name.",
   "The most memory the head start is allowed to take while a video plays.":
     "The most memory the head start is allowed to take while a video plays.",
   "The principal open source components Harbor is built from.":
@@ -1383,8 +1389,6 @@ const uiFallback: Record<string, string> = {
     "These are Harbor's own, drawn for Harbor. Take them for a theme, a fork, a mockup, a personal project. Keep the credit on the artists and do not sell the set on its own.",
   "These organisations provide their services to Harbor at no cost.":
     "These organisations provide their services to Harbor at no cost.",
-  "These rows are switched on but hidden from your home page. Choose Show to bring one back.":
-    "These rows are switched on but hidden from your home page. Choose Show to bring one back.",
   "This badge is hidden everywhere streams show format chips.":
     "This badge is hidden everywhere streams show format chips.",
   "This badge uses art you picked instead of Harbor's default.":
@@ -1412,8 +1416,6 @@ const uiFallback: Record<string, string> = {
     "Turn this off to keep the rule but stop it sending anything for now.",
   "Turn this on and Harbor watches just the Live TV channels you starred. Off means every channel in your playlists.":
     "Turn this on and Harbor watches just the Live TV channels you starred. Off means every channel in your playlists.",
-  "Turning this on adds your Letterboxd catalogs to the home page and a Letterboxd panel to every film page.":
-    "Turning this on adds your Letterboxd catalogs to the home page and a Letterboxd panel to every film page.",
   "Type any release name here to see what Harbor would badge it with.":
     "Type any release name here to see what Harbor would badge it with.",
   "Unavailable while Continue Watching is kept private to each profile, because Simkl progress is shared across every profile on this account.":
@@ -1504,7 +1506,6 @@ const uiFallback: Record<string, string> = {
   "{n} badges use art you picked instead of Harbor's default.":
     "{n} badges use art you picked instead of Harbor's default.",
   "{n} badges, by {name}": "{n} badges, by {name}",
-  "{n} films.": "{n} films.",
   "{n} followed": "{n} followed",
   "{n} found": "{n} found",
   "{n} images in that pack could not be loaded.": "{n} images in that pack could not be loaded.",
@@ -3724,6 +3725,8 @@ const uiFallback: Record<string, string> = {
   "Share live watching status": "Share live watching status",
   "Needs Share watch activity on and a public profile.":
     "Needs Share watch activity on and a public profile.",
+  "Save your profile to apply the Share watch activity change.":
+    "Save your profile to apply the Share watch activity change.",
   "Show your Simkl card": "Show your Simkl card",
   "Show your Letterboxd card": "Show your Letterboxd card",
   "A–Z": "A–Z",
@@ -4016,6 +4019,19 @@ const uiFallback: Record<string, string> = {
   "Running lighter": "Running lighter",
   "With the mpv profile Maximum quality, Smart picture uses its own scalers and deband while it runs.":
     "With the mpv profile Maximum quality, Smart picture uses its own scalers and deband while it runs.",
+  "shaders.load.light": "Light",
+  "shaders.load.quality": "Quality",
+  "shaders.load.heavy": "Heavy",
+  "shaders.strength.light": "Light",
+  "shaders.strength.balanced": "Balanced",
+  "shaders.strength.max": "Maximum",
+  "shaders.variant.light": "Light",
+  "High quality HDR to SDR tone and gamut mapping as a shader pipeline, for PQ (HDR10) sources. Use this instead of Harbor's built-in tone-mapping. Turn off the built-in HDR to SDR conversion first, it cannot run alongside this. Needs the gpu-next renderer, so it is reliable on Windows and unverified on macOS.":
+    "High quality HDR to SDR tone and gamut mapping as a shader pipeline, for PQ (HDR10) sources. Use this instead of Harbor's built-in tone-mapping. Turn off the built-in HDR to SDR conversion first, it cannot run alongside this. Needs the gpu-next renderer, so it is reliable on Windows and unverified on macOS.",
+  "Light on the graphics card.": "Light on the graphics card.",
+  "Moderate load on the graphics card.": "Moderate load on the graphics card.",
+  "Heavy on the graphics card.": "Heavy on the graphics card.",
+  "Applies to live action when you play it.": "Applies to live action when you play it.",
   "Your debrid had a problem with this torrent. Pick a different source or try again.":
     "Your debrid had a problem with this torrent. Pick a different source or try again.",
   "Your debrid couldn't produce a playable link for this file. Pick a different source or try again.":
@@ -4115,6 +4131,76 @@ const uiFallback: Record<string, string> = {
     "Display detailed playback metrics, GPU shader render timings, demuxer cache, and stream color pipelines when pressing I.",
   "Show mpv's interactive console, live render logs, and command prompt when pressing ` or ~ during playback.":
     "Show mpv's interactive console, live render logs, and command prompt when pressing ` or ~ during playback.",
+  "Get Harbor button": "Get Harbor button",
+  "Add a button that opens the Harbor website.": "Add a button that opens the Harbor website.",
+  "Open links on": "Open links on",
+  "The site that the card's title and episode buttons open.":
+    "The site that the card's title and episode buttons open.",
+  SIMKL: "SIMKL",
+  TMDB: "TMDB",
+  "View on IMDb": "View on IMDb",
+  "View on SIMKL": "View on SIMKL",
+  "View on TMDB": "View on TMDB",
+  "View Episode on IMDb": "View Episode on IMDb",
+  "View Episode on SIMKL": "View Episode on SIMKL",
+  "View Episode on TMDB": "View Episode on TMDB",
+  "Add a button that opens the title on the site above.":
+    "Add a button that opens the title on the site above.",
+  "Add a button that opens the episode that plays on the site above.":
+    "Add a button that opens the episode that plays on the site above.",
+  "Episode description": "Episode description",
+  "Show the episode's description on the card. Off keeps the card short: the name, the score, and the season or year.":
+    "Show the episode's description on the card. Off keeps the card short: the name, the score, and the season or year.",
+  "Card language": "Card language",
+  "Language of the text Harbor writes on your Discord card. Titles and episodes keep the language of their own metadata.":
+    "Language of the text Harbor writes on your Discord card. Titles and episodes keep the language of their own metadata.",
+  "Match app language": "Match app language",
+  "Wishlist note": "Wishlist note",
+  "Add 'On your wishlist' to the card when the title you browse is on your watchlist.":
+    "Add 'On your wishlist' to the card when the title you browse is on your watchlist.",
+  Titles: "Titles",
+  "Give a single show or movie its own card, or keep it off Discord completely.":
+    "Give a single show or movie its own card, or keep it off Discord completely.",
+  "Settings for": "Settings for",
+  Global: "Global",
+  "Global is the card for every title. A title has its own choices.":
+    "Global is the card for every title. A title has its own choices.",
+  "Add a title": "Add a title",
+  "Add a title to the list": "Add a title to the list",
+  "Search shows and movies": "Search shows and movies",
+  "Searching…": "Searching…",
+  "No matches.": "No matches.",
+  "Never show it": "Never show it",
+  "The card clears while this title plays or is on screen.":
+    "The card clears while this title plays or is on screen.",
+  "Show the name": "Show the name",
+  "Off keeps 'Watching something'.": "Off keeps 'Watching something'.",
+  "Reveal the artwork for this title.": "Reveal the artwork for this title.",
+  "Show the description of the episode that plays.":
+    "Show the description of the episode that plays.",
+  "Link buttons": "Link buttons",
+  "Add the title and episode buttons for this title.":
+    "Add the title and episode buttons for this title.",
+  "Display the progress bar for this title.": "Display the progress bar for this title.",
+  "Remove this title": "Remove this title",
+  "On screen now: {name}": "On screen now: {name}",
+  "This title is not on screen now.": "This title is not on screen now.",
+  matched: "matched",
+  "not matched": "not matched",
+  "Use the title on screen": "Use the title on screen",
+  "Link this entry to the title you look at now, so the card finds it in any language.":
+    "Link this entry to the title you look at now, so the card finds it in any language.",
+  "Link it": "Link it",
+  Type: "Type",
+  "The kind of title. It only labels the entry in this list.":
+    "The kind of title. It only labels the entry in this list.",
+  Movie: "Movie",
+  "TV show": "TV show",
+  Anime: "Anime",
+  All: "All",
+  "Fit the poster": "Fit the poster",
+  "Keep the whole poster inside a square with empty sides, so Discord does not crop it. Uses the public wsrv.nl image resizer.":
+    "Keep the whole poster inside a square with empty sides, so Discord does not crop it. Uses the public wsrv.nl image resizer.",
 };
 
 export default uiFallback;

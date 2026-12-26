@@ -21,6 +21,7 @@ function kitsuClient(respond) {
     "@/lib/safe-fetch": { safeFetch: () => respond() },
     "@/lib/addons-store/adult-filter": { adultContentHidden: () => false },
     "@/lib/episode-text-language": { episodeTextLanguage: () => "en" },
+    "@/lib/html-text": { decodeEntities: (text) => text },
     "@/lib/request-scheduler": { createRequestScheduler },
     "@/lib/media-cache": memoryMediaCache(),
     "./source-fingerprint": { sourceFingerprint: (value) => JSON.stringify(value) },

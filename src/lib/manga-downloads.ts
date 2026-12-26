@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { durableRemoveItem, durableSetItem } from "@/lib/durable-store";
 import { chapterPages } from "@/lib/manga/api";
 import { isSuwayomiServerUrl } from "@/lib/manga/sources/suwayomi/auth-registry";
 import { pageHeadersFor } from "./manga/plugins/adapter";
@@ -88,6 +89,19 @@ const META_KEY = "harbor.manga.downloads.meta.v1";
 const DIR_KEY = "harbor.manga.downloads.dir.v1";
 const PROG_KEY = "harbor.manga.downloads.prog.v1";
 const runtime = new Map<string, MangaDownloadRec>();
+const IDLE_DOWNLOAD: MangaDownloadRec = { status: "idle", done: 0, total: 0, files: [] };
+// A grid asks about dozens of chapters in one render. Share the storage
+// read only for that turn, without indexing every browsed chapter forever.
+let statusSnapshot:
+  | {
+      files: ReturnType<typeof readManifest>;
+      partial: ReturnType<typeof readProg>;
+    }
+  | undefined;
+
+function clearStatusSnapshot() {
+  statusSnapshot = undefined;
+}
 const batchRuntime = new Map<string, MangaDownloadBatchRec>();
 const listeners = new Set<(changed?: string) => void>();
 const individualPageListeners = new Set<() => void>();
@@ -186,7 +200,8 @@ function readManifest(): Record<string, string[]> {
 
 function writeManifest(m: Record<string, string[]>): boolean {
   try {
-    localStorage.setItem(MANIFEST_KEY, JSON.stringify(m));
+    durableSetItem(MANIFEST_KEY, JSON.stringify(m));
+    clearStatusSnapshot();
     return true;
   } catch {
     return false;
@@ -203,7 +218,7 @@ function readMeta(): Record<string, MangaDownloadMetaRec> {
 
 function writeMeta(m: Record<string, MangaDownloadMetaRec>): boolean {
   try {
-    localStorage.setItem(META_KEY, JSON.stringify(m));
+    durableSetItem(META_KEY, JSON.stringify(m));
     return true;
   } catch {
     return false;
@@ -245,6 +260,7 @@ function readProg(): Record<string, MangaDownloadProg> {
 function writeProg(p: Record<string, MangaDownloadProg>): void {
   try {
     localStorage.setItem(PROG_KEY, JSON.stringify(p));
+    clearStatusSnapshot();
   } catch {
     throw new Error("Manga download progress could not be saved");
   }
@@ -367,8 +383,8 @@ export function getMangaDownloadDir(): string {
 
 export function setMangaDownloadDir(dir: string): void {
   try {
-    if (dir) localStorage.setItem(DIR_KEY, dir);
-    else localStorage.removeItem(DIR_KEY);
+    if (dir) durableSetItem(DIR_KEY, dir);
+    else durableRemoveItem(DIR_KEY);
   } catch {
     return;
   }
@@ -542,8 +558,13 @@ export function useMangaDownloadsCount(): number {
 function recOf(chapterId: string): MangaDownloadRec {
   const existing = runtime.get(chapterId);
   if (existing) return existing;
-  const files = readManifest()[chapterId];
-  const partial = readProg()[chapterId];
+  if (!statusSnapshot) {
+    statusSnapshot = { files: readManifest(), partial: readProg() };
+    queueMicrotask(clearStatusSnapshot);
+  }
+  const files = statusSnapshot.files[chapterId];
+  const partial = statusSnapshot.partial[chapterId];
+  if (!partial && !files?.length) return IDLE_DOWNLOAD;
   const rec: MangaDownloadRec = partial
     ? {
         ...partial,
@@ -551,9 +572,7 @@ function recOf(chapterId: string): MangaDownloadRec {
         done: Math.min(partial.done, files?.length ?? 0),
         files: files ?? [],
       }
-    : files?.length
-      ? { status: "done", done: files.length, total: files.length, files }
-      : { status: "idle", done: 0, total: 0, files: [] };
+    : { status: "done", done: files.length, total: files.length, files };
   runtime.set(chapterId, rec);
   return rec;
 }
@@ -1203,7 +1222,7 @@ export function deleteMangaDownload(chapterId: string): void {
       );
       if (!stillReferenced) await removeChapterDir(first);
     }
-    runtime.set(chapterId, { status: "idle", done: 0, total: 0, files: [] });
+    runtime.delete(chapterId);
     notify(chapterId);
   };
   const job = cleanup()
@@ -1249,23 +1268,13 @@ export function mangaDownloadGroupStatus(chapterIds: string[]): MangaDownloadRec
       best = rec;
     }
   }
-  return best ?? { status: "idle", done: 0, total: 0, files: [] };
+  return best ?? IDLE_DOWNLOAD;
 }
 
 export function useMangaDownloadGroup(chapterIds: string[]): MangaDownloadRec {
-  const idsRef = useRef(chapterIds);
-  idsRef.current = chapterIds;
-  const [rec, setRec] = useState<MangaDownloadRec>(() => mangaDownloadGroupStatus(chapterIds));
-  useEffect(() => {
-    const sync = (changed?: string) => {
-      if (!changed || idsRef.current.includes(changed)) {
-        setRec(mangaDownloadGroupStatus(idsRef.current));
-      }
-    };
-    sync();
-    return subscribeMangaDownloads(sync);
-  }, []);
-  return rec;
+  // A recycled chapter button can change groups without a download event.
+  const snapshot = () => mangaDownloadGroupStatus(chapterIds);
+  return useSyncExternalStore(subscribeMangaDownloads, snapshot, snapshot);
 }
 
 export function useMangaDownloadBatch(mangaId: string): MangaDownloadBatchRec {

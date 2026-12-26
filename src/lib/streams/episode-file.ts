@@ -66,6 +66,8 @@ export function episodeVariantMatch(text: string, season: number | null, episode
 export function matchEpisodeFileIndex(names: string[], hint: EpisodeHint | undefined): number {
   if (!hint || hint.season == null || hint.episode == null) return -1;
   const re = episodeFileRegex(hint.season, hint.episode);
+  // A bare "2024" is a year as often as S20E24, so a file that names the episode wins.
+  let compact = -1;
   for (let i = 0; i < names.length; i++) {
     const name = names[i] ?? "";
     if (!VIDEO_EXT_RE.test(name)) continue;
@@ -74,10 +76,10 @@ export function matchEpisodeFileIndex(names: string[], hint: EpisodeHint | undef
       if (episodeSpanContains(span, hint.season, hint.episode)) return i;
       continue;
     }
-    if (isRejectedEpisodeNotation(name)) continue;
-    if (re.test(baseName(name))) return i;
+    if (compact >= 0 || isRejectedEpisodeNotation(name)) continue;
+    if (re.test(baseName(name))) compact = i;
   }
-  return -1;
+  return compact;
 }
 
 export type EpisodeFilePick<T> =
@@ -123,12 +125,54 @@ function isRejectedEpisodeNotation(name: string): boolean {
   return tokens.length >= 2;
 }
 
-function hasEpisodeEvidence(name: string): boolean {
-  return (
-    fileEpisodeSpan(name) != null ||
-    explicitEpisode(name) != null ||
-    isRejectedEpisodeNotation(name)
-  );
+/**
+ * A valid standalone `S00E..` special is usable evidence for its own file, but
+ * it must not make an absolute-numbered batch look numbered. A rejected range
+ * (`S00E01-S01E02`) is not a standalone special: it stays a contradiction.
+ */
+function isStandaloneSpecial(name: string): boolean {
+  if (isRejectedEpisodeNotation(name)) return false;
+  const explicit = explicitEpisode(name);
+  return explicit != null && explicit.season === 0;
+}
+
+/**
+ * Episode evidence that may make a release "numbered". A valid season-0
+ * special (`S00E01`) is still a usable file, but an absolute-numbered batch
+ * such as `[Grp] Show - 01..12` plus `Specials/... S00E01` must stay
+ * unnumbered so the indexed `- 05` can play as season 1 episode 5.
+ */
+function hasNumberedEpisodeEvidence(name: string): boolean {
+  if (isRejectedEpisodeNotation(name)) return true;
+  if (fileEpisodeSpan(name) != null) return true;
+  const explicit = explicitEpisode(name);
+  return explicit != null && explicit.season > 0;
+}
+
+/**
+ * Positive absolute-episode evidence for one candidate: a bare episode number
+ * (`Show - 05`, `E05`) that may stand in for the requested episode. A season-0
+ * special may only be ignored while reading a batch when the candidate itself
+ * carries this evidence, so a sibling `Bonus.mkv` cannot borrow its exemption.
+ */
+function hasAbsoluteEpisodeEvidence(name: string, episode: number): boolean {
+  if (!Number.isInteger(episode) || episode <= 0) return false;
+  const base = baseName(name).replace(/\.[a-z0-9]{2,4}$/i, "");
+  const number = `0*${episode}(?:v\\d{1,2})?`;
+  // The whole basename is the episode number (`05`, `E05`, `05v2`).
+  if (new RegExp(`^(?:e|ep|episode)?[ ._-]*${number}$`, "i").test(base)) return true;
+  // An explicit episode token (`Show.E05.mkv`, `Show Episode 5`, `E05v2`).
+  if (new RegExp(`(?:^|[^a-z0-9])(?:e|ep|episode)[ ._-]*${number}(?![0-9a-z])`, "i").test(base))
+    return true;
+  // A batch's ` - 05` suffix (`[Grp] Show - 05.mkv`, `- 05v2`); a
+  // parenthesised or embedded number is not episode syntax.
+  if (new RegExp(`(?:^|[ ._])-+[ ._-]*${number}(?![0-9a-z])`, "i").test(base)) return true;
+  // A numbered token after `#` (`Show #05`) or whitespace (`Show 05 [1080p]`).
+  if (new RegExp(`(?:^|[^a-z0-9])#${number}(?![0-9a-z])`, "i").test(base)) return true;
+  // A bare year (`Show 2024`) or a decimal (`Show 5.1 AAC`) is metadata, not
+  // episode syntax; the delimiter must be whitespace/bracket, never a dot.
+  if (episode >= 1900 && episode <= 2099) return false;
+  return new RegExp(` ${number}(?=$|[ _\\[])`, "i").test(base);
 }
 
 export type EpisodeFileMatch = "match" | "mismatch" | "unknown";
@@ -152,6 +196,30 @@ export function episodeFileMatch(
     return explicit.season === season && explicit.episode === episode ? "match" : "mismatch";
   }
   return "unknown";
+}
+
+/**
+ * A restored exact-file selection for a series must prove it covers the
+ * episode being opened; a pack hash is shared by every episode. Movies keep
+ * their unconstrained restore.
+ */
+export function restoredSelectionCoversEpisode(
+  selection: SelectionContext,
+  hint: EpisodeHint | undefined,
+): boolean {
+  if (!isSeriesHint(hint) || selection.mediaKind !== "series") return true;
+  const expected = selection.expected;
+  if (expected) {
+    const last = expected.episodeEnd ?? expected.episode;
+    return (
+      expected.season === hint.season && hint.episode >= expected.episode && hint.episode <= last
+    );
+  }
+  const name = selection.file?.torrentPath ?? selection.file?.name ?? "";
+  // A provider-id-only series selection proves nothing about which episode its
+  // file is, so a request with coordinates must not reuse it.
+  if (!name) return false;
+  return episodeFileMatch(name, hint.season, hint.episode) === "match";
 }
 
 function namesOtherEpisode(name: string, season: number, episode: number): boolean {
@@ -219,8 +287,13 @@ export function pickEpisodeFile<T>(
     return { ok: true, file };
   }
 
-  // A series is matched by episode, never by movie-largest rules.
+  // A series with no episode coordinates still has exactly one choice when the
+  // listing has a single video: a lone video is safe to play.
   if (selection?.mediaKind === "series" && !series) {
+    const videos = files.filter((f) => fields.isVideo(fields.name(f)));
+    if (videos.length === 1) {
+      return { ok: true, file: videos[0] };
+    }
     return { ok: false, code: "episode-unconfirmed" };
   }
   // A movie keeps the addon's index when its name gives no answer; a series is matched by episode instead.
@@ -241,15 +314,22 @@ export function pickEpisodeFile<T>(
     return { ok: true, file: pool.slice().sort((a, b) => fields.size(b) - fields.size(a))[0] };
   }
   // Absolute-numbered and single-episode releases name no season, so a lone video or
-  // an entirely unnumbered release still counts. An arbitrary unnumbered file inside
-  // a pack whose siblings name episodes is not evidence for this episode.
-  const numbered = videos.filter((f) => hasEpisodeEvidence(pathOf(f)));
-  const unnumberedRelease = videos.length === 1 || numbered.length === 0;
+  // an entirely unnumbered release still counts. A season-0 special may be ignored
+  // only when the candidate itself carries absolute-episode evidence; otherwise a
+  // sibling `Bonus.mkv` could borrow the special's exemption. An arbitrary unnumbered
+  // file inside a pack whose siblings name episodes is not evidence for this episode.
+  const numbered = videos.filter((f) => hasNumberedEpisodeEvidence(pathOf(f)));
+  const hasSpecial = videos.some((f) => isStandaloneSpecial(pathOf(f)));
+  const unnumberedReleaseFor = (file: T) => {
+    if (videos.length === 1) return true;
+    if (numbered.length > 0) return false;
+    return !hasSpecial || hasAbsoluteEpisodeEvidence(pathOf(file), effectiveHint.episode);
+  };
   const plausible = (f: T) => {
     const name = fields.name(f);
     const path = pathOf(f);
     return (
-      unnumberedRelease &&
+      unnumberedReleaseFor(f) &&
       fields.isVideo(name) &&
       !isRejectedEpisodeNotation(path) &&
       !namesOtherEpisode(path, effectiveHint.season, effectiveHint.episode)

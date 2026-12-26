@@ -46,7 +46,6 @@ const catalog06: Record<string, string> = {
   "Open manga details": "Apri i dettagli del manga",
   "Open on AniList": "Apri su AniList",
   "Open on IMDb": "Apri su IMDb",
-  "Open on Letterboxd": "Apri su Letterboxd",
   "Open on Trakt": "Apri su Trakt",
   "Open on computer": "Apri sul computer",
   "Open or close the episode panel.": "Apri o chiudi il pannello dell'episodio.",
@@ -622,7 +621,6 @@ const catalog06: Record<string, string> = {
   "Popular Manga": "Manga popolari",
   "Popular Movies": "Film popolari",
   "Popular Series": "Serie popolari",
-  "Popular This Week": "Popolari questa settimana",
   "Popular community addons ranked by the public directory's stars. Install anything else by URL on the Browse tab.":
     "Add-on della community più popolari, ordinati in base alle stelle della directory pubblica. Installa qualsiasi altro Add-on tramite URL nella scheda Esplora.",
   "Popular eBooks": "eBook popolari",
@@ -911,7 +909,6 @@ const catalog06: Record<string, string> = {
   "Rate on stremio-addons.net": "Valuta su stremio-addons.net",
   "Rate this": "Valuta questo contenuto",
   "Rate this build": "Valuta questa build",
-  "Rate this film": "Valuta questo film",
   "Rate this pack": "Valuta questo pacchetto",
   "Rate this theme": "Valuta questo tema",
   "Rate {count} stars": "Assegna {count} stelle",
@@ -1023,7 +1020,6 @@ const catalog06: Record<string, string> = {
     "I consigli sono temporaneamente non disponibili.",
   Recommended: "Consigliati",
   "Recommended eBooks": "eBook consigliati",
-  "Recommended for You": "Consigliati per te",
   "Recommended for you": "Consigliati per te",
   Reconfigure: "Riconfigura",
   Reconnecting: "Riconnessione",
@@ -1177,9 +1173,9 @@ const catalog06: Record<string, string> = {
   "Remove this folder and its {n} items? Files on your disk are not deleted.":
     "Rimuovere questa cartella e i suoi {n} elementi? I file sul disco non verranno eliminati.",
   "Remove this folder and its {n} items? Files on your disk are not deleted.#few":
-    "Rimuovere questa cartella e i suoi {n} elementi? I file sul disco non verranno eliminati.#few",
+    "Rimuovere questa cartella e i suoi {n} elementi? I file sul disco non verranno eliminati.",
   "Remove this folder and its {n} items? Files on your disk are not deleted.#one":
-    "Rimuovere questa cartella e il suo {n} elemento? I file sul disco non verranno eliminati.#one",
+    "Rimuovere questa cartella e il suo {n} elemento? I file sul disco non verranno eliminati.",
   "Remove your community photo": "Rimuovi la tua foto dalla community",
   "Remove {alias}": "Rimuovi {alias}",
   "Remove {font}": "Rimuovi {font}",
@@ -1189,9 +1185,9 @@ const catalog06: Record<string, string> = {
   "Remove {n} items from your library? Files on your disk are not deleted.":
     "Rimuovere {n} elementi dalla raccolta? I file sul disco non verranno eliminati.",
   "Remove {n} items from your library? Files on your disk are not deleted.#few":
-    "Rimuovere {n} elementi dalla raccolta? I file sul disco non verranno eliminati.#few",
+    "Rimuovere {n} elementi dalla raccolta? I file sul disco non verranno eliminati.",
   "Remove {n} items from your library? Files on your disk are not deleted.#one":
-    "Rimuovere {n} elemento dalla raccolta? I file sul disco non verranno eliminati.#one",
+    "Rimuovere {n} elemento dalla raccolta? I file sul disco non verranno eliminati.",
   "Remove {query}": "Rimuovi {query}",
   "Remove?": "Rimuovere?",
   Removed: "Rimosso",

@@ -57,6 +57,24 @@ const smartPicture: Record<string, string> = {
   "Running lighter": "Daha hafif çalışıyor",
   "With the mpv profile Maximum quality, Smart picture uses its own scalers and deband while it runs.":
     "mpv profili En yüksek kalite iken Akıllı görüntü, çalıştığı sürece kendi ölçekleyicilerini ve kendi bant giderme ayarını kullanır.",
+  "shaders.load.light": "Hafif",
+  "shaders.load.quality": "Kalite",
+  "shaders.load.heavy": "Ağır",
+  "shaders.strength.light": "Hafif",
+  "shaders.strength.balanced": "Dengeli",
+  "shaders.strength.max": "Maksimum",
+  "shaders.variant.light": "Hafif",
+  "High quality HDR to SDR tone and gamut mapping as a shader pipeline, for PQ (HDR10) sources. Use this instead of Harbor's built-in tone-mapping. Turn off the built-in HDR to SDR conversion first, it cannot run alongside this. Needs the gpu-next renderer, so it is reliable on Windows and unverified on macOS.":
+    "PQ (HDR10) kaynakları için gölgelendirici zinciri olarak yüksek kaliteli HDR'den SDR'ye ton ve renk gamı eşleme. Harbor'ın yerleşik ton eşlemesi yerine bunu kullanın. Önce yerleşik HDR'den SDR'ye dönüştürmeyi kapatın, bununla birlikte çalışamaz. gpu-next işleyicisini gerektirir; bu nedenle Windows'ta güvenilirdir, macOS'te doğrulanmamıştır.",
+  "Not verified on macOS yet. It needs the gpu-next renderer, which is reliable on Windows.":
+    "macOS'te henüz doğrulanmadı. Windows'ta güvenilir olan gpu-next işleyicisini gerektirir.",
+  "Shader files": "Gölgelendirici dosyaları",
+  "Downloaded and ready to use. Re-download to pick up a newer version from the author.":
+    "İndirildi ve kullanıma hazır. Yazarın daha yeni bir sürümünü almak için yeniden indirin.",
+  "Light on the graphics card.": "Ekran kartına hafif yük bindirir.",
+  "Moderate load on the graphics card.": "Ekran kartına orta düzeyde yük bindirir.",
+  "Heavy on the graphics card.": "Ekran kartına ağır yük bindirir.",
+  "Applies to live action when you play it.": "Canlı çekim oynatırken uygulanır.",
 };
 
 export default smartPicture;

@@ -1,8 +1,16 @@
-// The HDR choice "Automatic, match the display" (Windows).
 const hdrAuto: Record<string, string> = {
-  "Automatic, match the display": "自动，跟随显示器",
-  'Plays like "True HDR, embedded" while HDR is turned on in Windows for the display, and like "Tonemap to SDR" while it is off. Follows the display during playback too. With Line-free video mode on, HDR that is turned on in the middle of a video takes effect after you close the player and open it again.':
-    "当 Windows 中该显示器的 HDR 开启时，按“真 HDR，内嵌”播放；关闭时，按“色调映射为 SDR”播放。会自动切换，播放过程中也是如此。开启“无亮线视频模式”时，在视频播放中途开启的 HDR 会在关闭并重新打开播放器后生效。",
+  "Force SDR": "强制使用 SDR",
+  "mpv follows Windows HDR. When HDR is off, Harbor tone maps HDR video to SDR.":
+    "mpv 跟随 Windows 的 HDR 设置。关闭 HDR 时，Harbor 会将 HDR 视频的色调映射到 SDR。",
+  "Always tone map HDR video to SDR, even when Windows HDR is on.":
+    "始终将 HDR 视频的色调映射到 SDR，即使 Windows 已开启 HDR。",
+  "Video output": "视频输出",
+  Interop: "互操作接口",
+  "Pixel format": "像素格式",
+  "Source transfer": "源传递函数",
+  "HDR output": "HDR 输出",
+  "Output transfer": "输出传递函数",
+  "Playback stats": "播放统计",
 };
 
 export default hdrAuto;

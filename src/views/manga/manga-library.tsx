@@ -10,6 +10,7 @@ import { VirtualGrid } from "@/components/virtual-grid";
 import { useMangaContext } from "@/lib/use-manga-context";
 import { observeWithin } from "@/lib/visibility";
 import { useProxiedImageSrc } from "@/lib/remote-image-proxy";
+import { useView } from "@/lib/view";
 import { useOpenTitle } from "./use-open-title";
 
 type LibrarySection = "favorites" | "lists";
@@ -81,6 +82,7 @@ function FavCell({
 
 export function MangaLibrary({ scrollRef }: { scrollRef: React.RefObject<HTMLElement | null> }) {
   const t = useT();
+  const { topKind } = useView();
   const { open, missing } = useOpenTitle();
   const openRef = useRef(open);
   openRef.current = open;
@@ -221,6 +223,7 @@ export function MangaLibrary({ scrollRef }: { scrollRef: React.RefObject<HTMLEle
           <MyListsTab
             store={mangaLists}
             showSearch={false}
+            active={topKind === "manga"}
             emptyCopy={{
               title: t("Create your first manga list"),
               body: t("Group the manga you love. Reading now, backlog, all-time favorites."),

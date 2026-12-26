@@ -37,17 +37,18 @@ test("exact and alternate titles rank ahead of sequels, stable within ties", () 
   assert.equal(mangaSearchScore({ title: "進撃の巨人" }, "進撃の巨人"), 100);
   assert.equal(mangaSearchScore({ title: "Pokémon" }, "pokemon"), 100);
 });
-function apiHarness(providers) {
+function apiHarness(providers, active) {
   const zero = () => 0;
   return load("src/lib/manga/api.ts", {
     "./portable-title": {},
     "@/lib/storage-recovery": {},
     "./sources": {
-      activeMangaSourceId: () => "all",
+      activeMangaSourceId: () => active?.id ?? "all",
+      activeMangaProvider: () => active,
       ensureMangaSources: async () => {},
       aggregateSubProviders: () => providers,
     },
-    "./sources/aggregate": {},
+    "./sources/aggregate": { withProviderTag: (_provider, tag, run) => run(tag) },
     "./sources/suwayomi/source-events": { suwayomiSourcesRevision: zero },
     "./sources/suwayomi/source-order": { suwayomiSourceOrderRevision: zero },
     "./library-events": { mangaLibraryRevision: zero },
@@ -55,6 +56,31 @@ function apiHarness(providers) {
     "./model": {},
   });
 }
+test("one manga source shares the featured request with its streamed browse grid", async () => {
+  const calls = [];
+  const source = {
+    id: "catalog",
+    popular: async (offset, tag) => {
+      calls.push([offset, tag]);
+      return [{ id: String(offset), title: "Title" }];
+    },
+  };
+  const api = apiHarness([source], source);
+  const chunks = [];
+  const [featured, grid] = await Promise.all([
+    api.popularManga(),
+    api.popularMangaStream(0, undefined, (chunk) => chunks.push(chunk)),
+  ]);
+  assert.equal(featured, grid);
+  assert.deepEqual(chunks, [grid]);
+  await api.popularMangaStream(48, undefined, () => {});
+  await api.popularMangaStream(0, "genre", () => {});
+  assert.deepEqual(calls, [
+    [0, undefined],
+    [48, undefined],
+    [0, "genre"],
+  ]);
+});
 test("combined browse streams extension results, coalesces requests and replays cached results", async () => {
   let runs = 0,
     release;

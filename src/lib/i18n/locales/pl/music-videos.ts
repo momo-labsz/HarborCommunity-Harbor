@@ -21,5 +21,7 @@ const musicVideos: Record<string, string> = {
     "YouTube wymaga weryfikacji w przeglądarce. Spróbuj później lub otwórz film w YouTube.",
   "music.videos.restricted":
     "YouTube ogranicza liczbę żądań lub wymaga weryfikacji w przeglądarce. Spróbuj później.",
+  "music.videos.expand": "Rozwiń miniodtwarzacz",
+  "music.videos.collapse": "Zwiń miniodtwarzacz",
 };
 export default musicVideos;

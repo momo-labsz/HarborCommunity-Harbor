@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { emit, listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Maximize, Maximize2, Pause, Play, Settings2, Volume2, VolumeX, X } from "lucide-react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -194,8 +194,9 @@ export function VideoPipApp() {
   const stop = useCallback(() => {
     void leaveFullscreen()
       .then(async () => {
+        // Harbor has the player: it keeps the place and stops the film.
+        await emit("pip://detached-stop");
         await invoke("pip_window_exit");
-        await invoke("mpv_command", { cmd: ["stop"] });
       })
       .catch(() => media.setError(true));
   }, [leaveFullscreen, media.setError]);

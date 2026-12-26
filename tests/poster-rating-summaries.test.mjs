@@ -130,6 +130,87 @@ test("account switches discard queued and late old-account poster summaries", as
     ["new"],
   );
 });
+test("faces that share a line take no room until a friend has rated, and stay observed", async () => {
+  const dom = new JSDOM('<div id="root"></div>', { pretendToBeVisual: true });
+  Object.assign(globalThis, {
+    window: dom.window,
+    document: dom.window.document,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  });
+  let summary;
+  const watched = [],
+    queued = [],
+    sizes = [];
+  const { PosterFriendRatings } = load("../src/components/ratings/poster-friend-ratings.tsx", {
+    react: React,
+    "react/jsx-runtime": jsx,
+    "@/lib/theme-auth": { currentAuthor: () => author, subscribeAuthor: () => () => {} },
+    "@/lib/ratings/types": { inferRatingMediaType: () => "movie" },
+    "@/lib/social/friend-review-index": { useTitleHoverSummary: () => summary },
+    "@/lib/social/poster-rating-summaries": {
+      queuePosterRatingSummary: (...args) => {
+        queued.push(args);
+        return () => {};
+      },
+    },
+    "@/lib/visibility": {
+      observeWithin: (element, _margin, callback) => {
+        watched.push({ element, callback });
+        return () => {};
+      },
+    },
+    "@/lib/i18n": { useT: () => (text) => text },
+    "@/views/profile/profile-bits": {
+      Avatar: ({ size }) => {
+        sizes.push(size);
+        return React.createElement("img", { alt: "" });
+      },
+    },
+    "./friend-review-badges": {
+      friendBadgePlan: (marks) => ({ shown: marks, extra: 0, total: marks.length }),
+    },
+  });
+  const author = { id: "a" };
+  const root = createRoot(document.getElementById("root"));
+  const render = () =>
+    React.act(async () =>
+      root.render(
+        React.createElement(PosterFriendRatings, {
+          metaId: "title",
+          kind: "movie",
+          inline: { face: 16, height: 16.5, marginTop: 6 },
+        }),
+      ),
+    );
+  try {
+    await render();
+    const box = document.querySelector("[data-poster-friend-ratings]");
+    // Out of the flow, yet a real box: an observer never reports display none or contents.
+    assert.match(box.className, /(^| )absolute( |$)/);
+    assert.match(box.className, /(^| )h-px( |$)/);
+    assert.doesNotMatch(box.className, /(^| )(hidden|contents|invisible)( |$)/);
+    assert.equal(box.style.height, "");
+    assert.equal(box.style.marginTop, "");
+    assert.equal(box.childElementCount, 0);
+    assert.equal(watched.length, 1);
+    assert.equal(watched[0].element === box, true);
+    await React.act(async () => watched[0].callback({ isIntersecting: true }));
+    assert.deepEqual(queued, [["movie", "title"]]);
+    summary = { friends: [{ handle: "one" }, { handle: "two" }], community: [] };
+    await render();
+    // The same element now holds the faces at the line's end; it is not observed anew.
+    assert.equal(document.querySelector("[data-poster-friend-ratings]") === box, true);
+    assert.equal(watched.length, 1);
+    assert.doesNotMatch(box.className, /(^| )absolute( |$)/);
+    assert.match(box.className, /(^| )ms-auto( |$)/);
+    assert.equal(box.style.height, "16.5px");
+    assert.equal(box.style.marginTop, "6px");
+    assert.deepEqual(sizes, [16, 16]);
+  } finally {
+    await React.act(async () => root.unmount());
+    dom.window.close();
+  }
+});
 test("poster badge loads only while visible and displays only friends, with full count and no outside score or icon", async () => {
   const dom = new JSDOM('<div id="root"></div>', { pretendToBeVisual: true });
   Object.assign(globalThis, {

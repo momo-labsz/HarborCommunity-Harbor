@@ -5,6 +5,7 @@ import type { ProfileSummary } from "@/views/profile/profile-types";
 import type { CSSProperties } from "react";
 import type { ProfileCardAppearance } from "./profile-card-appearance-types";
 import { publishProfileCardSummary } from "./profile-card-summary";
+import { ownProfileWriteStart } from "./own-profile-sink";
 import { removeBanner } from "./banner";
 
 // Colors are scoped to cards. The uploaded background is shared with the profile banner.
@@ -159,6 +160,7 @@ export function saveCardAppearance(input: CardAppearancePatch): Promise<ProfileS
   if (input.cardTo !== undefined) body.cardTo = input.cardTo;
   for (const key of ["cardNameColor", "cardHandleColor", "cardBioColor", "cardTextColor"] as const)
     if (input[key] !== undefined) body[key] = input[key];
+  const started = ownProfileWriteStart();
   return socialPatch<ProfileSummary>("/social/me/profile", body)
     .then((summary) => {
       const look = summary.profileCard;
@@ -180,7 +182,7 @@ export function saveCardAppearance(input: CardAppearancePatch): Promise<ProfileS
         throw new Error(
           "Card appearance requires the latest backend deployment. Your changes have not been saved.",
         );
-      publishProfileCardSummary(summary);
+      publishProfileCardSummary(summary, started);
       return summary;
     })
     .catch((error: unknown) => {
@@ -195,7 +197,11 @@ export function saveCardAppearance(input: CardAppearancePatch): Promise<ProfileS
     });
 }
 
-function unwrap(r: Response, isCurrent: () => boolean): Promise<ProfileSummary> {
+function unwrap(
+  r: Response,
+  isCurrent: () => boolean,
+  started: ReturnType<typeof ownProfileWriteStart>,
+): Promise<ProfileSummary> {
   return r
     .json()
     .catch(() => ({}))
@@ -203,7 +209,7 @@ function unwrap(r: Response, isCurrent: () => boolean): Promise<ProfileSummary> 
       if (!isCurrent()) throw new Error("Account changed");
       if (!r.ok) throw new Error(cardUploadError(d.error));
       const summary = d as ProfileSummary;
-      publishProfileCardSummary(summary);
+      publishProfileCardSummary(summary, started);
       return summary;
     });
 }
@@ -237,27 +243,29 @@ export async function uploadCardBackground(file: File): Promise<ProfileSummary> 
   if (file.size > CARD_MAX_BYTES) throw new Error(cardUploadError("too_large"));
   const fd = new FormData();
   fd.append("card", file, file.name || "card");
+  const started = ownProfileWriteStart();
   const r = await fetch(`${API}/social/profile/card-background`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}` },
     body: fd,
   });
-  return unwrap(r, isCurrent);
+  return unwrap(r, isCurrent, started);
 }
 
 export async function removeCardBackground(): Promise<ProfileSummary> {
   const isCurrent = captureSessionScope();
   const token = authToken();
   if (!token) throw new Error("Sign in first.");
+  const started = ownProfileWriteStart();
   const r = await fetch(`${API}/social/profile/card-background/remove`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}` },
   });
-  const summary = await unwrap(r, isCurrent);
+  const summary = await unwrap(r, isCurrent, started);
   if (summary.bannerUrl) {
     const next = await removeBanner();
     if (!isCurrent()) throw new Error("Account changed");
-    publishProfileCardSummary(next);
+    publishProfileCardSummary(next, started);
     return next;
   }
   return summary;

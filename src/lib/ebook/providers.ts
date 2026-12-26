@@ -1,3 +1,4 @@
+import { adultContentHidden } from "@/lib/addons-store/adult-filter";
 import { loadEBookExtensions, installedEBookPlugins, subscribeEBookExtensions } from "./extensions";
 import {
   dedupeEBooks,
@@ -866,6 +867,7 @@ function htmlProvider(
 
 async function providers(background = false): Promise<Provider[]> {
   await (extensionsReady ??= loadEBookExtensions());
+  const hideAdult = adultContentHidden();
   return [
     ...listEBookSources()
       .filter((source) => source.kind === "local")
@@ -880,7 +882,7 @@ async function providers(background = false): Promise<Provider[]> {
       .filter((source) => source.kind === "gutendex")
       .map((source) => gutendexProvider(source, background)),
     ...installedEBookPlugins()
-      .filter((plugin) => plugin.enabled)
+      .filter((plugin) => plugin.enabled && !(hideAdult && plugin.nsfw))
       .map((plugin) => pluginProvider(plugin, background)),
   ];
 }
@@ -906,6 +908,8 @@ export type EBookPage = {
 export type EBookLoadEvents = {
   onSource?: (items: EBook[]) => void;
   onMetadata?: (items: EBook[]) => void;
+  /** A source failed, so what it has is missing from the page. */
+  onUnanswered?: () => void;
 };
 
 async function sourceDetail(route: string, background = false): Promise<EBook | null> {
@@ -1037,7 +1041,10 @@ export async function loadSourceEBookPage(
         query
           ? timedProviderSearch(provider, query, offset, tagId, options.signal)
           : provider.popular(offset, tagId)
-      ).catch(() => []);
+      ).catch(() => {
+        events?.onUnanswered?.();
+        return [];
+      });
       events?.onSource?.(mergeEBookMetadata(items, []));
       const enriched = query
         ? provider.enrich
@@ -1149,11 +1156,12 @@ export async function searchSourceEBooks(
   query: string,
   providerId?: string,
   offset = 0,
+  events?: EBookLoadEvents,
 ): Promise<EBook[]> {
   const cursor = Object.fromEntries(
     selectedProviders(await providers(), providerId).map((provider) => [provider.id, offset]),
   );
-  return (await loadSourceEBookPage(query, providerId, cursor)).enriched;
+  return (await loadSourceEBookPage(query, providerId, cursor, events)).enriched;
 }
 
 export function invalidateSourceEBookDetail(route: string): void {

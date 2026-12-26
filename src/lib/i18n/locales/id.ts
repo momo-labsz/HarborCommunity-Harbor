@@ -1,9 +1,27 @@
+import discoverWords from "./id/discover-words";
+import playerWords from "./id/player-words";
+import pickerWords from "./id/picker-words";
+import sourceFailure from "./id/source-failure";
+import interfaceFill from "./id/interface-fill";
+import interfaceFill2 from "./id/interface-fill-2";
+import accountSync from "./id/account-sync";
+import letterboxd from "./id/letterboxd";
+import profilePrivacy from "./id/profile-privacy";
 import readerTools from "./id/reader-tools";
 import seekSteps from "./id/seek-steps";
+import searchShortcuts from "./id/search-shortcuts";
+import torboxLibrary from "./id/torbox-library";
+import noSources from "./id/no-sources";
+import libraryDetails from "./id/library-details";
 import episodeHeatmap from "./id/episode-heatmap";
+import screensaver from "./id/screensaver";
 import reviews from "./id/reviews";
+import personWords from "./id/person-words";
+import simklRemoval from "./id/simkl-removal";
+import listRemoval from "./id/list-removal";
 import playOrders from "./id/play-orders";
 import pickerModern from "./id/picker-modern";
+import androidConnect from "./id/android-connect";
 import hdrAuto from "./id/hdr-auto";
 import gameRomLibrary from "./id/game-rom-library";
 import gameNotes from "./id/game-notes";
@@ -122,6 +140,11 @@ const id: Record<string, string> = {
     "Batas usia dan keterangan konten saat pemutaran dimulai.",
   ...gameCommunity,
   ...episodeHeatmap,
+  ...searchShortcuts,
+  ...torboxLibrary,
+  ...noSources,
+  ...libraryDetails,
+  ...screensaver,
   ...torrentDialog,
   "nav.games": "Game",
   "games.explore": "Jelajahi",
@@ -389,7 +412,11 @@ const id: Record<string, string> = {
   ...playOrders,
   ...pickerModern,
   ...hdrAuto,
+  ...androidConnect,
   ...reviews,
+  ...personWords,
+  ...simklRemoval,
+  ...listRemoval,
   ...queueBasket,
   ...smartPicture,
   ...liveWeb,
@@ -450,9 +477,22 @@ const id: Record<string, string> = {
     "Refract tidak dapat mengonfirmasi perubahan daftar tontonan. Coba lagi.",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...themeHarbor,
+  ...discoverWords,
+  ...playerWords,
+  ...pickerWords,
+  ...awardWords,
+  ...sourceFailure,
+  ...profilePrivacy,
+  ...letterboxd,
+  ...accountSync,
+  ...interfaceFill,
+  ...interfaceFill2,
 };
 
 export default id;
 import videoCast from "./id/video-cast";
 import castStudio from "./id/cast-studio";
 import externalAudio from "./id/external-audio";
+import themeHarbor from "./id/theme-harbor";
+import awardWords from "./id/award-words";

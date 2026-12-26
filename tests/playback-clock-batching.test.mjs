@@ -12,7 +12,7 @@ function harness() {
   ).outputText;
   const api = {};
   new Function("require", "exports", "setTimeout", "clearTimeout", code)(
-    () => ({}),
+    () => ({ useSyncExternalStore: (subscribe, snapshot) => ({ subscribe, snapshot }) }),
     api,
     (cb, ms) => {
       assert.equal(ms, 100);
@@ -98,4 +98,22 @@ test("end prompt completion captures the outgoing clock without faking playback 
   off();
   h.api.requestPlaybackCompletion(1000);
   assert.equal(events.length, 1);
+});
+
+test("time labels keep full seek precision and only change at their own second boundaries", () => {
+  const { api, flush, timers } = harness();
+  const elapsed = api.usePlaybackSample(true, Math.floor);
+  const remaining = api.usePlaybackSample(true, (pos) => Math.floor(30.5 - pos));
+  const hidden = api.usePlaybackSample(false, Math.floor);
+  const offHidden = hidden.subscribe(() => assert.fail("hidden clock notified"));
+  api.setPlaybackClock(5.3, 7);
+  assert.equal(timers.size, 0);
+  const off = elapsed.subscribe(() => {});
+  assert.deepEqual([elapsed.snapshot(), remaining.snapshot()], [5, 25]);
+  api.setPlaybackClock(5.8, 8);
+  flush();
+  assert.deepEqual([elapsed.snapshot(), remaining.snapshot()], [5, 24]);
+  assert.equal(api.getPlaybackPosition(), 5.8);
+  off();
+  offHidden();
 });

@@ -111,6 +111,7 @@ function environment() {
     document,
     window,
     pool,
+    searchOpen: false,
     assignSource() {
       for (const [id, timer] of [...timers]) {
         if (timer.delay !== 120) continue;
@@ -160,6 +161,7 @@ function renderer(env, createRender = (_react, useTrailerVideo) => useTrailerVid
     (name) => {
       if (name === "react") return react;
       if (name === "@/lib/trailer-video") return env.pool;
+      if (name === "@/lib/search-context") return { useSearchOpen: () => env.searchOpen };
       throw new Error("Unexpected import: " + name);
     },
     env.document,
@@ -392,6 +394,20 @@ test("a late playback rejection is ignored after pausing the same owner", async 
   assert.equal(node.muted, false);
   assert.equal(node.paused, true);
   assert.equal(node.plays, 1);
+});
+
+test("a trailer stands still behind the open search and goes on where it was", () => {
+  const env = environment();
+  const view = renderer(env);
+  const { node } = start(env, view);
+  node.currentTime = 7;
+  env.searchOpen = true;
+  assert.equal(view.render(defaults).ready, true, "its picture stays");
+  assert.equal(node.paused, true);
+  env.searchOpen = false;
+  view.render(defaults);
+  assert.equal(node.paused, false);
+  assert.equal(node.currentTime, 7);
 });
 
 test("scroll volume updates do not restart playback", () => {

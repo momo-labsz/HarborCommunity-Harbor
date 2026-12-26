@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useSettings } from "@/lib/settings";
 
-export type AutoScrollTarget = { episode: number; id?: number | null; first: boolean } | null;
+export type AutoScrollTarget = {
+  episode: number;
+  id?: number | null;
+  /** Set where one list holds several seasons, whose episode numbers repeat. */
+  season?: number;
+  first: boolean;
+} | null;
 
 type Target = NonNullable<AutoScrollTarget>;
 
@@ -12,6 +18,10 @@ const HOLD_MS = 15_000;
 let pin: { scope: string; root: HTMLElement; until: number } | null = null;
 
 function findEpisode(root: HTMLElement, t: Target): HTMLElement | null {
+  if (t.season != null)
+    return root.querySelector<HTMLElement>(
+      `[data-heatmap-season="${t.season}"][data-heatmap-episode="${t.episode}"]`,
+    );
   const byId = t.id != null ? root.querySelector<HTMLElement>(`[data-epid="${t.id}"]`) : null;
   return byId ?? root.querySelector<HTMLElement>(`[data-ep="${t.episode}"]`);
 }
@@ -143,7 +153,13 @@ export function useEpisodeAutoScroll({
       }
       return;
     }
-    if (!fresh && hold && hold.target.episode === target.episode && hold.target.id === target.id)
+    const held = hold?.target;
+    if (
+      !fresh &&
+      held?.episode === target.episode &&
+      held.season === target.season &&
+      held.id === target.id
+    )
       return;
     doneRef.current = key;
     pickedRef.current = false;

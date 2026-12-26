@@ -1,3 +1,4 @@
+import { Facts } from "@/components/facts";
 import { portableMangaInfo } from "@/lib/manga/portable-title";
 import { useEffect, useState, type ReactNode } from "react";
 import mangaUpdatesLogo from "@/assets/mangaupdates.png";
@@ -303,7 +304,7 @@ export function MangaUpdatesSection({
           >
             <div className="flex min-w-0 flex-col gap-3">
               {(rating != null || summaryBits.length > 0) && (
-                <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+                <Facts gap={6} baseline className="gap-y-1">
                   {rating != null && (
                     <span className="inline-flex items-baseline gap-1.5">
                       <Star size={15} className="translate-y-0.5 text-accent" fill="currentColor" />
@@ -313,15 +314,12 @@ export function MangaUpdatesSection({
                       <span className="text-[12px] text-ink-subtle">/ 10</span>
                     </span>
                   )}
-                  {rating != null && summaryBits.length > 0 && (
-                    <span className="text-ink-subtle/40">·</span>
-                  )}
-                  {summaryBits.length > 0 && (
-                    <span className="text-[13.5px] text-ink-muted">
-                      {summaryBits.join("  ·  ")}
+                  {summaryBits.map((bit) => (
+                    <span key={bit} className="text-[13.5px] text-ink-muted">
+                      {bit}
                     </span>
-                  )}
-                </div>
+                  ))}
+                </Facts>
               )}
               {ratingMeta && <span className="text-[12px] text-ink-subtle">{ratingMeta}</span>}
               {info.genres.length > 0 && (

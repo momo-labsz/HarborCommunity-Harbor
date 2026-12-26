@@ -168,7 +168,7 @@ pub async fn speech_intervals_reference(
         start_sec,
         len_sec,
         &vad::VadConfig::default(),
-        vad::Backend::Heuristic,
+        vad::Backend::Silero,
         map_spec,
     )
     .await

@@ -1,7 +1,7 @@
 import { malRequest } from "@/lib/mal/client";
 import { getSession, isAuthenticated } from "@/lib/mal/session";
 import { isConfidentTitleMatch } from "@/lib/manga-match";
-import { stripColorTag } from "@/lib/manga/title";
+import { mangaSearchTitle, stripColorTag } from "@/lib/manga/title";
 import type { MangaCandidate, MangaPushOptions } from "./sync";
 import type { MangaPushOutcome } from "./tracking-anilist";
 
@@ -28,31 +28,49 @@ type MalSearchNode = {
 export async function searchMalMangaEntries(title: string): Promise<MangaCandidate[]> {
   const q = stripColorTag(title).trim();
   if (q.length < 3) return [];
-  const fields = "id,title,title_english,main_picture,num_chapters,media_type,mean,start_date";
-  const path = `/manga?q=${encodeURIComponent(q.slice(0, 64))}&limit=10&fields=${fields}`;
-  const data = await malRequest<{ data: { node: MalSearchNode }[] }>(path);
-  if (!data?.data) return [];
-  const TYPE_LABEL: Record<string, string> = {
-    manga: "Manga",
-    novel: "Novel",
-    one_shot: "One-shot",
-    doujinshi: "Doujinshi",
-    manhwa: "Manhwa",
-    manhua: "Manhua",
-    oel: "OEL",
+  const search = async (query: string): Promise<MangaCandidate[]> => {
+    const fields = "id,title,title_english,main_picture,num_chapters,media_type,mean,start_date";
+    const path = `/manga?q=${encodeURIComponent(query.slice(0, 64))}&limit=10&fields=${fields}`;
+    const data = await malRequest<{ data: { node: MalSearchNode }[] }>(path);
+    if (!data?.data) return [];
+    const TYPE_LABEL: Record<string, string> = {
+      manga: "Manga",
+      novel: "Novel",
+      one_shot: "One-shot",
+      doujinshi: "Doujinshi",
+      manhwa: "Manhwa",
+      manhua: "Manhua",
+      oel: "OEL",
+    };
+    return data.data
+      .map(({ node }) => ({
+        id: String(node.id),
+        title: node.title,
+        cover: node.main_picture?.medium ?? node.main_picture?.large,
+        chapters: node.num_chapters,
+        type: TYPE_LABEL[node.media_type ?? ""],
+        score: node.mean ?? null,
+        releaseDate: node.start_date ?? undefined,
+        altTitles: [node.title_english].filter((t): t is string => !!t),
+      }))
+      .filter((c) => !!c.title && !!c.id);
   };
-  return data.data
-    .map(({ node }) => ({
-      id: String(node.id),
-      title: node.title,
-      cover: node.main_picture?.medium ?? node.main_picture?.large,
-      chapters: node.num_chapters,
-      type: TYPE_LABEL[node.media_type ?? ""],
-      score: node.mean ?? null,
-      releaseDate: node.start_date ?? undefined,
-      altTitles: [node.title_english].filter((t): t is string => !!t),
-    }))
-    .filter((c) => !!c.title && !!c.id);
+  const hits = await search(q);
+  const normalized = mangaSearchTitle(title);
+  if (
+    normalized === q ||
+    normalized.length < 3 ||
+    hits.some((h) => isConfidentTitleMatch(title, h.title, h.altTitles))
+  ) {
+    return hits;
+  }
+  try {
+    const more = await search(normalized);
+    const seen = new Set(hits.map((c) => c.id));
+    return [...hits, ...more.filter((c) => !seen.has(c.id))];
+  } catch {
+    return hits;
+  }
 }
 
 export async function pushMalManga(

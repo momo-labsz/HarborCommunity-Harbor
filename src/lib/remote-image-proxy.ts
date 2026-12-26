@@ -295,6 +295,18 @@ function proxyImage(
   return p;
 }
 
+/** Fetches a picture through Rust for code that needs its pixels, when the host does not let the
+ *  page read them. Call `release` once the picture has been decoded. */
+export async function nativeImage(
+  url: string,
+  thumbWidthPx?: number,
+): Promise<{ src: string; release: () => void } | null> {
+  if (!isTauri) return null;
+  const image = await proxyImage(url, thumbWidthPx);
+  if (!image || typeof image === "string") return image ? { src: image, release() {} } : null;
+  return image.retired ? null : { src: image.src, release: blobCache.retain(image) };
+}
+
 const cacheKeyFor = (url: string, thumbWidthPx?: number): string =>
   `${thumbWidthPx ?? 0}\n${suwayomiAuthFor(url) ?? ""}\n${url}`;
 

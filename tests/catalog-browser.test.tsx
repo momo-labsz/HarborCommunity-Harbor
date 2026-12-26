@@ -45,6 +45,7 @@ test("catalog browsing preserves genre selection and pagination and resets on ca
     "lucide-react": { ChevronDown: () => <svg /> },
     "@/components/icons/search-icon": { Search: () => <svg /> },
     "@/lib/i18n": { useT: () => (key: string) => key },
+    "@/lib/use-list-dismiss": { useListDismiss: () => {} },
     "@/lib/session-state": {
       useSessionState: (_key: string, initial: unknown) => React.useState(initial),
     },
@@ -149,10 +150,16 @@ test("a catalog shelf shares in-flight pagination and advances past duplicate pr
     page: number;
     offset?: number;
     resolve: (entries: { id: string }[]) => void;
+    reject: () => void;
   }> = [];
   const { CatalogShelf } = loadCatalogComponent("catalog-shelf.tsx", {
     react: React,
     "react/jsx-runtime": jsx,
+    "../anime/anime-row-status": {
+      AnimeRowStatus: ({ onRetry }: { onRetry: () => void }) => (
+        <button data-retry onClick={onRetry} />
+      ),
+    },
     "@/components/feed-shelf": {
       FeedShelf: ({ items, onEndReached }: any) => (
         <button onClick={onEndReached}>
@@ -163,10 +170,13 @@ test("a catalog shelf shares in-flight pagination and advances past duplicate pr
     "@/lib/anime-hide": { useHideAnimeMetas: (items: unknown) => items },
     "@/lib/view": { useView: () => ({ openGrid: () => {} }) },
     "@/lib/i18n": { useT: () => (key: string) => key },
+    "@/lib/use-list-dismiss": { useListDismiss: () => {} },
     "@/lib/catalog-browse": {
       catalogTypeLabelKey: () => "Movies",
       browseFetcher: () => (page: number, offset?: number) =>
-        new Promise<{ id: string }[]>((resolve) => requests.push({ page, offset, resolve })),
+        new Promise<{ id: string }[]>((resolve, reject) =>
+          requests.push({ page, offset, resolve, reject }),
+        ),
     },
   });
   const catalog: BrowseCatalog = {
@@ -222,6 +232,26 @@ test("a catalog shelf shares in-flight pagination and advances past duplicate pr
     await resolvePage(3, ["stale"]);
     await resolvePage(4, ["fresh"]);
     assert.equal(document.querySelector("button")?.textContent, "fresh");
+
+    const retry = () => document.querySelector<HTMLButtonElement>("[data-retry]")?.click();
+    await React.act(clickEnd);
+    await React.act(async () => requests[5].reject());
+    assert.equal(document.querySelector("button")?.textContent, "fresh");
+    await React.act(clickEnd);
+    assert.equal(requests.length, 6);
+    await React.act(retry);
+    assert.equal(requests[6].offset, 1);
+    await resolvePage(6, ["more"]);
+    assert.equal(document.querySelector("button")?.textContent, "fresh,more");
+
+    await React.act(() => root.render(<CatalogShelf catalog={{ ...catalog, key: "failed" }} />));
+    await React.act(() => intersect?.());
+    await React.act(async () => requests[7].reject());
+    assert.ok(document.querySelector("[data-retry]"));
+    await React.act(retry);
+    assert.equal(requests[8].page, 1);
+    await resolvePage(8, []);
+    assert.equal(document.querySelector("button"), null);
   } finally {
     await React.act(() => root.unmount());
     globalThis.IntersectionObserver = previousObserver;

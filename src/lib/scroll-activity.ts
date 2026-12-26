@@ -1,3 +1,5 @@
+import { isTvBuild } from "@/lib/platform";
+
 /**
  * Marks active scrolling on <html> so CSS can hold back work that cannot be seen
  * while content moves: the 300ms poster fade and the skeleton shimmer. Every
@@ -14,6 +16,19 @@ const SCROLL_IDLE_MS = 160;
 let timer: number | undefined;
 let gesture = false;
 const afterScroll = new Set<() => void>();
+
+// A new TV scrollport starts at zero. Reading scrollTop, even in a
+// resize callback, can flush other observers' writes across the whole page.
+type PagePosition = "initial" | "moved";
+const positions = new WeakMap<HTMLElement, PagePosition>();
+
+export function pagePosition(page: HTMLElement) {
+  return positions.get(page);
+}
+
+export function notePagePosition(page: HTMLElement, position: PagePosition) {
+  if (positions.get(page) !== "moved") positions.set(page, position);
+}
 
 /** Content moves, through a gesture or because a page puts its saved position back. */
 export function isPageMoving(): boolean {
@@ -48,13 +63,20 @@ function flushAfterScroll(): void {
 export function noteScrollActivity(byUser = true): void {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
-  if (!root.hasAttribute("data-scrolling")) root.setAttribute("data-scrolling", "");
+  // On LG the root selector restyles hundreds of already decoded posters
+  // on both edges of a gesture. Keep the queue independent of that CSS.
+  const webOS = isTvBuild();
+  if (!webOS && !root.hasAttribute("data-scrolling")) root.setAttribute("data-scrolling", "");
   if (timer !== undefined) window.clearTimeout(timer);
   if (byUser) gesture = true;
-  timer = window.setTimeout(() => {
-    timer = undefined;
-    gesture = false;
-    root.removeAttribute("data-scrolling");
-    flushAfterScroll();
-  }, SCROLL_IDLE_MS);
+  // Avoid flushing optional updates between LG remote taps.
+  timer = window.setTimeout(
+    () => {
+      timer = undefined;
+      gesture = false;
+      if (!webOS) root.removeAttribute("data-scrolling");
+      flushAfterScroll();
+    },
+    webOS ? 450 : SCROLL_IDLE_MS,
+  );
 }

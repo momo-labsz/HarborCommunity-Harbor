@@ -491,7 +491,7 @@ export function MusicSourcePicker({
       closing={closing}
       onDismiss={close}
       width={560}
-      backdropClassName="music-source-modal"
+      backdropClassName="music-source-modal bg-black/50"
       labelledBy="music-source-title"
     >
       {content}

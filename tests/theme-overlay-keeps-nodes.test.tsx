@@ -7,6 +7,7 @@ import * as jsxRuntime from "react/jsx-runtime";
 import { createRoot } from "react-dom/client";
 import ts from "typescript";
 import "./_localstorage-stub.ts";
+import * as dockedNavigation from "../src/lib/player/docked-navigation.ts";
 import * as themeJsConsent from "../src/lib/theme-js-consent.ts";
 
 function load(file: string, dependencies: Record<string, unknown>) {
@@ -57,7 +58,9 @@ async function fixture(looks: Look[]) {
     react: React,
     "react/jsx-runtime": jsxRuntime,
     "@/lib/settings": { useSettings: () => ({ settings: state.settings }) },
+    "@/lib/theme-phone": { themeCodeForPhone: (code: unknown) => code },
     "@/lib/theme": { getThemeById: (id: string) => looks.find((look) => look.id === id) ?? null },
+    "@/lib/player/docked-navigation": dockedNavigation,
     "@/lib/view": { useView: () => ({ player: state.player, topKind: state.topKind }) },
     "@/lib/theme-scan": { scanTheme: () => ({ verdict: "ok", findings: [] }) },
     "@/lib/custom-themes": {
@@ -131,6 +134,16 @@ test("a look's own HTML is kept while the shell re-renders", async () => {
     assert.ok(home.hasAttribute("data-set-by-the-look"), "state the look put on it must survive");
     home.click();
     assert.equal(clicks, 1, "a listener the look attached must survive");
+  } finally {
+    await f.close();
+  }
+});
+
+test("a look's own menu can be reached with a remote or a screen reader", async () => {
+  const f = await fixture([rail()]);
+  try {
+    const home = f.overlay().querySelector('[data-harbor-nav="home"]')!;
+    assert.equal(home.closest('[aria-hidden="true"], [inert]'), null);
   } finally {
     await f.close();
   }
@@ -221,7 +234,7 @@ test("a look's script finds the mark when it starts", async () => {
   }
 });
 
-test("the overlay is hidden, not rebuilt, while the player is open", async () => {
+test("the overlay is hidden, not rebuilt, while a film fills Harbor", async () => {
   const f = await fixture([rail()]);
   try {
     const node = f.overlay().firstElementChild;
@@ -229,10 +242,12 @@ test("the overlay is hidden, not rebuilt, while the player is open", async () =>
     await f.render();
     assert.ok(f.overlay().classList.contains("hidden"));
     assert.equal(f.overlay().firstElementChild, node);
-    f.state.player = null;
-    await f.render();
-    assert.ok(!f.overlay().classList.contains("hidden"));
-    assert.equal(f.overlay().firstElementChild, node);
+    for (const player of [{ meta: { id: "tt0000001" }, pipDocked: true }, null]) {
+      f.state.player = player;
+      await f.render();
+      assert.ok(!f.overlay().classList.contains("hidden"));
+      assert.equal(f.overlay().firstElementChild, node);
+    }
   } finally {
     await f.close();
   }

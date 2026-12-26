@@ -75,6 +75,17 @@ export function stripColorTag(title: string): string {
   return stripped || title;
 }
 
+/** Search query for tracker/API lookups: color/edition tags, commas and
+ *  typographic apostrophes are normalized so they cannot make AniList's search
+ *  miss. The stored and displayed title is never rewritten. */
+export function mangaSearchTitle(title: string): string {
+  return stripColorTag(title)
+    .replace(/[\u2018\u2019\u02bc\u2032]/g, "'")
+    .replace(/[,;]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 /** Script-agnostic title key: color tag removed, case-folded, punctuation and
  *  spacing dropped while keeping every letter/number (any alphabet). */
 export function mangaTitleKey(title: string): string {

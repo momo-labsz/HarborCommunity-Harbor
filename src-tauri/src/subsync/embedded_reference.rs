@@ -69,7 +69,7 @@ pub async fn subsync_embedded_reference(
         return Err("reference-invalid-request".into());
     }
     let ffmpeg = crate::transcode::locate_ffmpeg().ok_or("ffmpeg-unavailable")?;
-    let (user_agent, _) = crate::mpv::stream_http_options(&headers);
+    let (user_agent, _) = crate::stream_headers::stream_http_options(&headers);
     let hdrs = headers.unwrap_or_default();
     let remote = source.starts_with("http://") || source.starts_with("https://");
     let map_spec = format!("0:s:{stream_index}");

@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, useRef } from "react";
 import { EpisodePanel } from "@/components/player/episode-panel";
 import { ResumePrompt } from "@/components/player/resume-prompt";
 import type { Meta } from "@/lib/cinemeta";
@@ -78,10 +78,12 @@ export const PanelsLayer = memo(function PanelsLayer({
   onPickAnother: () => void;
 }) {
   const t = useT();
+  const upNextRef = useRef<HTMLButtonElement>(null);
   return (
     <>
       {!tenFoot && (
         <button
+          ref={upNextRef}
           onClick={onOpenEpisodePanel}
           aria-label={t("Up next")}
           tabIndex={upNextButtonVisible ? 0 : -1}
@@ -119,6 +121,9 @@ export const PanelsLayer = memo(function PanelsLayer({
           engine={engine}
           open={episodePanelOpen && !episodesHidden}
           onClose={onCloseEpisodePanel}
+          onOpen={onOpenEpisodePanel}
+          handleRef={upNextRef}
+          handleVisible={upNextButtonVisible && !tenFoot}
           meta={meta}
           queueSessionAvailable={queueSessionAvailable}
           queuePlaybackEnabled={queuePlaybackEnabled}
@@ -148,7 +153,9 @@ export const PanelsLayer = memo(function PanelsLayer({
       )}
 
       {showHeaderWarning && <HeaderWarning onPickAnother={onPickAnother} />}
-      {showNoAudioWarning && <NoAudioWarning onUseMpv={onUseMpv} onDismiss={onDismissNoAudio} />}
+      {showNoAudioWarning && (
+        <NoAudioWarning tenFoot={tenFoot} onUseMpv={onUseMpv} onDismiss={onDismissNoAudio} />
+      )}
     </>
   );
 });

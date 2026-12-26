@@ -21,12 +21,25 @@ export type BugReportInput = {
   files: File[];
 };
 
+/** The WebView engine from a user agent, with its major version where the UA carries a real one (`Edge/131`). */
+export function webviewEngine(ua: string): string {
+  for (const [name, re] of [
+    ["Edge", /\bEdg\/(\d+)/],
+    ["Chrome", /\bChrom(?:e|ium)\/(\d+)/],
+    ["Firefox", /\bFirefox\/(\d+)/],
+  ] as const) {
+    const major = re.exec(ua)?.[1];
+    if (major) return `${name}/${major}`;
+  }
+  // WebKit freezes AppleWebKit/605, so only the engine name means anything there.
+  return /\bAppleWebKit\//.test(ua) ? "WebKit" : "";
+}
+
 export type Diagnostics = {
   appVersion: string;
   os: string;
   osVersion: string;
-  ua: string;
-  viewport: string;
+  webview: string;
   locale: string;
   flags: {
     playerEngine: string;
@@ -69,8 +82,11 @@ function push(msg: string, src?: string) {
 }
 
 // Scrubbed on read: the buffer is only read when a report is built, so capture stays free.
-export function getRecentErrors(secrets: readonly string[] = collectRedactionValues()) {
-  return ERR_BUFFER.map((e) => ({ ...e, msg: scrubClient(e.msg, secrets) }));
+export function getRecentErrors(
+  secrets: readonly string[] = collectRedactionValues(),
+  limit = MAX_ERRORS,
+) {
+  return ERR_BUFFER.slice(-limit).map((e) => ({ ...e, msg: scrubClient(e.msg, secrets) }));
 }
 
 export async function collectDiagnostics(opts: {
@@ -104,9 +120,7 @@ export async function collectDiagnostics(opts: {
     }
   } catch {}
 
-  const viewport =
-    typeof window !== "undefined" ? `${window.innerWidth}x${window.innerHeight}` : "";
-
+  const secrets = collectRedactionValues();
   let mpvProbe: Diagnostics["mpvProbe"] = null;
   try {
     if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
@@ -115,7 +129,7 @@ export async function collectDiagnostics(opts: {
       mpvProbe = {
         available: probe.available,
         version: probe.version,
-        error: probe.error ? scrubClient(probe.error) : null,
+        error: probe.error ? scrubClient(probe.error, secrets) : null,
       };
     }
   } catch {}
@@ -124,12 +138,11 @@ export async function collectDiagnostics(opts: {
     appVersion: typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "dev",
     os: osName,
     osVersion: osVer,
-    ua,
-    viewport,
+    webview: webviewEngine(ua),
     locale: typeof navigator !== "undefined" ? navigator.language : "",
     flags: opts,
     mpvProbe,
-    recentErrors: getRecentErrors().slice(-20),
+    recentErrors: getRecentErrors(secrets, 20),
   };
 }
 
@@ -177,7 +190,7 @@ export async function submitErrorReport(args: {
       code: args.code,
       title,
       detail: args.detail ? scrubClient(args.detail, secrets) : null,
-      recentErrors: getRecentErrors(secrets).slice(-20),
+      recentErrors: getRecentErrors(secrets, 20),
     }),
   );
   const res = await fetch(`${ENDPOINT}/v1/reports`, { method: "POST", body: fd });
@@ -205,8 +218,7 @@ export async function submitBugReport(
   fd.set("app_version", diag.appVersion);
   fd.set("os", diag.os);
   fd.set("os_version", diag.osVersion);
-  fd.set("ua", diag.ua);
-  fd.set("viewport", diag.viewport);
+  fd.set("ua", diag.webview);
   fd.set("locale", diag.locale);
   fd.set(
     "diagnostics",

@@ -45,10 +45,12 @@ export function SetupConnecting({ chrome }: { chrome: SetupChrome }) {
  * this page, because leaving the setup screen on the TV produces it.
  */
 export function SetupIdleHost({
+  busyElsewhere,
   chrome,
   onRetry,
   onExit,
 }: {
+  busyElsewhere?: boolean;
   chrome: SetupChrome;
   onRetry: () => void;
   onExit: () => void;
@@ -71,10 +73,18 @@ export function SetupIdleHost({
           <MonitorSmartphone size={28} />
         </StateIcon>
         <SetupHeading
-          title={t("Your TV is not asking for anything")}
-          body={t(
-            "This page works while your TV is showing its setup screen. Go back to that screen on the TV, then try again.",
-          )}
+          title={
+            busyElsewhere
+              ? t("Another phone is already setting this TV up.")
+              : t("Your TV is not asking for anything")
+          }
+          body={
+            busyElsewhere
+              ? t("Try again")
+              : t(
+                  "This page works while your TV is showing its setup screen. Go back to that screen on the TV, then try again.",
+                )
+          }
         />
       </div>
     </SetupShell>
@@ -147,7 +157,11 @@ export function SetupNoToken({ chrome, onExit }: { chrome: SetupChrome; onExit: 
   return (
     <SetupShell
       {...chrome}
-      action={<SetupButton onClick={onExit}>{t("Open the remote")}</SetupButton>}
+      action={
+        <SetupButton onClick={onExit}>
+          {chrome.setupOnly ? t("Done") : t("Open the remote")}
+        </SetupButton>
+      }
     >
       <div className="setup-rise flex flex-col items-start gap-5 pt-6">
         <StateIcon tone="quiet">
@@ -191,7 +205,11 @@ export function SetupDone({
   return (
     <SetupShell
       {...chrome}
-      action={<SetupButton onClick={onExit}>{t("Open the remote")}</SetupButton>}
+      action={
+        <SetupButton onClick={onExit}>
+          {chrome.setupOnly ? t("Done") : t("Open the remote")}
+        </SetupButton>
+      }
     >
       {built > 0 && (
         <div className="overflow-hidden border-b border-edge-soft pt-4">
@@ -225,9 +243,11 @@ export function SetupDone({
         </div>
       )}
 
-      <p className="px-1 text-[13.5px] leading-relaxed text-ink-subtle">
-        {t("Saved on that device. You can close this page, or use this phone as a remote.")}
-      </p>
+      {!chrome.setupOnly && done.length > 0 && (
+        <p className="px-1 text-[13.5px] leading-relaxed text-ink-subtle">
+          {t("Saved on that device. You can close this page, or use this phone as a remote.")}
+        </p>
+      )}
     </SetupShell>
   );
 }

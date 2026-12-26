@@ -94,3 +94,11 @@ test("flush uses injected deps and honors session gate", async () => {
   assert.equal(listPendingStops().length, 0);
   clearPending();
 });
+
+test("a long time without a connection loses none of the episodes", () => {
+  clearPending();
+  for (let episode = 1; episode <= 200; episode += 1)
+    recordPendingStop("tt1234567", { season: 1, episode }, 100);
+  assert.equal(listPendingStops().length, 200);
+  clearPending();
+});

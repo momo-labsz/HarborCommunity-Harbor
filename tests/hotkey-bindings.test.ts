@@ -29,6 +29,20 @@ function key(k: string, init: Partial<KeyboardEvent> = {}): KeyboardEvent {
   } as KeyboardEvent;
 }
 
+test("remote arrows respect overrides, scope and modified seek steps", () => {
+  const right = key("ArrowRight");
+  const custom = { globalSettingsOpen: "ArrowRight" };
+  assert.equal(findHotkeyMatch(right, {}, "Global"), null);
+  assert.equal(findHotkeyMatch(right, {}, "Player"), "playerSeekForward10");
+  assert.equal(findHotkeyMatch(right, custom, "Global"), "globalSettingsOpen");
+  assert.equal(findHotkeyMatch(right, custom, "Player"), null);
+  assert.equal(findHotkeyMatch(right, { playerSeekForward10: HOTKEY_OFF }, "Player"), null);
+  assert.equal(
+    findHotkeyMatch(key("ArrowRight", { shiftKey: true }), custom, "Player"),
+    "playerSeekForwardShort",
+  );
+});
+
 test("Shift is part of a letter binding and Caps Lock is not", () => {
   assert.equal(eventToBinding(key("k")), "k");
   assert.equal(eventToBinding(key("K", { shiftKey: true })), "shift+k");
@@ -114,6 +128,25 @@ test("removed hotkeys are treated as unset for display", () => {
   );
   assert.equal(
     isBindingSet(effectiveBinding("globalSearchFocus", { globalSearchFocus: HOTKEY_OFF })),
+    false,
+  );
+});
+
+test("a tooltip shows a key only while the switch is on and the action is not hidden", async () => {
+  const { showsHotkeyInTooltip } = await import("../src/lib/hotkeys");
+  assert.equal(
+    showsHotkeyInTooltip({ playerHotkeyTooltipsEnabled: true }, "playerScreenLock"),
+    true,
+  );
+  assert.equal(
+    showsHotkeyInTooltip({ playerHotkeyTooltipsEnabled: false }, "playerScreenLock"),
+    false,
+  );
+  assert.equal(
+    showsHotkeyInTooltip(
+      { playerHotkeyTooltipsEnabled: true, playerHotkeyTooltipHidden: ["playerScreenLock"] },
+      "playerScreenLock",
+    ),
     false,
   );
 });

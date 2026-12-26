@@ -23,6 +23,8 @@ struct Desired {
     active: bool,
     paused: bool,
     listening: bool,
+    name: Option<String>,
+    status_display_type: Option<String>,
     details: Option<String>,
     details_url: Option<String>,
     state: Option<String>,
@@ -69,6 +71,8 @@ impl DiscordState {
 #[serde(rename_all = "camelCase")]
 pub struct PresenceInput {
     pub activity_type: Option<String>,
+    pub name: Option<String>,
+    pub status_display_type: Option<String>,
     pub details: Option<String>,
     pub details_url: Option<String>,
     pub state: Option<String>,
@@ -163,6 +167,8 @@ pub fn discord_set_presence(state: tauri::State<'_, DiscordState>, p: PresenceIn
         d.active = true;
         d.paused = p.paused;
         d.listening = p.activity_type.as_deref() == Some("listening");
+        d.name = clean(p.name).filter(|v| v.chars().count() <= 128);
+        d.status_display_type = clean(p.status_display_type);
         d.details = clean(p.details);
         d.details_url = safe_link(p.details_url);
         d.state = clean(p.state);
@@ -271,9 +277,12 @@ pub fn run_loop(app: AppHandle) {
                         .small_image(s)
                         .small_text(desired.small_text.as_deref().unwrap_or("Harbor"));
                 }
-                // A badge over the logo itself would duplicate the mark.
+                // Keep the small badge text (score and date) when no episode still
+                // is available, over the Harbor mark.
                 None if desired.large_image.is_some() => {
-                    assets = assets.small_image(LOGO_ASSET).small_text("Harbor");
+                    assets = assets
+                        .small_image(LOGO_ASSET)
+                        .small_text(desired.small_text.as_deref().unwrap_or("Harbor"));
                 }
                 None => {}
             }
@@ -291,10 +300,19 @@ pub fn run_loop(app: AppHandle) {
             } else {
                 ActivityType::Watching
             };
-            let mut act = Activity::new()
-                .activity_type(kind)
-                .status_display_type(StatusDisplayType::Details)
-                .assets(assets);
+            let mut act = Activity::new().activity_type(kind).assets(assets);
+            if let Some(n) = desired.name.as_deref() {
+                act = act.name(n);
+            }
+            let display_type = match desired.status_display_type.as_deref() {
+                Some("name") => StatusDisplayType::Name,
+                Some("state") => StatusDisplayType::State,
+                Some("details") => StatusDisplayType::Details,
+                _ if desired.name.is_some() => StatusDisplayType::Name,
+                // Music and reading keep the song or title in the status line.
+                _ => StatusDisplayType::Details,
+            };
+            act = act.status_display_type(display_type);
             if let Some(d) = desired.details.as_deref() {
                 act = act.details(d);
             }

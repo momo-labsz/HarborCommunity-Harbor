@@ -54,6 +54,24 @@ const smartPicture: Record<string, string> = {
   "Running lighter": "हल्का चल रहा है",
   "With the mpv profile Maximum quality, Smart picture uses its own scalers and deband while it runs.":
     "mpv प्रोफ़ाइल अधिकतम क्वालिटी होने पर, स्मार्ट पिक्चर चलते समय अपने खुद के स्केलर और डीबैंडिंग इस्तेमाल करता है।",
+  "shaders.load.light": "हल्का",
+  "shaders.load.quality": "क्वालिटी",
+  "shaders.load.heavy": "भारी",
+  "shaders.strength.light": "हल्की",
+  "shaders.strength.balanced": "संतुलित",
+  "shaders.strength.max": "अधिकतम",
+  "shaders.variant.light": "हल्का",
+  "High quality HDR to SDR tone and gamut mapping as a shader pipeline, for PQ (HDR10) sources. Use this instead of Harbor's built-in tone-mapping. Turn off the built-in HDR to SDR conversion first, it cannot run alongside this. Needs the gpu-next renderer, so it is reliable on Windows and unverified on macOS.":
+    "PQ (HDR10) स्रोतों के लिए, शेडर पाइपलाइन के रूप में उच्च गुणवत्ता वाली HDR से SDR टोन और गैमट मैपिंग। इसे Harbor की बिल्ट-इन टोन-मैपिंग की जगह इस्तेमाल करें। पहले बिल्ट-इन HDR से SDR कन्वर्ज़न बंद करें, यह इसके साथ नहीं चल सकता। इसे gpu-next रेंडरर चाहिए, इसलिए यह Windows पर भरोसेमंद है और macOS पर जाँचा नहीं गया है।",
+  "Not verified on macOS yet. It needs the gpu-next renderer, which is reliable on Windows.":
+    "macOS पर अभी जाँचा नहीं गया है। इसे gpu-next रेंडरर चाहिए, जो Windows पर भरोसेमंद है।",
+  "Shader files": "शेडर फ़ाइलें",
+  "Downloaded and ready to use. Re-download to pick up a newer version from the author.":
+    "डाउनलोड हो चुका है और इस्तेमाल के लिए तैयार है। लेखक का नया वर्शन पाने के लिए फिर से डाउनलोड करें।",
+  "Light on the graphics card.": "ग्राफ़िक्स कार्ड पर हल्का लोड।",
+  "Moderate load on the graphics card.": "ग्राफ़िक्स कार्ड पर मध्यम लोड।",
+  "Heavy on the graphics card.": "ग्राफ़िक्स कार्ड पर भारी लोड।",
+  "Applies to live action when you play it.": "लाइव एक्शन चलाते समय उस पर लागू होता है।",
 };
 
 export default smartPicture;

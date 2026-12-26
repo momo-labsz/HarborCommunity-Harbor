@@ -17,11 +17,11 @@ test("settings translations load without missing text or interpolation variables
       await ensureUiLocale(code);
       assert.equal(uiCatalogLoaded(code), true, code);
       setUiLanguage(code);
-      for (const key of Object.keys(settingsStrings)) {
+      for (const [key, english] of Object.entries(settingsStrings)) {
         if (SPOOKTOBER_STRINGS.has(key)) continue;
         const result = t(key);
         assert.ok(result.trim(), code + ": " + key);
-        assert.deepEqual(variables(result), variables(key), code + ": " + key);
+        assert.deepEqual(variables(result), variables(english || key), code + ": " + key);
         if (key.split(/\s+/).length >= 5) assert.notEqual(result, key, code + ": " + key);
       }
       for (const key of [

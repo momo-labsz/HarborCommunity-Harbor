@@ -5,7 +5,6 @@ const library: Record<string, string> = {
     "ウォッチリストは後で見るために保存した作品、履歴は視聴したすべての作品、ローカルはパソコン上のファイルです。",
   "Watchlist only": "ウォッチリストのみ",
   "Watchlist shows only saved titles": "保存した作品のみ表示",
-  "In Watchlist": "ウォッチリストに追加済み",
   "Add to Watchlist": "ウォッチリストに追加",
   "Add to favorites": "お気に入りに追加",
   "Remove from favorites": "お気に入りから削除",

@@ -23,6 +23,8 @@ function storageHarness() {
       "./cinemeta": { persistableAddonOrigin: () => undefined, persistableVideos: () => undefined },
       "./membership-operations": {
         captureMembershipProfile: () => ({ activeId: null, settingsLinked: true }),
+        isSharedProfileCurrent: (expected: { activeId: unknown; settingsLinked: unknown }) =>
+          expected.activeId === null && expected.settingsLinked === true,
         isMembershipItemInput: (input: { id: unknown }) => typeof input.id === "string",
       },
       "@/lib/cinemeta": {

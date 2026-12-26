@@ -1,7 +1,6 @@
 //! Keep the shared YouTube extractor current without replacing the bundled fallback.
 //! Every executable is matched to the official release's SHA-256 manifest before use.
 
-use crate::trailer::YtDlpOutput;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
@@ -26,6 +25,14 @@ const MAX_METADATA: usize = 1024 * 1024;
 const MAX_CHECKSUMS: usize = 256 * 1024;
 const MANIFEST: &str = "verified-release.json";
 static UPDATE_GATE: LazyLock<Mutex<Option<Instant>>> = LazyLock::new(|| Mutex::new(None));
+
+pub(crate) struct YtDlpOutput {
+    pub(crate) success: bool,
+    #[cfg_attr(target_os = "android", allow(dead_code))]
+    pub(crate) exit_code: Option<i32>,
+    pub(crate) stdout: Vec<u8>,
+    pub(crate) stderr: Vec<u8>,
+}
 
 #[derive(Clone, Deserialize, Serialize)]
 struct CachedRelease {
@@ -216,7 +223,7 @@ where
         // Reserve time for the bundled helper when the current release cannot run.
         let budget = timeout.saturating_sub(started.elapsed()).mul_f32(0.65);
         let extraction_started = Instant::now();
-        let output = execute(executable, &args, budget).await;
+        let output = execute(app, executable, &args, budget).await;
         crate::music::trace::log(format!(
             "{label}: extractor process {} ms",
             extraction_started.elapsed().as_millis()
@@ -251,7 +258,7 @@ where
             if let Ok(Some(path)) = job.await {
                 if remote.as_ref() != Some(&path) {
                     let budget = timeout.saturating_sub(started.elapsed()).mul_f32(0.65);
-                    if let Ok(output) = execute(&path, &args, budget).await {
+                    if let Ok(output) = execute(app, &path, &args, budget).await {
                         if !output.success && !retry_after_update(&output.stderr) {
                             return Err(extraction_error(&output.stderr));
                         }
@@ -276,7 +283,15 @@ where
     } else {
         remaining
     };
+    #[cfg(desktop)]
     let output = crate::trailer::run_yt_dlp(app, args.clone(), budget, label).await;
+    #[cfg(target_os = "android")]
+    let output = match crate::binary_lookup::android_media_tool("ytdlp") {
+        Some(bundled) => execute(app, &bundled, &args, budget)
+            .await
+            .map_err(|()| format!("bundled yt-dlp {label} could not finish")),
+        None => Err("yt-dlp is not packaged in this build".to_string()),
+    };
     let error = match output {
         Ok(output) if output.success => match validate_output(output, &validate).await {
             Ok(validated) => {
@@ -305,7 +320,7 @@ where
         if let Ok(Ok(Some(path))) = tokio::time::timeout(wait, update).await {
             if remote.as_ref() != Some(&path) {
                 let remaining = timeout.saturating_sub(started.elapsed());
-                if let Ok(output) = execute(&path, &args, remaining).await {
+                if let Ok(output) = execute(app, &path, &args, remaining).await {
                     return validate_output(output, &validate).await;
                 }
             }
@@ -356,7 +371,10 @@ fn extraction_error(stderr: &[u8]) -> String {
         return "YouTube rate limit. Wait before retrying, or open this track on YouTube."
             .to_string();
     }
-    if message.contains("javascript runtime") || message.contains("challenge solving failed") {
+    // Phones have no JavaScript runtime to install, and yt-dlp warns about that on every run.
+    if cfg!(desktop)
+        && (message.contains("javascript runtime") || message.contains("challenge solving failed"))
+    {
         return "YouTube extraction needs a supported JavaScript runtime. Install Deno or Node.js 22 or newer, restart Harbor, and retry.".to_string();
     }
     if message.contains("private video") || message.contains("sign in to confirm your age") {
@@ -365,8 +383,13 @@ fn extraction_error(stderr: &[u8]) -> String {
     "YouTube Music could not resolve this track. Try again or choose another source.".to_string()
 }
 
-async fn execute(path: &Path, args: &[String], timeout: Duration) -> Result<YtDlpOutput, ()> {
+async fn execute(
+    #[cfg_attr(desktop, allow(unused_variables))] app: &tauri::AppHandle,
+    path: &Path, args: &[String], timeout: Duration) -> Result<YtDlpOutput, ()> {
+    #[cfg(desktop)]
     let mut command = tokio::process::Command::new(path);
+    #[cfg(target_os = "android")]
+    let mut command = android_command(app, path).ok_or(())?;
     command.args(args).kill_on_drop(true);
     #[cfg(windows)]
     command.creation_flags(0x08000000); // CREATE_NO_WINDOW
@@ -382,11 +405,41 @@ async fn execute(path: &Path, args: &[String], timeout: Duration) -> Result<YtDl
     })
 }
 
+/// Android cannot start a downloaded program, but the packaged Python can run yt-dlp's zip.
+#[cfg(target_os = "android")]
+fn android_command(app: &tauri::AppHandle, extractor: &Path) -> Option<tokio::process::Command> {
+    static HOME: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    let cache = app.path().app_cache_dir().ok()?;
+    let python = crate::binary_lookup::android_media_tool("python")?;
+    let libraries = python.parent()?;
+    // Each install gets a new library folder, so an app update never reuses an old copy.
+    let home = HOME.get_or_init(|| {
+        let install = format!("{:x}", Sha256::digest(libraries.to_string_lossy().as_bytes()));
+        let root = cache.join("python");
+        let home = root.join(&install[..16]);
+        for old in std::fs::read_dir(&root).into_iter().flatten().flatten() {
+            if old.path() != home {
+                let _ = std::fs::remove_dir_all(old.path());
+            }
+        }
+        home
+    });
+    let mut command = tokio::process::Command::new(&python);
+    command
+        .arg(extractor)
+        .env("LD_LIBRARY_PATH", libraries)
+        .env("HARBOR_PYTHON_HOME", home)
+        .env("HOME", home)
+        .env("TMPDIR", &cache);
+    Some(command)
+}
+
 fn needs_refresh(cached: Option<&CachedRelease>, now: u64) -> bool {
     cached.is_none_or(|entry| !entry.fresh(now))
 }
 
 /// Keeps the extractor current in the background, so the first play does not pay for the check.
+#[cfg(desktop)]
 pub async fn warm(app: &tauri::AppHandle) {
     let Some(directory) = app
         .path()
@@ -651,6 +704,7 @@ fn now_seconds() -> u64 {
 
 fn platform_asset() -> Option<&'static str> {
     match (std::env::consts::OS, std::env::consts::ARCH) {
+        ("android", _) => Some("yt-dlp"),
         ("windows", "x86_64") => Some("yt-dlp.exe"),
         ("windows", "aarch64") => Some("yt-dlp_arm64.exe"),
         ("macos", "x86_64" | "aarch64") => Some("yt-dlp_macos"),

@@ -27,6 +27,7 @@ export function usePlayerHotkeys(params: {
   drawMode: boolean;
   setDrawMode: Dispatch<SetStateAction<boolean>>;
   closePlayer: () => Promise<void>;
+  sourceFailed: boolean;
   returnToPreview?: () => void;
   playPauseToggle: () => void;
   seekStep: (delta: number) => void;
@@ -73,6 +74,7 @@ export function usePlayerHotkeys(params: {
     drawMode,
     setDrawMode,
     closePlayer,
+    sourceFailed,
     returnToPreview,
     playPauseToggle,
     seekStep,
@@ -136,6 +138,7 @@ export function usePlayerHotkeys(params: {
     drawMode,
     setDrawMode,
     closePlayer,
+    sourceFailed,
     returnToPreview,
     playPauseToggle,
     seekStep,

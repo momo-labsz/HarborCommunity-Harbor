@@ -230,6 +230,7 @@ function AnimeEpisodeStripCard({
           <Poster
             src={ep.thumbnail ?? undefined}
             seed={String(ep.id)}
+            episodeNumber={ep.number}
             ratio="landscape"
             className=""
             lazy

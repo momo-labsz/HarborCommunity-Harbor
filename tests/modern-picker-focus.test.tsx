@@ -124,9 +124,14 @@ test("a controller walks from the pick over the headings into the rows and along
 test("what a controller has reached can be seen, which the engine does not show by itself", () =>
   shown(films(2), async () => {
     const look = document.querySelector("[data-list]")!.closest('[class*="@container/modern"]')!;
+    await act(() => play(0).focus());
+    assert.ok(play(0).hasAttribute("data-picker-focus"));
+    await act(() => copy(0).focus());
+    assert.ok(copy(0).hasAttribute("data-picker-focus"));
+    assert.ok(!play(0).hasAttribute("data-picker-focus"));
     assert.match(
       look.className,
-      /\[html\[data-input-modality=keys\]_&_:focus\]:outline-2/,
+      /\[html\[data-input-modality=keys\]_&_button\[data-picker-focus\]:focus\]:outline-2/,
       "focus-visible does not match what a script has focused before any key was pressed",
     );
     assert.match(

@@ -1,3 +1,4 @@
+import { TitleLogo } from "@/components/title-logo";
 import { NavArrow } from "@/components/nav-arrow";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Meta } from "@/lib/cinemeta";
@@ -275,27 +276,21 @@ export function BigCardStack({
 }
 
 function TitlePlate({ title, logo }: { title: string; logo?: string }) {
-  const [logoLoaded, setLogoLoaded] = useState(false);
   const [logoFailed, setLogoFailed] = useState(false);
   useEffect(() => {
-    setLogoLoaded(false);
     setLogoFailed(false);
   }, [logo]);
   const showLogo = !!logo && !logoFailed;
   return (
     <div className="relative flex min-h-[64px] flex-col justify-end">
       {showLogo ? (
-        <img
+        <TitleLogo
           src={logo}
           alt={title}
           decoding="async"
-          onLoad={() => setLogoLoaded(true)}
           onError={() => setLogoFailed(true)}
           className="max-h-[88px] w-auto max-w-[58%] object-contain object-left rtl:object-right drop-shadow-[0_4px_20px_rgba(0,0,0,0.55)]"
-          style={{
-            opacity: logoLoaded ? 1 : 0,
-            transition: "opacity 420ms cubic-bezier(0.32, 0.72, 0.24, 1)",
-          }}
+          fade="420ms cubic-bezier(0.32, 0.72, 0.24, 1)"
         />
       ) : (
         <h3 className="font-display text-[42px] font-medium leading-[1.0] tracking-tight text-ink drop-shadow-[0_2px_22px_rgba(0,0,0,0.6)]">

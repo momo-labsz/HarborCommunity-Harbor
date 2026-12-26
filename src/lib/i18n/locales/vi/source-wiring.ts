@@ -388,7 +388,9 @@ const sourceWiring: Record<string, string> = {
   "Off by default. Let visitors see what you have been watching":
     "Mặc định tắt. Cho phép khách truy cập xem nội dung bạn đã xem",
   "Needs Share watch activity on and a public profile.":
-    "Cần bật Chia sẻ hoạt động xem và hồ sơ công khai.",
+    'Cần bật "Chia sẻ hoạt động xem" và hồ sơ công khai.',
+  "Save your profile to apply the Share watch activity change.":
+    'Lưu hồ sơ để áp dụng thay đổi "Chia sẻ hoạt động xem".',
   "Share live watching status": "Chia sẻ trạng thái đang xem",
   "Off by default. Show what you are watching right now, or your watch party, on your profile. Applies instantly":
     "Mặc định tắt. Hiển thị nội dung bạn đang xem hoặc buổi xem chung trên hồ sơ. Áp dụng ngay lập tức",

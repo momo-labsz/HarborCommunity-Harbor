@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { MessageSquare, RefreshCw, X } from "lucide-react";
+import { Facts } from "@/components/facts";
 import { ModalShell, useModalExit } from "@/components/modal-shell";
 import { useT } from "@/lib/i18n";
 import { authToken } from "@/lib/theme-auth";
@@ -161,21 +162,17 @@ export function TitleReviewsPanel({
             >
               {target.title}
             </h2>
-            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-ink-subtle">
+            <Facts className="mt-1 gap-y-0.5 text-[12px] text-ink-subtle">
               <span>{title}</span>
               {average !== null && (
-                <>
-                  <span aria-hidden>·</span>
-                  <span className="font-semibold text-ink-muted">
-                    {tab === "friends"
-                      ? t("Friends average score")
-                      : t("Harbor users average score")}
-                    {" · "}
-                    {average}/10
-                  </span>
-                </>
+                <span className="font-semibold text-ink-muted">
+                  {tab === "friends" ? t("Friends average score") : t("Harbor users average score")}
+                </span>
               )}
-            </div>
+              {average !== null && (
+                <span className="font-semibold text-ink-muted">{average}/10</span>
+              )}
+            </Facts>
           </div>
           <button
             type="button"

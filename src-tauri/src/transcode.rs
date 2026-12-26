@@ -46,6 +46,12 @@ fn default_max_height() -> u32 {
     1080
 }
 
+#[cfg(target_os = "android")]
+pub fn locate_ffmpeg() -> Option<std::path::PathBuf> {
+    crate::binary_lookup::android_media_tool("ffmpeg")
+}
+
+#[cfg(not(target_os = "android"))]
 pub fn locate_ffmpeg() -> Option<std::path::PathBuf> {
     let mut owned: Vec<String> = Vec::new();
     if cfg!(windows) {
@@ -212,6 +218,12 @@ pub fn ffmpeg_present() -> bool {
     locate_ffmpeg().is_some()
 }
 
+#[cfg(target_os = "android")]
+pub fn locate_ffprobe() -> Option<std::path::PathBuf> {
+    crate::binary_lookup::android_media_tool("ffprobe")
+}
+
+#[cfg(not(target_os = "android"))]
 pub fn locate_ffprobe() -> Option<std::path::PathBuf> {
     let name = if cfg!(windows) {
         "ffprobe.exe"

@@ -378,9 +378,6 @@ const catalog: Record<string, string> = {
   "Letter spacing": "Jarak antarhuruf",
   Letterboxd: "Letterboxd",
   "Letterboxd Reviews": "Ulasan Letterboxd",
-  "Letterboxd connection": "Koneksi Letterboxd",
-  "Letterboxd password": "Kata sandi Letterboxd",
-  "Letterboxd unavailable right now.": "Letterboxd sedang tidak tersedia.",
   "Letterboxd username": "Nama pengguna Letterboxd",
   "Letterboxd, Trakt, Metacritic, and audience scores.":
     "Skor Letterboxd, Trakt, Metacritic, dan penonton.",
@@ -408,7 +405,6 @@ const catalog: Record<string, string> = {
   "Lights Out": "Matikan Lampu",
   "Like comment": "Sukai komentar",
   "Like list": "Sukai daftar",
-  "Liked Films": "Film yang Disukai",
   "Likely cam": "Kemungkinan rekaman kamera",
   Likes: "Suka",
   "Limit reached": "Batas tercapai",
@@ -422,8 +418,6 @@ const catalog: Record<string, string> = {
   "Lineups not available yet.": "Susunan acara belum tersedia.",
   Link: "Tautkan",
   "Link Discord": "Tautkan Discord",
-  "Link Letterboxd and the films and lists you keep there show up right here.":
-    "Tautkan Letterboxd dan film serta daftar yang Anda simpan di sana akan muncul di sini.",
   "Link Simkl and everything you watch shows up right here.":
     "Tautkan Simkl dan semua yang Anda tonton akan muncul di sini.",
   "Link a title": "Tautkan judul",
@@ -496,7 +490,6 @@ const catalog: Record<string, string> = {
   "Loaded {loaded} of {total} shows...": "Telah memuat {loaded} dari {total} acara...",
   "Loaded {name}": "{name} dimuat",
   Loading: "Memuat",
-  "Loading Letterboxd…": "Memuat Letterboxd…",
   "Loading book collections…": "Memuat koleksi buku…",
   "Loading channels…": "Memuat channel…",
   "Loading chapter": "Memuat bab",

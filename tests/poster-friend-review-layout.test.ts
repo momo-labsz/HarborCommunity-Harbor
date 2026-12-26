@@ -10,14 +10,17 @@ function source(path: string): string {
 test("friend avatars have an optional persistent poster row as well as hover previews", () => {
   const poster = source("components/pick-card.tsx");
   const tv = source("components/tv-card.tsx");
-  assert.match(poster, /flex min-h-9 flex-col justify-end/);
+  const title = source("components/poster-title.tsx");
+  assert.match(title, /flex min-h-9 flex-col justify-end/);
+  assert.match(title, /Math.max\(36, 26 \* scale \* 1.375\)/);
   const caption = poster.slice(poster.indexOf("data-poster-card-caption"));
   assert.ok(
     caption.indexOf("preferredTitle || translatedTitle || meta.name") <
       caption.indexOf("<PosterFriendRatings"),
     "pictures follow the title",
   );
-  assert.match(caption, /height: Math.max\(36, 26 \* settings.cardTitleScale \* 1.375\)/);
+  assert.match(title, /reserveFriendRow \? \{ height: posterTitleHeight\(scale\) \}/);
+  assert.match(caption, /posterTitle\([\s\S]*?settings.showPosterFriendRatings/);
   assert.match(poster, /!kids && settings.showPosterFriendRatings &&[\s\S]*?<PosterFriendRatings/);
   assert.doesNotMatch(tv, /data-friend-review-row|<FriendReviewBadges/);
   assert.match(

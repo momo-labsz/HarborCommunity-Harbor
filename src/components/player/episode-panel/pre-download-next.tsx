@@ -425,7 +425,7 @@ export function PreDownloadNextEpisode({
             }`}
           >
             <span
-              className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow-sm transition-[left,right,transform] ${enabled ? "left-[25px]" : "left-1"}`}
+              className={`absolute top-1 h-5 w-5 rounded-full ${enabled ? "bg-on-accent" : "bg-white"} shadow-sm transition-[left,right,transform] ${enabled ? "start-[25px]" : "start-1"}`}
             />
           </button>
         </div>

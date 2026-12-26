@@ -20,5 +20,7 @@ const musicVideos: Record<string, string> = {
     "YouTube को ब्राउज़र में सत्यापन चाहिए। बाद में कोशिश करें या वीडियो YouTube पर खोलें।",
   "music.videos.restricted":
     "YouTube अनुरोधों को सीमित कर रहा है या ब्राउज़र में सत्यापन चाहता है। बाद में कोशिश करें।",
+  "music.videos.expand": "मिनी प्लेयर बड़ा करें",
+  "music.videos.collapse": "मिनी प्लेयर छोटा करें",
 };
 export default musicVideos;

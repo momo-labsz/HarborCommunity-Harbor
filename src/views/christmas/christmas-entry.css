@@ -175,6 +175,16 @@
   outline: 2px solid var(--color-ink);
   outline-offset: 2px;
 }
+/* Without hover the reveal zone would swallow taps on the banner's corner. */
+@media (hover: none) {
+  .christmas-invitation-dismiss-zone {
+    pointer-events: none;
+  }
+  .christmas-invitation-dismiss {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
 
 @media (max-width: 700px) {
   .christmas-invitation {
@@ -225,6 +235,28 @@
 [data-hero-overlay-slot="seasonal"] .christmas-invitation-action {
   font-size: 12px;
   gap: 8px;
+}
+
+/* A small window leaves little hero, so the card keeps only its name. */
+@media (max-width: 1180px), (max-height: 760px) {
+  [data-hero-overlay-slot="seasonal"] {
+    width: auto;
+  }
+  [data-hero-overlay-slot="seasonal"] .christmas-invitation {
+    gap: 10px;
+    padding: 6px 14px 6px 10px;
+  }
+  [data-hero-overlay-slot="seasonal"] .christmas-invitation-tree {
+    width: 26px;
+    height: 30px;
+  }
+  [data-hero-overlay-slot="seasonal"] .christmas-invitation-copy strong {
+    font-size: 17px;
+  }
+  [data-hero-overlay-slot="seasonal"] .christmas-invitation-copy > span,
+  [data-hero-overlay-slot="seasonal"] .christmas-invitation-action {
+    display: none;
+  }
 }
 
 /* Collapsed chip: what dismissal leaves behind, so the section stays reachable. */

@@ -1,3 +1,4 @@
+import { confirmDialog } from "@/lib/dialog";
 import { useEffect, useState } from "react";
 import { MangaUpscaleQueuePanel } from "./manga-upscale-queue";
 import { MangaIndividualPages } from "./manga-individual-pages";
@@ -58,6 +59,13 @@ function DownloadGroupSection({
   onRead: (chapters: MangaChapter[], index: number, manga: MangaMeta) => void;
 }) {
   const t = useT();
+  const confirmRemoval = (n: number) =>
+    confirmDialog(
+      t("Remove {chapters} from {title}? This stops downloads and deletes saved files.", {
+        chapters: n === 1 ? t("{n} chapter", { n }) : t("{n} chapters", { n }),
+        title: group.title,
+      }),
+    );
   const batch = useMangaDownloadBatch(group.key);
   const batchDownloading = batch.status === "downloading";
   const batchPaused = batch.status === "paused";
@@ -112,7 +120,8 @@ function DownloadGroupSection({
           )}
           <button
             type="button"
-            onClick={() => {
+            onClick={async () => {
+              if (!(await confirmRemoval(group.chapters.length))) return;
               for (const c of group.chapters) {
                 if (c.rec && c.rec.status !== "idle" && c.rec.status !== "done") {
                   cancelMangaDownload(c.chapterId);
@@ -231,7 +240,9 @@ function DownloadGroupSection({
                     <button
                       type="button"
                       aria-label={t("Delete download")}
-                      onClick={() => deleteMangaDownload(c.chapterId)}
+                      onClick={async () => {
+                        if (await confirmRemoval(1)) deleteMangaDownload(c.chapterId);
+                      }}
                       className="grid h-9 w-9 place-items-center rounded-lg text-ink-subtle transition-colors hover:bg-danger/10 hover:text-danger"
                     >
                       <Trash2 size={15} />

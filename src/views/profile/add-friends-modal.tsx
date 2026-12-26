@@ -2,6 +2,7 @@ import { Check, Loader2, UserCheck, UserPlus, X } from "lucide-react";
 import { Search } from "@/components/icons/search-icon";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { TvMenuKeys } from "@/components/tv-modal-close";
 import { sendFriendRequest } from "@/lib/social/friends";
 import { requestOpenProfile } from "@/lib/social/open-profile";
 import { searchUsers, type UserHit } from "@/lib/social/user-search";
@@ -95,14 +96,20 @@ export function AddFriendsModal({
 
   return createPortal(
     <div
+      data-back-layer
       className="animate-fade-in fixed inset-0 z-[230] flex items-start justify-center bg-canvas/80 p-4 pt-[12vh]"
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("Add friend")}
+        data-tv-focus-scope
         onClick={(e) => e.stopPropagation()}
         style={surfaceStyle}
         className="animate-modal-in flex w-[min(94vw,460px)] flex-col rounded-2xl border border-edge-soft bg-elevated shadow-[0_30px_80px_-20px_rgba(0,0,0,0.6)]"
       >
+        <TvMenuKeys onClose={onClose} />
         <div className="flex items-center justify-between px-5 pt-5">
           <h2 className="font-display text-[19px] font-medium text-ink">{t("Add friend")}</h2>
           <button

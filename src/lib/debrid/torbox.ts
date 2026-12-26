@@ -423,7 +423,8 @@ async function wrap<T>(call: () => Promise<Response>): Promise<DebridResult<T>> 
     } catch {
       body = await res.text().catch(() => null);
     }
-    const code = (body as TbError)?.detail ?? (body as TbError)?.error ?? `http-${res.status}`;
+    // Response detail is free text, never a code (it may carry a signed URL).
+    const code = `http-${res.status}`;
     return { ok: false, code, status: res.status, raw: body };
   }
   try {
@@ -511,9 +512,4 @@ type TbTorrent = {
   download_finished?: boolean;
   download_present?: boolean;
   files?: TbFile[];
-};
-
-type TbError = {
-  detail?: string;
-  error?: string;
 };

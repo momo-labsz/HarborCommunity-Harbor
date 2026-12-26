@@ -321,3 +321,11 @@ test("mismatched stream IDs are never persisted as verified native evidence", ()
   assert.equal(listPendingWatches()[0]?.episode?.kitsuStreamId, undefined);
   clearPending();
 });
+
+test("a long time without a connection loses none of the episodes", () => {
+  clearPending();
+  for (let episode = 1; episode <= 200; episode += 1)
+    recordPendingWatch("tt1234567", { season: 1, episode });
+  assert.equal(listPendingWatches().length, 200);
+  clearPending();
+});

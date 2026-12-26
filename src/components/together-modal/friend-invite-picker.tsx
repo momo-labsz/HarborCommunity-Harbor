@@ -32,6 +32,9 @@ export function FriendInvitePicker({
   const [selected, setSelected] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
+  const [friendsFailed, setFriendsFailed] = useState(false);
+  const [invitesFailed, setInvitesFailed] = useState(false);
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -41,19 +44,23 @@ export function FriendInvitePicker({
     const ac = new AbortController();
     setLoading(true);
     Promise.all([
-      fetchFriends(ac.signal).catch(() => [] as Friend[]),
-      listRoomPartyInvites(room, ac.signal).catch(() => ({ pending: [], recent: [] })),
+      fetchFriends(ac.signal).catch(() => null),
+      listRoomPartyInvites(room, ac.signal).catch(() => null),
     ])
       .then(([rows, invites]) => {
         if (ac.signal.aborted) return;
-        setFriends(rows);
-        setPending(invites.pending);
+        setFriendsFailed(!Array.isArray(rows));
+        setInvitesFailed(!Array.isArray(invites?.pending));
+        if (Array.isArray(rows)) setFriends(rows);
+        if (Array.isArray(invites?.pending)) setPending(invites.pending);
       })
       .finally(() => {
         if (!ac.signal.aborted) setLoading(false);
       });
     return () => ac.abort();
-  }, [room]);
+  }, [room, attempt]);
+
+  const loadFailed = friendsFailed || invitesFailed;
 
   // Someone already invited should not be offered again: the server is idempotent,
   // but showing them twice invites the user to send a second, pointless request.
@@ -86,7 +93,7 @@ export function FriendInvitePicker({
   };
 
   const send = () => {
-    if (!selected.length || sending) return;
+    if (loading || loadFailed || !selected.length || sending) return;
     setSending(true);
     setError(null);
     sendPartyInvites({ roomCode: room, relayUrl, mediaTitle, userIds: selected })
@@ -101,8 +108,8 @@ export function FriendInvitePicker({
         const blocked = res.skipped.filter((s) => s.reason === "blocked").length;
         if (blocked) setError(t("{count} could not be invited.", { count: blocked }));
       })
-      .catch((err: unknown) => {
-        setError(err instanceof Error ? err.message : t("Invitations could not be sent."));
+      .catch(() => {
+        setError(t("Invitations could not be sent."));
       })
       .finally(() => setSending(false));
   };
@@ -111,8 +118,8 @@ export function FriendInvitePicker({
     setRevoking(id);
     revokePartyInvite(id)
       .then(() => setPending((cur) => cur.filter((p) => p.id !== id)))
-      .catch((err: unknown) => {
-        setError(err instanceof Error ? err.message : t("That invitation could not be cancelled."));
+      .catch(() => {
+        setError(t("That invitation could not be cancelled."));
       })
       .finally(() => setRevoking(null));
   };
@@ -151,11 +158,13 @@ export function FriendInvitePicker({
             <Loader2 size={15} className="animate-spin" />
           </div>
         )}
-        {!loading && !visible.length && (
+        {!loading && !loadFailed && !visible.length && (
           <p className="py-3 text-center text-[12px] text-ink-muted">
-            {query
-              ? t("No friends match that search.")
-              : t("Everyone you can invite is already invited.")}
+            {!friends.length
+              ? t("Add a friend before sending an invitation.")
+              : query
+                ? t("No friends match that search.")
+                : t("Everyone you can invite is already invited.")}
           </p>
         )}
         {visible.map((f) => {
@@ -165,7 +174,7 @@ export function FriendInvitePicker({
             <button
               key={id || f.handle}
               type="button"
-              disabled={!id}
+              disabled={!id || loading || loadFailed}
               onClick={() => id && toggle(id)}
               aria-pressed={checked}
               className={`flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-start transition-colors ${
@@ -203,7 +212,7 @@ export function FriendInvitePicker({
       <button
         type="button"
         onClick={send}
-        disabled={!selected.length || sending}
+        disabled={loading || loadFailed || !selected.length || sending}
         className="flex h-10 items-center justify-center gap-2 rounded-lg bg-ink text-[13px] font-semibold text-canvas transition-transform enabled:hover:scale-[1.01] disabled:opacity-50"
       >
         {sending ? (
@@ -216,6 +225,20 @@ export function FriendInvitePicker({
           : t("Select friends to invite")}
       </button>
 
+      {!loading && loadFailed && (
+        <div className="flex items-center justify-between gap-2 text-[11.5px] text-ink-muted">
+          <p role="alert">
+            {friendsFailed ? t("Could not load friends.") : t("Could not load invitations.")}
+          </p>
+          <button
+            type="button"
+            className="p-2 font-semibold text-ink"
+            onClick={() => setAttempt((n) => n + 1)}
+          >
+            {t("Try again")}
+          </button>
+        </div>
+      )}
       {error && <p className="text-[11.5px] leading-snug text-ink-muted">{error}</p>}
 
       {pending.length > 0 && (
@@ -231,7 +254,7 @@ export function FriendInvitePicker({
               <button
                 type="button"
                 onClick={() => revoke(inv.id)}
-                disabled={revoking === inv.id}
+                disabled={loading || revoking === inv.id}
                 aria-label={t("Cancel invitation")}
                 className="grid h-6 w-6 place-items-center rounded-full text-ink-subtle transition-colors hover:bg-elevated hover:text-ink disabled:opacity-50"
               >

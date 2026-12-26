@@ -497,7 +497,6 @@ const catalog: Record<string, string> = {
   "Popular Manga": "Manga Populer",
   "Popular Movies": "Film Populer",
   "Popular Series": "Serial Populer",
-  "Popular This Week": "Populer Minggu Ini",
   "Popular community addons ranked by the public directory's stars. Install anything else by URL on the Browse tab.":
     "Addon komunitas populer yang diurutkan berdasarkan bintang di direktori publik. Instal addon lainnya melalui URL di tab Jelajahi.",
   "Popular eBooks": "eBook Populer",
@@ -802,7 +801,6 @@ const catalog: Record<string, string> = {
   "Rate on stremio-addons.net": "Beri nilai di stremio-addons.net",
   "Rate this": "Beri nilai ini",
   "Rate this build": "Beri nilai build ini",
-  "Rate this film": "Beri nilai film ini",
   "Rate this pack": "Beri nilai paket ini",
   "Rate this theme": "Beri nilai tema ini",
   "Rate {count} stars": "Beri nilai {count} bintang",
@@ -919,7 +917,6 @@ const catalog: Record<string, string> = {
   "Recommendations are temporarily unavailable.": "Rekomendasi untuk sementara tidak tersedia.",
   Recommended: "Direkomendasikan",
   "Recommended eBooks": "eBook yang direkomendasikan",
-  "Recommended for You": "Direkomendasikan untuk Anda",
   "Recommended for you": "Direkomendasikan untuk Anda",
   Reconfigure: "Konfigurasi ulang",
   Reconnecting: "Menghubungkan kembali",

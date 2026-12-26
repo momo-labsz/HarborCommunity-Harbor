@@ -10,6 +10,7 @@ type Props = {
   startSec: number;
   scale?: number;
   secondaryText?: string;
+  videoAspect?: number;
 };
 
 export const SubtitleOverlay = memo(function SubtitleOverlay({
@@ -17,27 +18,34 @@ export const SubtitleOverlay = memo(function SubtitleOverlay({
   startSec,
   scale = 1,
   secondaryText = "",
+  videoAspect,
 }: Props) {
   const { settings } = useSettings();
   const kid = useActiveKid();
   const wrapRef = useRef<HTMLDivElement>(null);
+  const [letterbox, setLetterbox] = useState(0);
   const [boxH, setBoxH] = useState(0);
   const [hostGap, setHostGap] = useState(0);
   useEffect(() => {
     const measure = () => {
       const host = wrapRef.current?.offsetParent as HTMLElement | null;
       if (!host || host.clientHeight <= 0) return;
-      setBoxH(host.clientHeight);
-      setHostGap(Math.max(0, window.innerHeight - host.getBoundingClientRect().bottom));
+      const height = videoAspect
+        ? Math.min(host.clientHeight, host.clientWidth / videoAspect)
+        : host.clientHeight;
+      const inset = (host.clientHeight - height) / 2;
+      setLetterbox(inset);
+      setBoxH(height);
+      setHostGap(Math.max(0, window.innerHeight - host.getBoundingClientRect().bottom) + inset);
     };
     measure();
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
-  }, [text]);
+  }, [text, secondaryText, videoAspect]);
 
   const responsive = useMemo(
-    () => (boxH > 0 ? Math.max(0.3, Math.min(2.5, boxH / 1080)) : scale),
-    [boxH, scale],
+    () => (boxH > 0 ? Math.max(videoAspect ? 0.5 : 0.3, Math.min(2.5, boxH / 1080)) : scale),
+    [boxH, scale, videoAspect],
   );
   const baseFont = useMemo(
     () =>
@@ -48,6 +56,7 @@ export const SubtitleOverlay = memo(function SubtitleOverlay({
   );
   const fontSize = useMemo(() => Math.round(baseFont * responsive), [baseFont, responsive]);
   const marginY = useMemo(() => clamp(settings.subMarginY, 0, 100), [settings.subMarginY]);
+  const offset = letterbox ? letterbox + (boxH * marginY) / 100 : String(marginY) + "%";
   const cover = useSubtitleLiftCover(settings.subLiftAboveControls, marginY);
   const hostH = boxH > 0 ? boxH : window.innerHeight;
   const lift =
@@ -156,7 +165,7 @@ export const SubtitleOverlay = memo(function SubtitleOverlay({
       {secondBlock && secondTop && (
         <div
           className={`pointer-events-none absolute inset-x-0 z-10 flex ${justify} px-[6%]`}
-          style={{ top: `${marginY}%`, opacity }}
+          style={{ top: offset, opacity }}
         >
           {secondBlock}
         </div>
@@ -165,7 +174,7 @@ export const SubtitleOverlay = memo(function SubtitleOverlay({
         key={startSec}
         ref={wrapRef}
         className={`pointer-events-none absolute inset-x-0 z-10 flex flex-col gap-1.5 ${alignItems} px-[6%] transition-transform duration-300 ease-out motion-reduce:transition-none`}
-        style={{ bottom: `${marginY}%`, opacity, transform: `translateY(${-lift}px)` }}
+        style={{ bottom: offset, opacity, transform: `translateY(${-lift}px)` }}
       >
         {secondBlock && !secondTop && secondBlock}
         {text && (

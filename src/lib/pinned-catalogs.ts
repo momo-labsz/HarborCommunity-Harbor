@@ -62,8 +62,14 @@ let cache: PinnedCatalog[] = load();
 function load(): PinnedCatalog[] {
   try {
     const raw = localStorage.getItem(KEY);
-    if (!raw) return [];
-    const arr = JSON.parse(raw) as unknown;
+    return raw ? parsePins(JSON.parse(raw)) : [];
+  } catch {
+    return [];
+  }
+}
+
+function parsePins(arr: unknown): PinnedCatalog[] {
+  try {
     if (!Array.isArray(arr)) return [];
     const out: PinnedCatalog[] = [];
     for (const el of arr) {
@@ -104,6 +110,12 @@ function commit(next: PinnedCatalog[]) {
 
 export function readPinnedCatalogs(): PinnedCatalog[] {
   return cache;
+}
+
+/** Replaces every pin with the account's. */
+export function replacePinnedCatalogs(next: unknown[]): void {
+  const pins = parsePins(next);
+  if (JSON.stringify(pins) !== JSON.stringify(cache)) commit(pins);
 }
 
 export function isPinned(id: string): boolean {

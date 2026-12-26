@@ -7,6 +7,7 @@ import { musicVideoStream } from "@/lib/music/video";
 import { searchMusicVideos } from "@/lib/music/video-discovery";
 import { useHeroLayers } from "./use-hero-layers";
 import type { MusicCatalogItem, MusicTrack } from "@/lib/music/types";
+import { isPageVisible, onPageVisibleChange } from "@/lib/visibility";
 
 const PREVIEW_VOLUME = 0.38;
 const TEACH_MS = 2600;
@@ -66,7 +67,7 @@ export function MusicHeroMedia({
       !hovering ||
       item?.kind !== "track" ||
       preview?.key === key ||
-      document.hidden ||
+      !isPageVisible() ||
       matchMedia("(prefers-reduced-motion: reduce)").matches
     )
       return;
@@ -83,18 +84,18 @@ export function MusicHeroMedia({
         });
     }, 700);
     const hide = () => {
-      if (document.hidden) {
+      if (!isPageVisible()) {
         cancelled = true;
         setPreview(null);
         setReadyUrl(null);
       }
     };
-    document.addEventListener("visibilitychange", hide);
+    const stopPageVisible = onPageVisibleChange(hide);
     return () => {
       cancelled = true;
       clearTimeout(timer);
       setSeeking(false);
-      document.removeEventListener("visibilitychange", hide);
+      stopPageVisible();
     };
   }, [hovering, key, item?.kind, preview?.key]);
   const live = preview?.key === key ? preview : null;

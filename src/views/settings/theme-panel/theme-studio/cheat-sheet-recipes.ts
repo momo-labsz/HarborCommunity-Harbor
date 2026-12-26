@@ -43,7 +43,7 @@ export const RECIPES: Recipe[] = [
 </div>
 <style>[data-harbor-unread][data-empty] { display: none; }</style>`;
     },
-    why: "Drop this in any custom top bar or sidebar. The attributes do everything: the bell opens the real notification center, the badge stays live, and the account button opens Harbor's real dropdown (profiles, View my profile, Notifications, sign in/out) anchored under it. Zero JS, and new menu items appear in your theme automatically with every Harbor update.",
+    why: "Drop this in any custom top bar or sidebar. The attributes do everything: the bell opens the real notification center, the badge stays live, and the account button opens Harbor's real dropdown (profiles, View my profile, Notifications, sign in/out) anchored to it. Zero JS, and new menu items appear in your theme automatically with every Harbor update.",
   },
   {
     title: "Tint the cinema badge",

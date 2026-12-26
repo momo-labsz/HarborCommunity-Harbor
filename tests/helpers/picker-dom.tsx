@@ -62,12 +62,17 @@ export function source(file: string, partial: Partial<ScoredStream> = {}): Score
 export const withCached = (streams: ScoredStream[], which: (at: number) => boolean) =>
   streams.map((s, at): ScoredStream => ({ ...s, cached: which(at) ? { rd: true } : {} }));
 
-/** Draws one part alone inside Harbor's own settings. */
-export async function renderElement(element: ReactNode): Promise<{ unmount: () => Promise<void> }> {
-  localStorage.clear();
+/** Draws an element with nothing around it. */
+export async function draw(element: ReactNode): Promise<{ unmount: () => Promise<void> }> {
   const root = createRoot(document.getElementById("root")!);
-  await React.act(async () => root.render(<SettingsProvider>{element}</SettingsProvider>));
+  await React.act(async () => root.render(element));
   return { unmount: () => React.act(async () => root.unmount()) };
+}
+
+/** Draws one part alone inside Harbor's own settings. */
+export function renderElement(element: ReactNode) {
+  localStorage.clear();
+  return draw(<SettingsProvider>{element}</SettingsProvider>);
 }
 
 export const act = (run: () => unknown) => React.act(async () => void (await run()));

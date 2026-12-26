@@ -24,6 +24,7 @@ export function OrderedEpisodes({
   onContextMenu,
   onSeasonVisible,
   showSeason,
+  pageActive,
 }: {
   meta: Meta;
   episodes: Episode[];
@@ -38,6 +39,7 @@ export function OrderedEpisodes({
   onContextMenu: (e: React.MouseEvent, season: number, episode: number, watched: boolean) => void;
   onSeasonVisible?: (season: number) => void;
   showSeason: boolean;
+  pageActive: boolean;
 }) {
   const { settings } = useSettings();
   const watchedThresholdValue = watchedThreshold(settings, false, 85);
@@ -118,6 +120,7 @@ export function OrderedEpisodes({
     simklWatched,
     pmdbWatched,
     mwVersion,
+    pageActive,
     watchedThresholdValue,
   ]);
 

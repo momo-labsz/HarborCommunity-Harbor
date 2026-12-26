@@ -417,7 +417,21 @@ async function streamOrCall(
   return merged;
 }
 
-export function popularMangaStream(offset: number, tagId: string | undefined, onChunk: Chunk) {
+export async function popularMangaStream(
+  offset: number,
+  tagId: string | undefined,
+  onChunk: Chunk,
+) {
+  // A single provider has one chunk. Share the hero's in-flight request
+  // and revisioned cache, but keep incremental delivery for All Sources.
+  if (!tagId) {
+    await ensureMangaSources();
+    if (activeMangaSourceId() !== "all") {
+      const data = await popularManga(offset);
+      onChunk(data);
+      return data;
+    }
+  }
   const tag = tagId ?? "";
   return streamOrCall(
     "pop2",

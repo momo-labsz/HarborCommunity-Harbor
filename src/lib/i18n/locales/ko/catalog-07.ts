@@ -131,7 +131,6 @@ const catalog07: Record<string, string> = {
   "Open manga": "만화 열기",
   "Open manga details": "만화 상세 정보 열기",
   "Open on IMDb": "IMDb에서 열기",
-  "Open on Letterboxd": "Letterboxd에서 열기",
   "Open on computer": "컴퓨터에서 열기",
   "Open or close the episode panel.": "에피소드 패널을 열거나 닫습니다.",
   "Open or close the in-player stream switcher.": "플레이어 내 스트림 전환기를 열거나 닫습니다.",
@@ -703,7 +702,6 @@ const catalog07: Record<string, string> = {
   "Popular Manga": "인기 만화",
   "Popular Movies": "인기 영화",
   "Popular Series": "인기 시리즈",
-  "Popular This Week": "이번 주 인기작",
   "Popular community addons ranked by the public directory's stars. Install anything else by URL on the Browse tab.":
     "공개 디렉터리의 별점순 인기 커뮤니티 애드온입니다. 그 밖의 애드온은 둘러보기 탭에서 URL로 설치하세요.",
   "Popular eBooks": "인기 eBook",
@@ -993,7 +991,6 @@ const catalog07: Record<string, string> = {
   "Rate on stremio-addons.net": "stremio-addons.net에서 평가",
   "Rate this": "평가하기",
   "Rate this build": "이 빌드 평가",
-  "Rate this film": "이 영화 평가하기",
   "Rate this pack": "이 팩 평가",
   "Rate this theme": "이 테마 평가하기",
   "Rate {count} stars": "별 {count}개로 평가",

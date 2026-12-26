@@ -854,7 +854,7 @@ const misc: Record<string, string> = {
     "トレンド、劇場公開中、各配信サービスの話題作。",
   "Your Stremio library + addons sync in untouched.":
     "Stremioのライブラリとアドオンをそのまま同期。",
-  "No telemetry, no servers, no bundled keys.": "テレメトリなし、サーバーなし、組み込みキーなし。",
+  "You choose your sources. No bundled keys.": "ソースは自分で選べます。組み込みキーはありません。",
   "Built for Adventure!": "冒険のために！",
   "Harbor curated": "Harborセレクト",
   "Hero, Top 10, Trending, In Theaters, per-service rails. Your addons append underneath.":

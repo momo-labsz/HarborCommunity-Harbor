@@ -108,7 +108,11 @@ export function PreviewBlock({ data, onDetails }: { data: PreviewData; onDetails
         />
       </div>
       {synopsis && (
-        <p data-stagger="2" className="line-clamp-3 text-[13.5px] leading-[1.5] text-ink-muted">
+        <p
+          dir="auto"
+          data-stagger="2"
+          className="line-clamp-3 text-[13.5px] leading-[1.5] text-ink-muted"
+        >
           {synopsis}
         </p>
       )}

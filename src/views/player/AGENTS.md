@@ -21,3 +21,4 @@
 - Global rows stay live inside the player, so a new default must not collide with any Player or Global default; Manga keys are a separate space.
 - Number keys are digit groups (`playerJumpDigits`): the row stores only a modifier and `digitFromEvent` reads the digit.
 - Windows without `SettingsProvider` (PiP, trailers) read overrides with `storedHotkeyOverrides` and match player rows with `matchPlayerKey`.
+- A key shown in a player tooltip goes through `withHotkey`, a `tone="tip"` `KeyChips` or `showsHotkeyInTooltip` (for a `title` or hand-built keys), so "Show player shortcuts in tooltips" and each row's eye toggle apply. Menu chips always show their keys.

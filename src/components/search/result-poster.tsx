@@ -7,16 +7,20 @@ export function ResultPoster({
   type,
   poster,
   className,
+  width,
 }: {
   id: string;
   type: MetaType;
   poster?: string;
   className?: string;
+  width?: number;
 }) {
   const { settings } = useSettings();
   const chain = usePosterChain(settings.rpdbKey, id, poster, narrowMediaType(type));
   return (
     <Poster
+      paceArtwork
+      cardWidth={width}
       src={chain.src}
       seed={id}
       ratio="portrait"

@@ -13,7 +13,6 @@ const repairs: Record<string, string> = {
     "{n} названия требуют проверки – помогите их определить.",
   "{n} titles need review — help us identify them.#one":
     "{n} название требует проверки – помогите его определить.",
-  "★ {rating} — Change": "★ {rating} – изменить",
   "1 title needs review — help us identify it.":
     "1 название требует проверки – помогите его определить.",
   "10s": "10 с",

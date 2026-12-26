@@ -304,7 +304,7 @@ function Switch({
         }`}
       >
         <span
-          className={`absolute start-0.5 top-0.5 h-3 w-3 rounded-full bg-white shadow transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+          className={`absolute start-0.5 top-0.5 h-3 w-3 rounded-full ${checked ? "bg-on-accent" : "bg-white"} shadow transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
             checked ? "translate-x-3 rtl:-translate-x-3" : ""
           }`}
         />

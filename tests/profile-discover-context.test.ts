@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { JSDOM } from "jsdom";
+import { NoSizes, titleLogoParts } from "./helpers/title-logo.ts";
 import * as React from "react";
 import * as jsxRuntime from "react/jsx-runtime";
 import * as ReactDom from "react-dom";
@@ -10,11 +11,15 @@ import ts from "typescript";
 import * as contextMenu from "../src/lib/context-menu.tsx";
 import { dispatchKeyboardContextMenu } from "../src/lib/context-content.ts";
 import { pickTmdbTitle, tmdbEnglishTitle } from "../src/lib/providers/tmdb/tmdb-title-fallback.ts";
+import * as chosenParts from "../src/lib/chosen.ts";
+
+Object.assign(globalThis, { ResizeObserver: NoSizes });
 
 function componentLoader(extra: Record<string, unknown> = {}) {
   const wrap = ({ children }: { children?: React.ReactNode }) =>
     React.createElement("div", null, children);
   const deps: Record<string, unknown> = {
+    ...titleLogoParts(),
     "@/components/dropdown": { Dropdown: () => null },
     "@/lib/social/profile-rating-engagement": {
       loadProfileRatingEngagement: async () => new Map(),
@@ -24,6 +29,7 @@ function componentLoader(extra: Record<string, unknown> = {}) {
     "react-dom": ReactDom,
     "lucide-react": lucide,
     "@/lib/context-menu": contextMenu,
+    "@/lib/chosen": chosenParts,
     "@/lib/i18n": { useT: () => (key: string) => key },
     "@/components/poster": {
       Poster: ({ src }: { src?: string }) => React.createElement("img", { src, alt: "Poster" }),
@@ -46,6 +52,7 @@ function componentLoader(extra: Record<string, unknown> = {}) {
         return () => {};
       },
     },
+    "@/lib/platform": { isWebOsTv: () => false, isTvBuild: () => false },
     "@/lib/cache": {
       lruSet: (map: Map<string, unknown>, key: string, value: unknown) => map.set(key, value),
     },
@@ -381,6 +388,39 @@ test("profile My Lists posters use shared title semantics, preserve manga, and d
   }
 });
 
+test("Discover observes the live banner after loading and releases it when the feed clears", async () => {
+  const h = await fixture();
+  try {
+    const observed = new Set<Element>();
+    const load = componentLoader({
+      "@/lib/keyboard-navigation/geometry": { keysAreIn: () => false },
+      "@/lib/page-in-sight": { usePageInSight: () => true },
+      "@/lib/visibility": {
+        observe: (el: Element) => {
+          observed.add(el);
+          return () => observed.delete(el);
+        },
+      },
+      "./featured-banner/big-card-stack": { BigCardStack: () => null },
+      "./featured-banner/side-panel": { SidePanel: () => null },
+      "./featured-banner/stepper": { Dots: () => null },
+      "./image-lightbox": { Lightbox: () => null },
+    });
+    const { FeaturedBanner } = load("src/components/featured-banner.tsx");
+    const render = (items: { id: string }[]) =>
+      h.render(React.createElement(FeaturedBanner, { items }));
+    await render([]);
+    await render([{ id: "first" }]);
+    assert.ok(observed.has(document.querySelector("[data-featured-layout]")!.parentElement!));
+    await render([]);
+    assert.equal(observed.size, 0);
+    await render([{ id: "second" }]);
+    assert.ok(observed.has(document.querySelector("[data-featured-layout]")!.parentElement!));
+  } finally {
+    await h.close();
+  }
+});
+
 test("Discover large card captures its title and backdrop while nested arrows stay independent", async () => {
   const h = await fixture();
   try {
@@ -561,6 +601,7 @@ function criticsLoader(
       }),
     },
     "@/lib/settings": { useSettings: () => ({ settings }) },
+    "@/lib/smart-play": { smartPlayEpisode: () => undefined },
     "@/lib/view": {
       useView: () => ({
         openMeta: options.openMeta ?? (() => {}),
@@ -575,7 +616,7 @@ function criticsLoader(
     },
     "./critics-pick/linked-review": { LinkedReview: ({ text }: { text: string }) => text },
     "./critics-pick/overview-modal": { OverviewModal: () => null },
-    "./critics-pick/lightbox": {
+    "./image-lightbox": {
       Lightbox: (props: { images: string[]; startIndex: number; onClose: () => void }) =>
         React.createElement(
           "button",

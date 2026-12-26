@@ -432,8 +432,6 @@ const playback: Record<string, string> = {
   "Subtitle auto-sync": "字幕自动同步",
   "Harbor times out-of-sync subtitles to the audio for you, on any external subtitle. It works on the mpv player and leaves embedded tracks alone, since those are already in sync.":
     "Harbor 可根据音频自动校准所有不同步外挂字幕的时间轴。此功能适用于 mpv 播放器，且不会改动内嵌字幕轨，因为它们已经同步。",
-  "When a subtitle runs early or late, Harbor measures the speech and corrects the timing on its own. Off by default.":
-    "当字幕提前或延后时，Harbor 会分析语音并自动校正时间。默认关闭。",
   "Identity matches from content hashing and the community database always apply on their own. Timing worked out from the audio only offers a fix until it has earned trust. Turn this on to let those audio-derived fixes apply automatically too.":
     "通过内容哈希和社区数据库识别出的匹配项始终会自动应用。仅根据音频计算出的时间修正，在获得足够信任前只会提供修复建议。开启后，这些基于音频的修正也会自动应用。",
   "Keeps watching through playback and gently re-nudges the timing if the subtitle slips out of sync partway through.":

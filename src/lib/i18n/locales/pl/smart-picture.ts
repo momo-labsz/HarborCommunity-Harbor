@@ -58,6 +58,24 @@ const smartPicture: Record<string, string> = {
   "Running lighter": "Działa lżej",
   "With the mpv profile Maximum quality, Smart picture uses its own scalers and deband while it runs.":
     "Przy profilu mpv Najwyższa jakość Inteligentny obraz używa podczas działania własnych skalerów i własnego debandingu.",
+  "shaders.load.light": "Małe obciążenie",
+  "shaders.load.quality": "Jakość",
+  "shaders.load.heavy": "Duże obciążenie",
+  "shaders.strength.light": "Lekka",
+  "shaders.strength.balanced": "Zrównoważona",
+  "shaders.strength.max": "Maksymalna",
+  "shaders.variant.light": "Lekki",
+  "High quality HDR to SDR tone and gamut mapping as a shader pipeline, for PQ (HDR10) sources. Use this instead of Harbor's built-in tone-mapping. Turn off the built-in HDR to SDR conversion first, it cannot run alongside this. Needs the gpu-next renderer, so it is reliable on Windows and unverified on macOS.":
+    "Wysokiej jakości mapowanie tonów i gamutu z HDR na SDR w postaci łańcucha shaderów, dla źródeł PQ (HDR10). Użyj go zamiast wbudowanego w Harbor mapowania tonów. Najpierw wyłącz wbudowaną konwersję HDR na SDR, nie może działać jednocześnie. Wymaga renderera gpu-next, więc działa niezawodnie w systemie Windows, a w macOS nie zostało sprawdzone.",
+  "Not verified on macOS yet. It needs the gpu-next renderer, which is reliable on Windows.":
+    "Jeszcze niesprawdzone w macOS. Wymaga renderera gpu-next, który działa niezawodnie w systemie Windows.",
+  "Shader files": "Pliki shadera",
+  "Downloaded and ready to use. Re-download to pick up a newer version from the author.":
+    "Pobrano i gotowe do użycia. Pobierz ponownie, aby uzyskać nowszą wersję od autora.",
+  "Light on the graphics card.": "Małe obciążenie karty graficznej.",
+  "Moderate load on the graphics card.": "Umiarkowane obciążenie karty graficznej.",
+  "Heavy on the graphics card.": "Duże obciążenie karty graficznej.",
+  "Applies to live action when you play it.": "Dotyczy produkcji aktorskich podczas odtwarzania.",
 };
 
 export default smartPicture;

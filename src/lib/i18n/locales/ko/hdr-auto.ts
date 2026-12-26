@@ -1,8 +1,16 @@
-// The HDR choice "Automatic, match the display" (Windows).
 const hdrAuto: Record<string, string> = {
-  "Automatic, match the display": "자동, 디스플레이에 맞춤",
-  'Plays like "True HDR, embedded" while HDR is turned on in Windows for the display, and like "Tonemap to SDR" while it is off. Follows the display during playback too. With Line-free video mode on, HDR that is turned on in the middle of a video takes effect after you close the player and open it again.':
-    "Windows에서 해당 디스플레이의 HDR이 켜져 있는 동안에는 ‘트루 HDR, 내장’처럼, 꺼져 있는 동안에는 ‘SDR로 톤 매핑’처럼 재생합니다. 재생 중에도 자동으로 전환됩니다. ‘밝은 선 제거 모드’가 켜져 있으면, 영상 도중에 켠 HDR은 플레이어를 닫았다가 다시 연 뒤에 적용됩니다.",
+  "Force SDR": "SDR 강제 적용",
+  "mpv follows Windows HDR. When HDR is off, Harbor tone maps HDR video to SDR.":
+    "mpv는 Windows HDR 설정을 따릅니다. HDR이 꺼져 있으면 Harbor가 HDR 영상을 SDR로 톤 매핑합니다.",
+  "Always tone map HDR video to SDR, even when Windows HDR is on.":
+    "Windows HDR이 켜져 있어도 항상 HDR 영상을 SDR로 톤 매핑합니다.",
+  "Video output": "비디오 출력",
+  Interop: "상호 운용",
+  "Pixel format": "픽셀 형식",
+  "Source transfer": "소스 전달 함수",
+  "HDR output": "HDR 출력",
+  "Output transfer": "출력 전달 함수",
+  "Playback stats": "재생 통계",
 };
 
 export default hdrAuto;

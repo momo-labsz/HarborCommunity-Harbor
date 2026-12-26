@@ -1,3 +1,4 @@
+import { TvMenuKeys } from "@/components/tv-modal-close";
 import { DmUnreadBadge } from "@/components/dm/dm-unread-badge";
 import { useEffect, useState } from "react";
 import {
@@ -13,6 +14,7 @@ import {
   UserRound,
   Users,
 } from "lucide-react";
+import { avatarLetters } from "@/lib/avatar-letters";
 import { useT } from "@/lib/i18n";
 import { useSettings } from "@/lib/settings";
 import { getSecondaryPrivileges } from "@/lib/profiles/privileges";
@@ -143,7 +145,8 @@ export function AccountMenuPanel({
   return (
     <>
       <div
-        className={`harbor-profile-dropdown absolute z-40 overflow-hidden rounded-md bg-elevated ring-1 ring-edge shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)] ${positionClass}`}
+        data-tv-focus-scope
+        className={`harbor-profile-dropdown z-40 min-w-[232px] overflow-hidden rounded-md bg-elevated ring-1 ring-edge shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)] ${positionClass}`}
       >
         {showHeader && (
           <div className="border-b border-edge-soft px-4 py-2.5">
@@ -175,7 +178,7 @@ export function AccountMenuPanel({
                 >
                   <span className="relative inline-flex shrink-0">
                     <span
-                      className="flex h-7 w-7 items-center justify-center overflow-hidden rounded-full text-xs font-semibold text-white shadow-sm ring-1 ring-edge"
+                      className={`flex h-7 w-7 items-center justify-center overflow-hidden rounded-full text-xs font-semibold ${avatarLetters(color)} shadow-sm ring-1 ring-edge`}
                       style={{ backgroundColor: color }}
                     >
                       {avatarUrl ? (
@@ -220,7 +223,7 @@ export function AccountMenuPanel({
                 className="flex items-center gap-2.5 rounded-md px-2 py-1.5 text-start transition-colors duration-150 ease-[var(--ease-out)] hover:bg-raised active:scale-[0.98]"
               >
                 <span className="relative inline-flex shrink-0">
-                  <ProfileAvatar profile={p} user={null} fallbackAvatar={null} size="sm" />
+                  <ProfileAvatar profile={p} user={null} size="sm" />
                   {p.passwordHash && (
                     <span className="absolute -bottom-0.5 -end-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-canvas text-ink ring-1 ring-edge">
                       <Lock size={8} strokeWidth={2.6} />
@@ -258,7 +261,13 @@ export function AccountMenuPanel({
               </button>
             )}
             {author && (
-              <button onClick={() => requestOpenDm()} className={ITEM}>
+              <button
+                onClick={() => {
+                  requestOpenDm();
+                  setMenuOpen(false);
+                }}
+                className={ITEM}
+              >
                 <MessageSquare size={14} strokeWidth={2.2} />
                 {t("Messages")}
                 {dmUnread > 0 && <DmUnreadBadge count={dmUnread} className="ms-auto" />}
@@ -375,6 +384,7 @@ export function AccountMenuPanel({
             ) : null}
           </div>
         )}
+        <TvMenuKeys onClose={() => setMenuOpen(false)} />
       </div>
     </>
   );

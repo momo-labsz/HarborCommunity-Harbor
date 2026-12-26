@@ -25,6 +25,7 @@ import {
   withTrackNext,
 } from "../src/lib/music/queue-insert";
 import { adoptRequestedIdentity } from "../src/lib/music/queue-source";
+import { oneLibrary } from "./helpers/one-library.ts";
 
 const track = (artist: string, n: number): MusicTrack => ({
   id: `deezer:track:${artist}-${n}`,
@@ -718,6 +719,8 @@ function playerEntries() {
     queueTrackKey,
     filterBlockedTracks: (tracks: MusicTrack[]) => tracks,
     publish: (patch: unknown) => Object.assign(state, patch),
+    library: null,
+    ...oneLibrary(async () => {}),
     invoke: async () => {},
     insertIntoQueue,
     markManuallyQueued,

@@ -3,7 +3,6 @@ import { Info } from "./icons";
 import { useEffect, useState } from "react";
 import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
-import { isAndroid } from "@/lib/platform";
 import { SHADER_CATALOG } from "@/lib/player/shader-catalog";
 import { shaderDir } from "@/lib/shaders";
 import { smartPictureOn } from "@/views/player/hooks/use-anime4k";
@@ -17,6 +16,46 @@ import { MangaUpscaleCard } from "./shaders-panel/manga-upscale-card";
 import { STAGE_LABEL, STAGE_SEQUENCE } from "./shaders-panel/stages";
 
 const ANIME_IDS = new Set(["fsrcnnx", "ravu", "nnedi3"]);
+
+export function Anime4kSection({ paired = false }: { paired?: boolean } = {}) {
+  const t = useT();
+  const { settings, update } = useSettings();
+  return (
+    <>
+      {" "}
+      <Section
+        title={t("Anime4K upscaling")}
+        subtitle={t(
+          "Sharpen lines and clean up color gradients in anime. Enable Anime4K to download its shader pack and choose a preset.",
+        )}
+      >
+        <ToggleRow
+          label={t("Enable Anime4K")}
+          sub={t("Processes video while it plays. Uses extra graphics power.")}
+          value={settings.playerAnime4k}
+          onChange={(v) => update({ playerAnime4k: v })}
+        />
+        {settings.playerAnime4k && (
+          <ToggleRow
+            label={t("Only on anime")}
+            sub={t("Skip live-action video. Turn this off to apply Anime4K to all videos.")}
+            value={settings.playerAnime4kAnimeOnly}
+            onChange={(v) => update({ playerAnime4kAnimeOnly: v })}
+          />
+        )}
+        {settings.playerAnime4k && (
+          <ToggleRow
+            label={t("Show Anime4K indicator")}
+            sub={t("Show a badge and frame rate while Anime4K is running.")}
+            value={settings.playerAnime4kIndicator}
+            onChange={(v) => update({ playerAnime4kIndicator: v })}
+          />
+        )}
+      </Section>
+      {settings.playerAnime4k && <Anime4kShaderList paired={paired} />}
+    </>
+  );
+}
 
 type Tab = "smart" | "anime4k" | "manga" | "more";
 
@@ -55,7 +94,7 @@ export function ShadersPanel() {
       ? [
           { id: "smart", label: t("Smart picture") },
           { id: "anime4k", label: t("Anime Shaders") },
-          ...(isAndroid() ? [] : [{ id: "manga", label: t("Manga Shaders") }]),
+          { id: "manga", label: t("Manga Shaders") },
           { id: "more", label: t("More shaders") },
         ]
       : [],
@@ -98,37 +137,7 @@ export function ShadersPanel() {
 
       {tab === "anime4k" && (
         <>
-          <Section
-            title={t("Anime4K upscaling")}
-            subtitle={t(
-              "Sharpen lines and clean up color gradients in anime. Enable Anime4K to download its shader pack and choose a preset.",
-            )}
-          >
-            <ToggleRow
-              label={t("Enable Anime4K")}
-              sub={t("Processes video while it plays. Uses extra graphics power.")}
-              value={settings.playerAnime4k}
-              onChange={(v) => update({ playerAnime4k: v })}
-            />
-            {settings.playerAnime4k && (
-              <ToggleRow
-                label={t("Only on anime")}
-                sub={t("Skip live-action video. Turn this off to apply Anime4K to all videos.")}
-                value={settings.playerAnime4kAnimeOnly}
-                onChange={(v) => update({ playerAnime4kAnimeOnly: v })}
-              />
-            )}
-            {settings.playerAnime4k && (
-              <ToggleRow
-                label={t("Show Anime4K indicator")}
-                sub={t("Show a badge and frame rate while Anime4K is running.")}
-                value={settings.playerAnime4kIndicator}
-                onChange={(v) => update({ playerAnime4kIndicator: v })}
-              />
-            )}
-          </Section>
-
-          {settings.playerAnime4k && <Anime4kShaderList />}
+          <Anime4kSection />
 
           <Section title={t("Anime upscalers")}>
             {SHADER_CATALOG.filter((e) => ANIME_IDS.has(e.id)).map((entry) => (

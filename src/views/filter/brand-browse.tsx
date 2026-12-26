@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { chosen } from "@/lib/chosen";
 import { PickCard } from "@/components/pick-card";
 import { MOVIE_GENRES, TV_GENRES } from "@/lib/feed/tags";
 import type { Meta } from "@/lib/cinemeta";
 import { browseDiscoverKey } from "@/lib/providers/tmdb/browse-kind";
 import { tmdbDiscover } from "@/lib/providers/tmdb";
+import { useSessionState } from "@/lib/session-state";
 import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
 import { browsedId, type Browsed } from "./browsed";
+import { filterKey } from "./filter-key";
 
 type Sort = "popular" | "rated" | "newest" | "oldest";
 
@@ -39,7 +42,12 @@ function Chip({
   children: React.ReactNode;
 }) {
   return (
-    <button type="button" onClick={onClick} className={`brand-chip ${on ? "is-on" : ""}`}>
+    <button
+      type="button"
+      onClick={onClick}
+      className={`brand-chip ${on ? "is-on" : ""}`}
+      {...chosen(on)}
+    >
       {children}
     </button>
   );
@@ -49,14 +57,16 @@ export function BrandBrowse({ filter }: { filter: Browsed }) {
   const t = useT();
   const { settings } = useSettings();
   const mediaType = filter.mediaType;
-  const [sort, setSort] = useState<Sort>("popular");
-  const [genre, setGenre] = useState<number | null>(null);
-  const [decade, setDecade] = useState<number | null>(null);
+  const kept = `${filterKey(filter)}:browse`;
+  const [sort, setSort] = useSessionState<Sort>(`${kept}:sort`, "popular");
+  const [genre, setGenre] = useSessionState<number | null>(`${kept}:genre`, null);
+  const [decade, setDecade] = useSessionState<number | null>(`${kept}:decade`, null);
   const [query, setQuery] = useState("");
   const [items, setItems] = useState<Meta[] | null>(null);
   const [page, setPage] = useState(1);
   const [done, setDone] = useState(false);
-  const busy = useRef(false);
+  /** The filters whose films are on their way: an answer to any others comes too late. */
+  const busy = useRef<Record<string, string> | null>(null);
   const sentinel = useRef<HTMLDivElement>(null);
 
   const key = browseDiscoverKey(filter.kind);
@@ -89,10 +99,11 @@ export function BrandBrowse({ filter }: { filter: Browsed }) {
 
   const load = useCallback(
     (next: number) => {
-      if (!settings.tmdbKey || busy.current || done) return;
-      busy.current = true;
+      if (!settings.tmdbKey || busy.current === params || done) return;
+      busy.current = params;
       void tmdbDiscover(settings.tmdbKey, mediaType, { ...params, page: String(next) })
         .then((res) => {
+          if (busy.current !== params) return;
           setItems((prev) => {
             const seen = new Set((prev ?? []).map((m) => m.id));
             return [...(prev ?? []), ...res.filter((m) => !seen.has(m.id))];
@@ -100,9 +111,11 @@ export function BrandBrowse({ filter }: { filter: Browsed }) {
           setPage(next);
           if (res.length < 20) setDone(true);
         })
-        .catch(() => setDone(true))
+        .catch(() => {
+          if (busy.current === params) setDone(true);
+        })
         .finally(() => {
-          busy.current = false;
+          if (busy.current === params) busy.current = null;
         });
     },
     [settings.tmdbKey, mediaType, params, done],

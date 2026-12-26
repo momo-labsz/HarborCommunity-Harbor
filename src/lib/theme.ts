@@ -1,19 +1,22 @@
+import type { Settings } from "./settings/types";
 import { kawaiiCss } from "./theme-kawaii";
-import auroraPreview from "@/assets/theme-previews/aurora.png";
-import crunchPreview from "@/assets/theme-previews/crunchy.png";
-import draculaPreview from "@/assets/theme-previews/dracula.png";
-import forestPreview from "@/assets/theme-previews/forest.png";
-import harborPreview from "@/assets/theme-previews/harbor.png";
-import kawaiiPreview from "@/assets/theme-previews/kawaii.jpg";
-import minuiPreview from "@/assets/theme-previews/minui.png";
-import minuiDarkPreview from "@/assets/theme-previews/minui-dark.png";
-import noirPreview from "@/assets/theme-previews/noir.png";
-import nordPreview from "@/assets/theme-previews/nord.png";
-import royalPreview from "@/assets/theme-previews/royal.png";
-import stremioPreview from "@/assets/theme-previews/stremio.png";
-import velvetPreview from "@/assets/theme-previews/velvet.png";
+import auroraPreview from "@/assets/theme-previews/aurora.webp";
+import crunchPreview from "@/assets/theme-previews/crunchy.webp";
+import draculaPreview from "@/assets/theme-previews/dracula.webp";
+import forestPreview from "@/assets/theme-previews/forest.webp";
+import harborClassicPreview from "@/assets/theme-previews/harbor-classic.webp";
+import harborPreview from "@/assets/theme-previews/harbor.webp";
+import kawaiiPreview from "@/assets/theme-previews/kawaii.webp";
+import minuiPreview from "@/assets/theme-previews/minui.webp";
+import minuiDarkPreview from "@/assets/theme-previews/minui-dark.webp";
+import noirPreview from "@/assets/theme-previews/noir.webp";
+import nordPreview from "@/assets/theme-previews/nord.webp";
+import royalPreview from "@/assets/theme-previews/royal.webp";
+import stremioPreview from "@/assets/theme-previews/stremio.webp";
+import velvetPreview from "@/assets/theme-previews/velvet.webp";
 import { getCustomThemes } from "./custom-themes";
 import { t } from "./i18n";
+import { drawsPhonePages } from "./platform";
 import { MIDNIGHT_PRESET } from "@/themes/midnight/midnight-preset";
 
 function escapeGeneratedHtml(value: string): string {
@@ -25,6 +28,7 @@ function escapeGeneratedHtml(value: string): string {
 }
 
 export type ThemePresetId =
+  | "harbor"
   | "cool-grey"
   | "nord"
   | "stremio"
@@ -47,13 +51,23 @@ export type ThemeLayout =
   | "cinematic"
   | "custom"
   | "midnight";
-export type ThemeCardStyle = "flat" | "glass" | "stremio" | "minui" | "crunch" | "noir" | "custom";
+// "harbor" belongs to the built-in Harbor theme: theme files and Theme Studio do not offer it.
+export type ThemeCardStyle =
+  | "flat"
+  | "glass"
+  | "stremio"
+  | "minui"
+  | "crunch"
+  | "noir"
+  | "custom"
+  | "harbor";
 export type ThemeButtonStyle = "flat" | "glossy" | "minui" | "crunch" | "noir" | "custom";
 
 export type ActiveThemeId = ThemePresetId | "midnight" | "custom" | `user:${string}`;
 
 export type FontPairId =
   | "sentient-switzer"
+  | "inter-tight"
   | "fraunces-inter"
   | "general-sans"
   | "cabinet-switzer"
@@ -133,11 +147,38 @@ export type FontPair = {
 };
 
 export const THEME_PRESETS: Record<ThemePresetId, ThemePreset> = {
+  harbor: {
+    id: "harbor",
+    name: "Harbor",
+    blurb: "Harbor's own look. Near black, clear type, quiet menus.",
+    previewImage: harborPreview,
+    credit: { name: "giinyu" },
+    swatch: ["#060607", "#141416", "#ececf0"],
+    tokens: {
+      "--color-canvas": "#060607",
+      "--color-surface": "#0d0d0f",
+      "--color-elevated": "#141416",
+      "--color-raised": "#1c1c1f",
+      "--color-ink": "#f3f3f5",
+      "--color-ink-muted": "#b4b4ba",
+      "--color-ink-subtle": "#7c7c84",
+      "--color-edge": "#ffffff22",
+      "--color-edge-soft": "#ffffff10",
+      "--color-accent": "#ececf0",
+      "--color-accent-soft": "#ececf026",
+      "--color-danger": "#ff6b6b",
+    },
+    layout: "sidebar",
+    cardStyle: "harbor",
+    buttonStyle: "flat",
+    bokeh: false,
+    fontPair: "inter-tight",
+  },
   "cool-grey": {
     id: "cool-grey",
-    name: "Harbor default",
-    blurb: "What ships out of the box.",
-    previewImage: harborPreview,
+    name: "Harbor Classic",
+    blurb: "Harbor's first look. Cool grey with a warm accent.",
+    previewImage: harborClassicPreview,
     swatch: ["#2c2e36", "#3a3d47", "#dcdde4"],
     tokens: {
       "--color-canvas": "oklch(0.18 0.004 260)",
@@ -179,7 +220,7 @@ export const THEME_PRESETS: Record<ThemePresetId, ThemePreset> = {
   stremio: {
     id: "stremio",
     name: "Stremio",
-    blurb: "Purple accent, Indigo gradient, Narrow icon rail.",
+    blurb: "Purple accent, indigo background, narrow icon menu.",
     previewImage: stremioPreview,
     swatch: ["#0c0b11", "#1a173e", "#7b5bf5"],
     tokens: {
@@ -207,7 +248,7 @@ export const THEME_PRESETS: Record<ThemePresetId, ThemePreset> = {
   crunch: {
     id: "crunch",
     name: "Crunchy",
-    blurb: "Charcoal chrome with a spice-orange accent. Bold and clean.",
+    blurb: "Charcoal and black with a spice-orange accent.",
     previewImage: crunchPreview,
     swatch: ["#000000", "#272727", "#ff640a"],
     tokens: {
@@ -280,7 +321,7 @@ export const THEME_PRESETS: Record<ThemePresetId, ThemePreset> = {
   forest: {
     id: "forest",
     name: "Forest",
-    blurb: "Greens, low saturation.",
+    blurb: "Quiet, muted greens.",
     previewImage: forestPreview,
     swatch: ["#1a221d", "#26312a", "#dde7df"],
     tokens: {
@@ -655,7 +696,7 @@ aside[data-harbor-sidebar] > div:last-child .bg-elevated/50 {
 main {
   background-color: transparent !important;
 }
-main.absolute.inset-0 {
+html:not([data-big-picture]) main.absolute.inset-0 {
   background-color: var(--color-canvas) !important;
 }
 .flex.flex-col.gap-5 > .flex > .flex > h3.truncate.font-medium.tracking-tight,
@@ -832,14 +873,17 @@ main.absolute .border-b {
   -webkit-backdrop-filter: blur(20px) saturate(130%) !important;
   box-shadow: 0 1.5em 3em rgba(0, 0, 0, 0.45) !important;
 }
-/* Dialogs and portalled menus need opaque content, unlike decorative cards. */
+/* Dialogs and portalled menus need opaque content, unlike decorative cards. A dialog
+   that covers the screen is the dimmed backdrop, so its panel is painted instead. */
 .modal-panel,
 .modal-panel.bg-surface,
 .modal-panel.bg-elevated,
-[role="dialog"][aria-modal="true"],
-[role="dialog"][aria-modal="true"].bg-surface,
-[role="dialog"][aria-modal="true"].bg-elevated,
-[role="alertdialog"],
+[role="dialog"][aria-modal="true"]:not(.inset-0),
+[role="dialog"][aria-modal="true"].inset-0 > .bg-surface:not(button):not(.rounded-full),
+[role="dialog"][aria-modal="true"].inset-0 > .bg-elevated:not(button):not(.rounded-full),
+[role="alertdialog"]:not(.inset-0),
+[role="alertdialog"].inset-0 > .bg-surface:not(button):not(.rounded-full),
+[role="alertdialog"].inset-0 > .bg-elevated:not(button):not(.rounded-full),
 [role="alertdialog"].bg-surface:not(button),
 [role="alertdialog"].bg-elevated:not(button),
 [data-dropdown-menu],
@@ -1214,6 +1258,7 @@ function buildElegantFinJs(): string {
       }
     }
   });
+  var opener = null;
   function gamesWorkspaceActive() {
     if (!sidebar) return false;
     var shell = sidebar.closest("[data-harbor-shell]");
@@ -1232,6 +1277,12 @@ function buildElegantFinJs(): string {
     if (sidebar) sidebar.inert = hidden || (!collapsed && !open && !gamesNavigationOpen());
     var menu = document.getElementById("ef-menu");
     if (menu) menu.setAttribute("aria-expanded", String(open && !hidden && !collapsed));
+    // Over the page the drawer keeps a remote's focus, and Back closes it.
+    var overlay = open && !hidden && !collapsed;
+    if (sidebar) ["data-back-layer", "data-tv-focus-scope"].forEach(function (name) {
+      if (overlay) sidebar.setAttribute(name, "");
+      else sidebar.removeAttribute(name);
+    });
   }
   function setOpen(open) {
     if (open === undefined) open = !root.classList.contains("ef-drawer-open");
@@ -1269,6 +1320,7 @@ function buildElegantFinJs(): string {
     var t = e.target;
     if (!t || !t.closest) return;
     if (t.closest("#ef-menu")) {
+      opener = t.closest("#ef-menu");
       setOpen();
       return;
     }
@@ -1296,6 +1348,7 @@ function buildElegantFinJs(): string {
         var expand = sidebar.querySelector("[data-harbor-sidebar-toggle]");
         if (expand) expand.click();
       }
+      opener = t.closest("#ef-profile");
       setOpen(!opened);
       return;
     }
@@ -1307,9 +1360,11 @@ function buildElegantFinJs(): string {
   function onKey(e) {
     if (e.key !== "Escape") return;
     var restoreFocus = sidebar && sidebar.getAttribute("data-collapsed") !== "true" && sidebar.contains(document.activeElement);
+    var wasOverlay = sidebar && sidebar.hasAttribute("data-back-layer");
     setOpen(false);
-    var menu = document.getElementById("ef-menu");
-    if (restoreFocus && menu) menu.focus({ preventScroll: true });
+    if (wasOverlay) e.preventDefault();
+    var back = opener && opener.isConnected ? opener : document.getElementById("ef-menu");
+    if (restoreFocus && back) back.focus({ preventScroll: true });
   }
   function tick() {
     syncSidebar();
@@ -1370,7 +1425,11 @@ function buildElegantFinJs(): string {
     observer.disconnect();
     factObserver.disconnect();
     for (var i = 0; i < facts.length; i++) root.classList.remove(facts[i][0]);
-    if (sidebar) sidebar.inert = originalInert;
+    if (sidebar) {
+      sidebar.inert = originalInert;
+      sidebar.removeAttribute("data-back-layer");
+      sidebar.removeAttribute("data-tv-focus-scope");
+    }
     root.classList.remove("ef-drawer-open");
     document.removeEventListener("click", onClick, true);
     window.removeEventListener("keydown", onKey);
@@ -1775,7 +1834,7 @@ export const FEATURED_CUSTOM_THEMES: ThemePreset[] = [
   {
     id: "kawaii" as ThemePresetId,
     name: "Kawaii",
-    blurb: "Pink gingham over cream, white cards, rounded Japanese type. Sweet and soft.",
+    blurb: "Pink gingham over cream. Sweet and soft.",
     swatch: ["#fdefe0", "#fbd8e2", "#f090ae"],
     tokens: {
       "--color-canvas": "#fdefe0",
@@ -1802,7 +1861,7 @@ export const FEATURED_CUSTOM_THEMES: ThemePreset[] = [
   {
     id: "aurora" as ThemePresetId,
     name: "Aurora",
-    blurb: "Liquid glass / Frutiger Aero. Top dock, glossy cards, bokeh sky.",
+    blurb: "Glass over a blue sky, with the menu on top.",
     swatch: ["#0c1a3a", "#1f4ea8", "#7cd6ff"],
     tokens: {
       "--color-canvas": "#06112a",
@@ -1832,7 +1891,7 @@ export const FEATURED_CUSTOM_THEMES: ThemePreset[] = [
   {
     id: "minui" as ThemePresetId,
     name: "MinUI",
-    blurb: "Floating icon dock. Crisp and light. Big targets, restrained chrome.",
+    blurb: "Light and crisp, with a floating icon menu.",
     previewImage: minuiPreview,
     swatch: ["#f7f7f8", "#ffffff", "#0d7c66"],
     tokens: {
@@ -1932,6 +1991,13 @@ export const FONT_PAIRS: Record<FontPairId, FontPair> = {
     display: '"Sentient", "Iowan Old Style", "Georgia", serif',
     sans: '"Switzer", "Inter", system-ui, sans-serif',
   },
+  "inter-tight": {
+    id: "inter-tight",
+    name: "Inter Tight + Inter",
+    blurb: "Harbor's own. Tight headings, clear text.",
+    display: '"Inter Tight", "Inter", system-ui, sans-serif',
+    sans: '"Inter", system-ui, sans-serif',
+  },
   "fraunces-inter": {
     id: "fraunces-inter",
     name: "Fraunces + Inter",
@@ -2012,7 +2078,7 @@ export const DEFAULT_CUSTOM_COLORS: CustomColors = {
 };
 
 export const DEFAULT_THEME: ThemeSettings = {
-  preset: "cool-grey",
+  preset: "harbor",
   backgroundImage: null,
   backgroundDim: 0.65,
   fontPair: "sentient-switzer",
@@ -2052,6 +2118,18 @@ export function getThemeById(id: string): ThemePreset | null {
   return null;
 }
 
+/** Theme CSS and scripts can change card geometry independently of the preset. */
+export function usesBuiltInStyles(
+  settings: Pick<Settings, "customCss" | "customJs" | "customHtml" | "theme">,
+): boolean {
+  return (
+    !settings.customCss &&
+    !settings.customJs &&
+    !settings.customHtml &&
+    Object.hasOwn(THEME_PRESETS, settings.theme.preset)
+  );
+}
+
 export function isKnownPreset(id: string): boolean {
   return getThemeById(id) !== null;
 }
@@ -2085,13 +2163,25 @@ export function resolveTokens(theme: ThemeSettings): Record<string, string> {
     const found = getThemeById(theme.preset);
     if (found) return found.tokens;
   }
-  return THEME_PRESETS["cool-grey"].tokens;
+  return fallbackPreset().tokens;
 }
 
-export function isLightColor(value: string | undefined): boolean {
+// The default's own preset, for custom without colours and for presets that are gone.
+function fallbackPreset(): ThemePreset {
+  return THEME_PRESETS[DEFAULT_THEME.preset as ThemePresetId];
+}
+
+function channel(value: number): number {
+  const scaled = value / 255;
+  return scaled <= 0.04045 ? scaled / 12.92 : ((scaled + 0.055) / 1.055) ** 2.4;
+}
+
+export function relativeLuminance(color: { r: number; g: number; b: number }): number {
+  return 0.2126 * channel(color.r) + 0.7152 * channel(color.g) + 0.0722 * channel(color.b);
+}
+
+function parseRgb(value: string | undefined) {
   const s = (value ?? "").trim();
-  const oklch = /^oklch\(\s*([\d.]+)(%?)/i.exec(s);
-  if (oklch) return (oklch[2] ? Number(oklch[1]) / 100 : Number(oklch[1])) > 0.55;
   const rgb = /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i.exec(s);
   const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(s);
   let r: number;
@@ -2107,9 +2197,70 @@ export function isLightColor(value: string | undefined): boolean {
     g = parseInt(h.slice(2, 4), 16);
     b = parseInt(h.slice(4, 6), 16);
   } else {
-    return false;
+    return;
   }
-  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.55;
+  return { r, g, b };
+}
+
+export function isLightColor(value: string | undefined, above = 0.55): boolean {
+  const oklch = /^oklch\(\s*([\d.]+)(%?)/i.exec((value ?? "").trim());
+  if (oklch) return (oklch[2] ? Number(oklch[1]) / 100 : Number(oklch[1])) > above;
+  const rgb = parseRgb(value);
+  if (!rgb) return false;
+  const { r, g, b } = rgb;
+  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > above;
+}
+
+/**
+ * The card style of a preset. The one place that says who gets Harbor's rows, cards, menu and rules:
+ * they belong to the desktop pages, the phone pages take its colours only.
+ */
+export function activeCardStyle(preset: string): ThemeCardStyle {
+  const style = preset === "custom" ? undefined : getThemeById(preset)?.cardStyle;
+  return style === "harbor" && drawsPhonePages() ? "flat" : (style ?? "flat");
+}
+
+/**
+ * The accent as words on the page. A dark accent (purple on black) is fine for a button but can't
+ * be read as text, so it is mixed towards the text colour until it reaches 4.5:1. Undefined when
+ * the accent already does.
+ */
+export function legibleAccent(tokens: Record<string, string>): string | undefined {
+  const accent = parseRgb(tokens["--color-accent"]);
+  const canvas = parseRgb(tokens["--color-canvas"]);
+  const ink = parseRgb(tokens["--color-ink"]);
+  if (!accent || !canvas || !ink) return undefined;
+  const page = relativeLuminance(canvas);
+  for (let step = 0; step <= 8; step++) {
+    const mix = (from: number, to: number) => Math.round(from + ((to - from) * step) / 10);
+    const color = { r: mix(accent.r, ink.r), g: mix(accent.g, ink.g), b: mix(accent.b, ink.b) };
+    const text = relativeLuminance(color);
+    const contrast = (Math.max(text, page) + 0.05) / (Math.min(text, page) + 0.05);
+    if (contrast >= 4.5 || step === 8) {
+      return step === 0 ? undefined : `rgb(${color.r} ${color.g} ${color.b})`;
+    }
+  }
+  return undefined;
+}
+
+let themeLayout: ThemeLayout = "sidebar";
+let themePreset: string = "custom";
+let themeAccent: { legible?: string; ownStyle: boolean; ownScript: boolean } | undefined;
+
+/**
+ * The phone layout has its own navigation, so a theme's rail or dock must not reserve room for one.
+ * Harbor's card style comes and goes with it as well.
+ */
+export function syncThemeLayout(): void {
+  const root = document.documentElement;
+  const phone = root.hasAttribute("data-harbor-phone-layout");
+  root.dataset.themeLayout = phone ? "sidebar" : themeLayout;
+  if (themePreset === "harbor") root.dataset.themeCard = activeCardStyle(themePreset);
+  // A theme that picks its accent in its own code would no longer match the colour worked out from
+  // its file. Scripts don't run on the phone layout.
+  const own = themeAccent?.ownStyle || (themeAccent?.ownScript && !phone);
+  if (themeAccent?.legible && !own) root.style.setProperty("--accent-legible", themeAccent.legible);
+  else root.style.removeProperty("--accent-legible");
 }
 
 export function applyTheme(theme: ThemeSettings): void {
@@ -2123,6 +2274,9 @@ export function applyTheme(theme: ThemeSettings): void {
   // color-scheme it always resolves dark, so light themes got an invisible tint.
   root.style.colorScheme = root.dataset.themeMode;
   const preset = theme.preset !== "custom" ? getThemeById(theme.preset) : null;
+  // Words, icons and knobs on the accent: white, unless the accent is nearly white itself.
+  const onAccent = isLightColor(tokens["--color-accent"], 0.9) ? "#0a0a0b" : "#ffffff";
+  root.style.setProperty("--color-on-accent", onAccent);
   const fontPairId = preset?.fontPair ?? theme.fontPair;
   const pair = FONT_PAIRS[fontPairId] ?? FONT_PAIRS["sentient-switzer"];
   if (theme.customFontId) {
@@ -2133,11 +2287,32 @@ export function applyTheme(theme: ThemeSettings): void {
     root.style.setProperty("--font-display", pair.display);
     root.style.setProperty("--font-sans", pair.sans);
   }
-  const layout: ThemeLayout = preset?.layout ?? "sidebar";
-  const cardStyle: ThemeCardStyle = preset?.cardStyle ?? "flat";
+  // The colours above are set on the element itself, so only !important in a theme wins over them.
+  themeAccent = {
+    legible: legibleAccent(tokens),
+    ownStyle: Array.from(
+      (preset?.css ?? "").matchAll(
+        /(?::root|html)[^\s{}]*\s*\{[^}]*?--color-accent:([^;!}]+)!important/g,
+      ),
+      (match) => match[1].trim().toLowerCase(),
+    ).some((value) => value !== tokens["--color-accent"]?.toLowerCase()),
+    ownScript: !!preset?.js,
+  };
+  themeLayout = preset?.layout ?? "sidebar";
+  themePreset = theme.preset;
   const buttonStyle: ThemeButtonStyle = preset?.buttonStyle ?? "flat";
-  root.dataset.themeLayout = layout;
-  root.dataset.themeCard = cardStyle;
+  const accent = tokens["--color-accent"];
+  const rgb = parseRgb(accent);
+  // Black reaches 4.5:1 at luminance 0.175. Forest's light OKLCH accent
+  // is converted to RGB by the older-browser build.
+  const darkText = rgb ? relativeLuminance(rgb) >= 0.175 : isLightColor(accent);
+  // Harbor's two own looks keep the colours that Big Picture and the phone pages have by themselves.
+  const ownLook = [THEME_PRESETS.harbor, THEME_PRESETS["cool-grey"]].some(
+    (own) => own.tokens === tokens,
+  );
+  root.dataset.themePrimary = ownLook ? "default" : darkText ? "black" : "white";
+  root.dataset.themeCard = activeCardStyle(theme.preset);
+  syncThemeLayout();
   root.dataset.themeButton = buttonStyle;
   root.dataset.themeBokeh = preset?.bokeh ? "on" : "off";
 }

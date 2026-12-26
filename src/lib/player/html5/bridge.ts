@@ -1,3 +1,25 @@
+import { isWebOsTv } from "@/lib/platform";
+import { deviceOptions, processors, subscribeDevices } from "@/lib/devices/network";
+import {
+  startStream,
+  processorAudioTracks,
+  processorSubtitleTracks,
+  processorBuffer,
+  updateStream,
+  releaseStream,
+  alignCaption,
+  showDevices,
+  picture,
+  type Processed,
+} from "@/lib/devices/processing";
+import {
+  attachProcessorMedia,
+  processorSeekMode,
+  supportsProcessedVideo,
+} from "./processor-media-source";
+import { trackSnapshot } from "./track-snapshot";
+import { classifySource, processorEligible } from "./source";
+import { attachWebOsMp4 } from "./webos-mp4";
 import Hls from "hls.js";
 import mpegts from "mpegts.js";
 import {
@@ -28,7 +50,7 @@ import {
   type PendingSubtitleTranslation,
 } from "@/lib/subtitles/translation-jobs";
 import { markAddedSub } from "@/lib/subtitles/added-subs";
-import { generatedOfferLanguageCode } from "@/lib/subtitles/language";
+import { generatedOfferLanguageCode, normalizeLang } from "@/lib/subtitles/language";
 import type { SubTrack } from "./types";
 import type { SubtitleLoadMetadata } from "@/lib/subtitles/types";
 import { bufferedAhead, readAudioTracks, videoAudio } from "./audio-tracks";
@@ -54,6 +76,8 @@ export function createHtml5Bridge(): PlayerBridge {
   let snap: PlayerSnapshot = initialPlayerSnapshot();
   const listeners = new Set<(s: PlayerSnapshot) => void>();
   let pendingStart: number | null = null;
+  let directRestore: { audio?: TrackInfo; index: number } | undefined;
+  let releaseMp4: (() => void) | undefined;
   let pipWindow: Window | null = null;
   let pipCleanup: (() => void) | null = null;
   let abLoopA: number | null = null;
@@ -64,6 +88,7 @@ export function createHtml5Bridge(): PlayerBridge {
   let tsPlayer: ReturnType<typeof mpegts.createPlayer> | null = null;
   let isLiveSrc = false;
   let audioProbeDone = false;
+  let audioProbeFrom: number | null = null;
   const subTracks: SubTrack[] = [];
   let activeSubId: string | null = null;
   let secondarySubId: string | null = null;
@@ -87,7 +112,11 @@ export function createHtml5Bridge(): PlayerBridge {
   const probeAudio = () => {
     if (audioProbeDone || !video) return;
     if (video.paused || video.muted || pendingVolume <= 0) return;
-    if (!Number.isFinite(video.currentTime) || video.currentTime < 2.5) return;
+    if (!Number.isFinite(video.currentTime)) return;
+    // Measure from where this file started playing. A resumed one is past 2.5 s before any sound is decoded.
+    if (audioProbeFrom == null || video.currentTime < audioProbeFrom)
+      audioProbeFrom = video.currentTime;
+    if (video.currentTime < audioProbeFrom + 2.5) return;
     if (hls && Array.isArray(hls.audioTracks) && hls.audioTracks.length > 0) {
       audioProbeDone = true;
       return;
@@ -110,19 +139,27 @@ export function createHtml5Bridge(): PlayerBridge {
     if (!video) return;
     const hadFirstFrame = snap.firstFrameReady;
     probeAudio();
-    snap.positionSec = Number.isFinite(video.currentTime) ? video.currentTime : 0;
-    snap.durationSec = Number.isFinite(video.duration) ? video.duration : 0;
-    snap.bufferedSec = bufferedAhead(video);
+    snap.positionSec =
+      processorSeek?.target ??
+      (directRestore ? pendingStart : null) ??
+      (stream?.start ?? 0) + (Number.isFinite(video.currentTime) ? video.currentTime : 0);
+    snap.durationSec =
+      stream?.info.duration || (Number.isFinite(video.duration) ? video.duration : 0);
+    snap.bufferedSec = processorSeek ? 0 : bufferedAhead(video);
     // A paused stream can still be waiting for data after a stall or seek.
-    snap.buffering = !video.ended && video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA;
+    snap.buffering =
+      !!processorSeek || (!video.ended && video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA);
     snap.volume = pendingVolume;
     snap.muted = video.muted;
     snap.rate =
       syncRateFactor === 1
         ? video.playbackRate
         : Math.round((video.playbackRate / syncRateFactor) * 1000) / 1000;
-    snap.audioTracks = readHlsAudioTracks() ?? readAudioTracks(video);
-    snap.subtitleTracks = readCustomSubtitleTracks();
+    snap.audioTracks = trackSnapshot(
+      snap.audioTracks,
+      processorAudioTracks(stream) ?? readHlsAudioTracks() ?? readAudioTracks(video),
+    );
+    snap.subtitleTracks = trackSnapshot(snap.subtitleTracks, readCustomSubtitleTracks());
     snap.subDelaySec = subDelaySec;
     snap.videoWidth = video.videoWidth || 0;
     snap.videoHeight = video.videoHeight || 0;
@@ -136,7 +173,9 @@ export function createHtml5Bridge(): PlayerBridge {
       finishPlaybackTrace(activeTraceId, "ready");
       activeTraceId = null;
     }
-    if (video.error) {
+    if (processorSeek) {
+      snap.status = processorSeek.playing ? "playing" : "paused";
+    } else if (video.error) {
       snap.status = "error";
       snap.errorCode = mapErrorCode(video.error.code);
       snap.errorMessage = video.error.message || null;
@@ -175,6 +214,7 @@ export function createHtml5Bridge(): PlayerBridge {
       label: t.title || (t.lang ? t.lang.toUpperCase() : "Subtitle"),
       lang: t.lang,
       title: t.title,
+      codec: t.codec,
       kind: "subtitle" as const,
       selected: t.id === activeSubId,
       secondary: t.id === secondarySubId,
@@ -215,17 +255,24 @@ export function createHtml5Bridge(): PlayerBridge {
 
   const tickCues = () => {
     if (!video) return;
-    const t = (Number.isFinite(video.currentTime) ? video.currentTime : 0) - subDelaySec;
+    const t =
+      (stream?.start ?? 0) +
+      (Number.isFinite(video.currentTime) ? video.currentTime : 0) -
+      subDelaySec;
     let changed = false;
     const track = subTracks.find((s) => s.id === activeSubId);
-    if (!track || !track.cues) {
+    if (!track || !track.cues || stream?.burned === track.id) {
       if (snap.subText !== "") {
         snap.subText = "";
         snap.subStartSec = 0;
         changed = true;
       }
     } else {
-      const cue = findActiveCue(track.cues, t);
+      const sync =
+        deviceOptions().sync &&
+        track.alignment?.audioIndex === stream?.info.audioIndex &&
+        track.alignment;
+      const cue = findActiveCue(track.cues, sync ? (t - sync.offset) / sync.ratio : t);
       const cueId = cue ? `${cue.start}|${cue.text}` : "";
       if (cueId !== lastCueId) {
         lastCueId = cueId;
@@ -292,6 +339,7 @@ export function createHtml5Bridge(): PlayerBridge {
     track: SubTrack,
     options: { deferred?: PendingSubtitleTranslation } = {},
   ): Promise<boolean> => {
+    if (track.bitmap) return Promise.resolve(false);
     if (track.cues) return Promise.resolve(track.cues.length > 0);
     if (track.loadingPromise) return track.loadingPromise;
     const requestMediaRevision = mediaRevision;
@@ -299,7 +347,16 @@ export function createHtml5Bridge(): PlayerBridge {
     let loadingPromise: Promise<boolean>;
     loadingPromise = (async () => {
       try {
-        if (/^https?:/i.test(track.url)) {
+        if (track.embeddedIndex !== undefined && stream) {
+          const ass = (await stream.link.request(
+            "caption",
+            { id: stream.id, index: track.embeddedIndex },
+            40000,
+          )) as string;
+          if (requestMediaRevision !== mediaRevision || !subTracks.includes(track)) return false;
+          track.ass = ass;
+          track.cues = parseSubtitle(ass, "ass");
+        } else if (/^https?:/i.test(track.url)) {
           const prepared = await prepareSubtitle({
             url: track.url,
             format: track.metadata?.format,
@@ -332,6 +389,7 @@ export function createHtml5Bridge(): PlayerBridge {
           track.cleanup = prepared.cleanup;
           track.url = prepared.playableUrl;
           track.cues = prepared.cues;
+          if (prepared.format === "ass" || prepared.format === "ssa") track.ass = prepared.text;
           track.metadata = {
             ...track.metadata,
             format: prepared.format,
@@ -347,7 +405,9 @@ export function createHtml5Bridge(): PlayerBridge {
             track.url,
             SUBTITLE_PREPARATION_LIMITS.subtitleFileBytes,
           );
-          const cues = parseSubtitle(decodeSubtitleBytes(bytes, options), options.format);
+          const raw = decodeSubtitleBytes(bytes, options);
+          if (raw.includes("[Events]")) track.ass = raw;
+          const cues = parseSubtitle(raw, options.format);
           if (requestMediaRevision !== mediaRevision || !subTracks.includes(track)) return false;
           track.cues = cues;
         }
@@ -408,15 +468,40 @@ export function createHtml5Bridge(): PlayerBridge {
     updateMediaSessionPosition();
   };
   const onError = () => {
+    // A converted stream can break while its source is fine, so convert it once more before giving up.
+    if (stream && !mediaSource && !processorSeek && !retriedStream && video?.error) {
+      retriedStream = true;
+      processorSeek = { target: snap.positionSec, playing: wantsPlaying };
+      queueChange(snap.positionSec);
+    }
     refreshSnapshot();
   };
+  function restoreStart(v: HTMLVideoElement) {
+    if (pendingStart == null || !Number.isFinite(v.duration)) return;
+    // A handoff resumes even inside the opening and closing resume guards.
+    if (directRestore || (pendingStart > 5 && pendingStart < v.duration - 5)) {
+      v.currentTime = Math.min(pendingStart, v.duration);
+    }
+    pendingStart = null;
+    const tracks = videoAudio(v);
+    if (tracks && directRestore?.audio) {
+      const { audio, index } = directRestore;
+      const available = readAudioTracks(v);
+      const matches = available.filter((track) =>
+        audio.lang ? normalizeLang(track.lang) === normalizeLang(audio.lang) : true,
+      );
+      const selected =
+        matches.find((track) => track.label === audio.title) ??
+        (matches.includes(available[index]) ? available[index] : matches[0]);
+      if (selected) {
+        for (let i = 0; i < tracks.length; i++) tracks[i].enabled = available[i] === selected;
+      }
+    }
+    directRestore = undefined;
+  }
   const onLoaded = () => {
     if (!video) return;
-    if (pendingStart != null && Number.isFinite(video.duration)) {
-      const max = video.duration - 5;
-      if (pendingStart > 5 && pendingStart < max) video.currentTime = pendingStart;
-      pendingStart = null;
-    }
+    restoreStart(video);
     refreshSnapshot();
   };
 
@@ -441,6 +526,13 @@ export function createHtml5Bridge(): PlayerBridge {
     video.textTracks?.addEventListener?.("change", onAny);
   };
 
+  function setProcessorPlayIntent(playing: boolean) {
+    if (!processorSeek) return false;
+    processorSeek.playing = playing;
+    refreshSnapshot();
+    return true;
+  }
+
   const bindMediaSession = () => {
     if (mediaSessionBound) return;
     if (!video) return;
@@ -449,22 +541,26 @@ export function createHtml5Bridge(): PlayerBridge {
     try {
       ms.setActionHandler("play", () => {
         if (isPlayerInteractionLocked()) return;
+        if (setProcessorPlayIntent(true)) return;
         video?.play().catch(() => {});
       });
       ms.setActionHandler("pause", () => {
         if (isPlayerInteractionLocked()) return;
+        if (setProcessorPlayIntent(false)) return;
         video?.pause();
       });
       ms.setActionHandler("seekbackward", (details) => {
         if (isPlayerInteractionLocked()) return;
         if (!video) return;
         const offset = details && details.seekOffset != null ? details.seekOffset : 30;
+        if (stream) return seekProcessor(snap.positionSec - offset);
         video.currentTime = Math.max(0, video.currentTime - offset);
       });
       ms.setActionHandler("seekforward", (details) => {
         if (isPlayerInteractionLocked()) return;
         if (!video) return;
         const offset = details && details.seekOffset != null ? details.seekOffset : 30;
+        if (stream) return seekProcessor(snap.positionSec + offset);
         const max = Number.isFinite(video.duration)
           ? video.duration - 0.25
           : video.currentTime + offset;
@@ -473,6 +569,7 @@ export function createHtml5Bridge(): PlayerBridge {
       ms.setActionHandler("seekto", (details) => {
         if (isPlayerInteractionLocked()) return;
         if (!video || details.seekTime == null) return;
+        if (stream) return seekProcessor(details.seekTime);
         video.currentTime = details.seekTime;
       });
       mediaSessionBound = true;
@@ -492,11 +589,12 @@ export function createHtml5Bridge(): PlayerBridge {
       }) => void;
     };
     if (!ms.setPositionState) return;
-    if (!Number.isFinite(video.duration) || video.duration <= 0) return;
+    const duration = stream?.info.duration || video.duration;
+    if (!Number.isFinite(duration) || duration <= 0) return;
     try {
       ms.setPositionState({
-        duration: video.duration,
-        position: Math.max(0, Math.min(video.duration, video.currentTime)),
+        duration,
+        position: Math.max(0, Math.min(duration, snap.positionSec)),
         playbackRate: video.playbackRate || 1,
       });
     } catch {}
@@ -619,6 +717,7 @@ export function createHtml5Bridge(): PlayerBridge {
           }
         : metadata,
       cleanup: prepared?.cleanup,
+      ass: prepared?.format === "ass" || prepared?.format === "ssa" ? prepared.text : undefined,
     };
     subTracks.push(track);
     noteSubtitleOrigin(url, sourceUrl);
@@ -658,6 +757,7 @@ export function createHtml5Bridge(): PlayerBridge {
       );
       if (settlement.current) {
         activeSubId = settlement.selectedId;
+        selectedCaption();
         lastCueId = "";
       }
       refreshSnapshot();
@@ -706,6 +806,380 @@ export function createHtml5Bridge(): PlayerBridge {
     );
   };
 
+  let stream: Processed | undefined;
+  let retriedStream = false;
+  // A breaking stream pauses itself, so the element cannot say what the viewer wanted.
+  let wantsPlaying = false;
+  let processorSeek: { target: number; playing: boolean; advanceUntil?: number } | undefined;
+  let requestedAudio: number | undefined;
+  let sourceUrl = "";
+  let revision = 0;
+  let switching = Promise.resolve();
+  let applied = "";
+  function requested(track?: SubTrack) {
+    const { burn, sync } = deviceOptions();
+    return JSON.stringify([
+      picture(video),
+      requestedAudio,
+      sync && !track?.bitmap,
+      (burn || track?.bitmap) && track && (track.ass || track.embeddedIndex !== undefined)
+        ? [track.id, subDelaySec]
+        : null,
+    ]);
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let unwatch: (() => void) | undefined;
+  let allowMse = true;
+  let mediaSource: ReturnType<typeof attachProcessorMedia> | undefined;
+  let progress: ReturnType<typeof setInterval> | undefined;
+  function finishProcessorSeek(local?: number) {
+    const seek = processorSeek;
+    processorSeek = undefined;
+    mediaSource?.setAdvancing(false);
+    if (!video || !seek) return;
+    if (local != null) video.currentTime = local;
+    if (seek.playing) void video.play().catch(() => {});
+    refreshSnapshot();
+  }
+
+  function seekProcessor(sec: number) {
+    if (!video || !stream || !Number.isFinite(sec)) return;
+    const end = stream.info.duration > 0 ? stream.info.duration - 0.25 : Infinity;
+    const target = Math.max(0, Math.min(sec, end));
+    if (processorSeek?.target === target) return;
+    const local = target - stream.start;
+    // The resume seek repeats the position the stream was opened at. Obeying it converts twice.
+    if (!processorSeek && Math.abs(local - video.currentTime) < 0.25) {
+      refreshSnapshot();
+      return;
+    }
+    const mode = processorSeekMode(
+      video.buffered,
+      local,
+      !!(mediaSource || hls) && !!stream.info.liveControls,
+    );
+    const playing = processorSeek?.playing ?? !video.paused;
+    // Supersede an in-flight replacement even when the latest seek is local.
+    if (processorSeek) {
+      ++revision;
+      clearTimeout(timer);
+    }
+    processorSeek = { target, playing };
+    if (mode === "local") {
+      finishProcessorSeek(local);
+    } else {
+      video.pause();
+      mediaSource?.setAdvancing(mode === "advance");
+      if (mode === "advance") {
+        processorSeek.advanceUntil = performance.now() + 4000;
+      } else {
+        queueChange(target);
+      }
+      refreshSnapshot();
+    }
+  }
+
+  function followProcessor() {
+    clearInterval(progress);
+    if (!stream?.info.liveControls) return;
+    const current = stream;
+    let pending = false;
+    let nextPausedReport = 0;
+    const report = () => {
+      if (pending || !video || stream !== current) return;
+      if (processorSeek?.advanceUntil != null) {
+        const local = processorSeek.target - current.start;
+        if (processorSeekMode(video.buffered, local, false) === "local") {
+          finishProcessorSeek(local);
+        } else if (performance.now() >= processorSeek.advanceUntil) {
+          processorSeek.advanceUntil = undefined;
+          mediaSource?.setAdvancing(false);
+          queueChange(processorSeek.target);
+        }
+      }
+      const advancing =
+        processorSeek?.advanceUntil != null ? processorSeek.target - current.start : undefined;
+      if (
+        advancing == null &&
+        video.paused &&
+        video.readyState >= 3 &&
+        performance.now() < nextPausedReport
+      )
+        return;
+      nextPausedReport = performance.now() + 2000;
+      pending = true;
+      void current.link
+        .request(
+          "progress",
+          {
+            id: current.id,
+            seconds: advancing ?? (video.currentTime || 0),
+            lead: mediaSource?.lead(deviceOptions().burn && current.info.subtitles.length > 0),
+            buffering: !video.paused && video.readyState < 3,
+          },
+          3000,
+        )
+        .catch(() => {})
+        .finally(() => {
+          pending = false;
+        });
+    };
+    report();
+    progress = setInterval(report, mediaSource ? 150 : 500);
+  }
+  function releaseDirectSource() {
+    directRestore = undefined;
+    releaseMp4?.();
+    releaseMp4 = undefined;
+  }
+  function attachDirectSource(element: HTMLVideoElement, url: string) {
+    if (import.meta.env.MODE === "webos" && isWebOsTv() && !isLiveSrc) {
+      try {
+        releaseMp4 = attachWebOsMp4(element, url, pendingStart ?? 0, (at, playing) => {
+          releaseMp4 = undefined;
+          pendingStart = at;
+          element.src = url;
+          if (playing) void element.play().catch(() => {});
+        });
+        if (releaseMp4) return;
+      } catch {
+        // The TV may be out of worker or decoder resources.
+      }
+    }
+    element.src = url;
+  }
+  function stopProcessor() {
+    releaseDirectSource();
+    ++revision;
+    allowMse = true;
+    retriedStream = false;
+    processorSeek = undefined;
+    clearTimeout(timer);
+    clearInterval(progress);
+    mediaSource?.release();
+    mediaSource = undefined;
+    unwatch?.();
+    unwatch = undefined;
+    void releaseStream(stream);
+    stream = undefined;
+    requestedAudio = undefined;
+    sourceUrl = "";
+    applied = "";
+  }
+  function attachHls(url: string) {
+    if (!video) return;
+    hls?.destroy();
+    hls = null;
+    const codecs = stream?.info.mse;
+    if (allowMse && codecs && supportsProcessedVideo(codecs)) {
+      const current = stream;
+      try {
+        mediaSource = attachProcessorMedia(video, url, codecs, () => {
+          if (stream !== current || !video) return;
+          mediaSource = undefined;
+          allowMse = false;
+          // The host prunes old fragments. A new native playlist must
+          // start at the current position once playback is underway.
+          if (video.currentTime > 0 || processorSeek) {
+            queueChange(snap.positionSec);
+            return;
+          }
+          const playing = !video.paused || snap.status === "playing";
+          attachHls(url);
+          followProcessor();
+          if (playing) void video.play().catch(() => {});
+        });
+        return;
+      } catch {
+        // A device may advertise HEVC but fail to allocate another decoder.
+      }
+    }
+    if (isWebOsTv() || !Hls.isSupported()) {
+      video.src = url;
+      return;
+    }
+    hls = new Hls({ enableWorker: true, startPosition: 0 });
+    hls.loadSource(url);
+    hls.attachMedia(video);
+    hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, refreshSnapshot);
+    hls.on(Hls.Events.AUDIO_TRACK_SWITCHED, refreshSnapshot);
+  }
+  function watchProcessor() {
+    const state = () =>
+      JSON.stringify([
+        picture(video),
+        processorBuffer(),
+        deviceOptions().sync,
+        deviceOptions().burn,
+        deviceOptions().process && processors().length > 0,
+      ]);
+    let old = state();
+    unwatch = subscribeDevices(() => {
+      const next = state();
+      if (next !== old || (stream && !processors().includes(stream.link))) {
+        old = next;
+        queueChange();
+      }
+    });
+  }
+  function queueChange(position?: number) {
+    if (!sourceUrl || (!stream && !deviceOptions().process)) return;
+    if (processorSeek && (position != null || !processorSeek.advanceUntil)) {
+      position = processorSeek.target;
+      processorSeek.advanceUntil = undefined;
+      mediaSource?.setAdvancing(false);
+    }
+    const expected = ++revision;
+    clearTimeout(timer);
+    timer = setTimeout(
+      () =>
+        (switching = switching
+          .then(() => changeStream(expected, position))
+          .catch(() => {
+            if (expected === revision) {
+              requestedAudio = stream?.info.audioIndex ?? undefined;
+              finishProcessorSeek();
+              showDevices("failed");
+            }
+          })),
+      position == null ? 120 : 180,
+    );
+  }
+  async function changeStream(expected: number, position?: number) {
+    if (!video || expected !== revision) return;
+    const current = stream;
+    const options = deviceOptions();
+    const track = subTracks.find((s) => s.id === activeSubId);
+    const desired = requested(track);
+    const audioIndex = requestedAudio;
+    const reachable = current && processors().includes(current.link);
+    const embedded =
+      track?.bitmap || current?.info.renderer === "libmpv" ? track?.embeddedIndex : undefined;
+    if (
+      reachable &&
+      track &&
+      !track.bitmap &&
+      track.embeddedIndex !== undefined &&
+      !track.cues &&
+      (!options.burn || options.sync || embedded === undefined)
+    ) {
+      await ensureLoaded(track);
+      if (expected !== revision) return;
+    }
+    if (
+      reachable &&
+      track &&
+      !track.bitmap &&
+      options.sync &&
+      (!track.alignment || track.alignment.audioIndex !== audioIndex)
+    ) {
+      track.alignment = undefined;
+      await alignCaption(current, track, snap.positionSec, audioIndex);
+      if (expected !== revision) return;
+      if (!track.alignment) showDevices("sync");
+    }
+    // The buffer is allocated at session start. Picture and caption edits can still run in place.
+    const resizeBuffer =
+      current?.bufferSize !== undefined && current.bufferSize !== processorBuffer();
+    if (position === undefined && reachable && !resizeBuffer && applied === desired) return;
+    const alignment = (options.sync && track?.alignment) || { offset: 0, ratio: 1 };
+    const caption =
+      (options.burn || track?.bitmap) && (embedded !== undefined || track?.ass)
+        ? {
+            ...(embedded !== undefined ? { embeddedIndex: embedded } : { ass: track!.ass! }),
+            ratio: alignment.ratio,
+            offset: alignment.offset + subDelaySec,
+          }
+        : undefined;
+    if (position === undefined && current && reachable && !resizeBuffer) {
+      const updated = await updateStream(current, picture(video), caption, audioIndex);
+      if (current !== stream || !video) return;
+      if (updated) {
+        // Remember the actual command even if a newer slider value is queued.
+        // Otherwise a rapid A → B → A could leave the renderer at B.
+        applied = desired;
+        current.burned = caption ? track?.id : undefined;
+        refreshSnapshot();
+        lastCueId = "";
+        tickCues();
+        return;
+      }
+      if (expected !== revision) return;
+    }
+    const start = position ?? snap.positionSec;
+    const original = video;
+    const keepPlaying = processorSeek?.playing ?? !video.paused;
+    if (current) video.pause();
+    const next =
+      current && !processors().length
+        ? undefined
+        : await startStream(
+            video,
+            sourceUrl,
+            start,
+            caption,
+            caption ? track?.id : undefined,
+            current?.converted,
+            allowMse,
+            audioIndex,
+          );
+    if (expected !== revision || !video) {
+      await releaseStream(next);
+      if (
+        position == null &&
+        !processorSeek &&
+        current === stream &&
+        original === video &&
+        keepPlaying
+      )
+        void original.play().catch(() => {});
+      return;
+    }
+    // A rejected edit can keep its session. A disconnected host cannot.
+    if (!next && options.process && (!current || processors().includes(current.link))) {
+      requestedAudio = current?.info.audioIndex ?? undefined;
+      if (processorSeek) finishProcessorSeek();
+      else if (keepPlaying) void original.play().catch(() => {});
+      return;
+    }
+    requestedAudio = next?.info.audioIndex ?? undefined;
+    applied = requested(track);
+    const playing = processorSeek?.playing ?? keepPlaying;
+    processorSeek = undefined;
+    video.pause();
+    releaseDirectSource();
+    mediaSource?.release();
+    mediaSource = undefined;
+    stream = next;
+    if (!current && next) {
+      for (const sub of processorSubtitleTracks(next)) {
+        if (!subTracks.some((track) => track.id === sub.id)) subTracks.push(sub);
+      }
+      refreshSnapshot();
+    }
+    audioProbeDone = false;
+    audioProbeFrom = null;
+    snap.noAudio = false;
+    if (next) {
+      pendingStart = null;
+      attachHls(next.url);
+    } else {
+      hls?.destroy();
+      hls = null;
+      pendingStart = start;
+      const audio = processorAudioTracks(current) ?? [];
+      const index = audio.findIndex((track) => track.selected);
+      directRestore = { audio: audio[index], index };
+      attachDirectSource(video, sourceUrl);
+    }
+    lastCueId = "";
+    followProcessor();
+    if (playing) void video.play().catch(() => {});
+    await releaseStream(current);
+  }
+  function selectedCaption() {
+    if (stream) queueChange();
+  }
   return {
     attach(h) {
       host = h;
@@ -721,6 +1195,7 @@ export function createHtml5Bridge(): PlayerBridge {
       bind();
     },
     detach() {
+      stopProcessor();
       mediaRevision += 1;
       mainSubtitleSelection.invalidate();
       secondarySubtitleSelection.invalidate();
@@ -748,6 +1223,7 @@ export function createHtml5Bridge(): PlayerBridge {
     },
     async load(src: PlayerSource) {
       if (!video) return;
+      stopProcessor();
       mediaRevision += 1;
       mainSubtitleSelection.invalidate();
       secondarySubtitleSelection.invalidate();
@@ -757,7 +1233,9 @@ export function createHtml5Bridge(): PlayerBridge {
       }
       activeTraceId = src.traceId ?? null;
       markPlaybackTrace(activeTraceId, "bridge-load");
-      isLiveSrc = src.isLive === true;
+      const classification = classifySource(src);
+      isLiveSrc = classification.isLiveSrc;
+      const { isTs, isHls } = classification;
       pendingStart = src.startAtSec ?? null;
       if (hls) {
         try {
@@ -777,13 +1255,26 @@ export function createHtml5Bridge(): PlayerBridge {
       video.muted = false;
       if (video.volume === 0) video.volume = 1;
 
-      const bare = src.url.toLowerCase().split("?")[0];
-      const lowerUrl = src.url.toLowerCase();
-      const isHls =
-        bare.endsWith(".m3u8") || lowerUrl.includes("m3u8") || lowerUrl.includes("/playlist/");
-      const isTs =
-        bare.endsWith(".ts") || (isLiveSrc && !isHls && !/\.(mp4|webm|mov|mkv|mpd)$/.test(bare));
-      if (isHls && Hls.isSupported()) {
+      if (processorEligible(src.url, classification)) {
+        sourceUrl = src.url;
+        if (deviceOptions().process) {
+          const rev = mediaRevision;
+          const result = await startStream(video, src.url, src.startAtSec ?? 0);
+          if (rev !== mediaRevision || !video) {
+            void releaseStream(result);
+            return;
+          }
+          stream = result;
+          requestedAudio = result?.info.audioIndex ?? undefined;
+          if (result) applied = requested();
+        }
+        watchProcessor();
+      }
+      if (stream) {
+        pendingStart = null;
+        attachHls(stream.url);
+        followProcessor();
+      } else if (isHls && Hls.isSupported()) {
         hls = new Hls(
           isLiveSrc
             ? {
@@ -807,7 +1298,7 @@ export function createHtml5Bridge(): PlayerBridge {
         tsPlayer.on(mpegts.Events.ERROR, refreshSnapshot);
         tsPlayer.load();
       } else {
-        video.src = src.url;
+        attachDirectSource(video, src.url);
       }
       markPlaybackTrace(activeTraceId, "loadfile-accepted");
       disposeSubtitleTracks();
@@ -819,6 +1310,7 @@ export function createHtml5Bridge(): PlayerBridge {
       snap.subStartSec = 0;
       snap.secondarySubText = "";
       snap.subDelaySec = 0;
+      subTracks.push(...processorSubtitleTracks(stream));
       if (src.subtitles?.length) {
         const seedRevision = mediaRevision;
         const seedTracks: SubTrack[] = [];
@@ -873,8 +1365,9 @@ export function createHtml5Bridge(): PlayerBridge {
       snap.errorMessage = null;
       snap.noAudio = false;
       audioProbeDone = false;
-      snap.positionSec = 0;
-      snap.durationSec = 0;
+      audioProbeFrom = null;
+      snap.positionSec = stream?.start ?? 0;
+      snap.durationSec = stream?.info.duration ?? 0;
       snap.bufferedSec = 0;
       snap.buffering = false;
       snap.firstFrameReady = false;
@@ -883,6 +1376,8 @@ export function createHtml5Bridge(): PlayerBridge {
     },
     async play(options) {
       if (!video) return;
+      wantsPlaying = true;
+      if (setProcessorPlayIntent(true)) return;
       const v = video;
       if (pendingStart != null && v.readyState < 1) {
         await new Promise<void>((resolve) => {
@@ -897,11 +1392,7 @@ export function createHtml5Bridge(): PlayerBridge {
           setTimeout(finish, 4000);
         });
       }
-      if (pendingStart != null && Number.isFinite(v.duration)) {
-        const max = v.duration - 5;
-        if (pendingStart > 5 && pendingStart < max) v.currentTime = pendingStart;
-        pendingStart = null;
-      }
+      restoreStart(v);
       // A video using a network speaker must never enter the autoplay unmute fallback.
       if (options?.preserveMuted) {
         if (autoplayUnmuteTimer != null) clearTimeout(autoplayUnmuteTimer);
@@ -910,9 +1401,13 @@ export function createHtml5Bridge(): PlayerBridge {
         return;
       }
       v.muted = false;
+      const playUrl = v.src;
       try {
         await v.play();
       } catch {
+        // Replacing the MediaSource aborts its pending play promise. The
+        // fallback already restored playback and owns the new source.
+        if (v !== video || playUrl !== v.src) return;
         v.muted = true;
         try {
           await v.play();
@@ -925,6 +1420,8 @@ export function createHtml5Bridge(): PlayerBridge {
       }
     },
     pause() {
+      wantsPlaying = false;
+      if (setProcessorPlayIntent(false)) return;
       video?.pause();
     },
     frameStep(dir) {
@@ -936,6 +1433,10 @@ export function createHtml5Bridge(): PlayerBridge {
     },
     seek(sec) {
       if (!video) return;
+      if (stream) {
+        seekProcessor(sec);
+        return;
+      }
       if (isLiveSrc && video.seekable.length > 0) {
         const lo = video.seekable.start(0);
         const hi = video.seekable.end(0) - 0.5;
@@ -975,6 +1476,14 @@ export function createHtml5Bridge(): PlayerBridge {
       if (video) video.playbackRate = userRate * next;
     },
     setAudioTrack(id) {
+      if (stream?.info.audio) {
+        const track = stream.info.audio.find((t) => "processor-audio-" + t.index === id);
+        if (track && track.index !== requestedAudio) {
+          requestedAudio = track.index;
+          queueChange();
+        }
+        return;
+      }
       if (hls && Array.isArray(hls.audioTracks) && hls.audioTracks.length > 0) {
         const idx = hls.audioTracks.findIndex(
           (t, i) => String(i) === id || String(t.id) === id || `hls-${i}` === id,
@@ -1002,6 +1511,7 @@ export function createHtml5Bridge(): PlayerBridge {
       if (id == null) {
         mainSubtitleSelection.invalidate();
         activeSubId = null;
+        selectedCaption();
         lastCueId = "";
         snap.subText = "";
         snap.subStartSec = 0;
@@ -1012,7 +1522,15 @@ export function createHtml5Bridge(): PlayerBridge {
       const track = subTracks.find((candidate) => candidate.id === id);
       if (!track) return;
       const request = mainSubtitleSelection.begin(mediaRevision, id, activeSubId);
-      void ensureLoaded(track).then((loaded) => {
+      // Native burn-in selects the demuxed track, keeping its embedded fonts
+      // and avoiding a download of the entire movie just to extract ASS.
+      const nativeBurn =
+        track.bitmap ||
+        (stream?.info.renderer === "libmpv" &&
+          track.embeddedIndex !== undefined &&
+          deviceOptions().burn &&
+          !deviceOptions().sync);
+      void (nativeBurn ? Promise.resolve(true) : ensureLoaded(track)).then((loaded) => {
         const settlement = mainSubtitleSelection.settle(
           request,
           mediaRevision,
@@ -1021,6 +1539,7 @@ export function createHtml5Bridge(): PlayerBridge {
         );
         if (!settlement.current) return;
         activeSubId = settlement.selectedId;
+        selectedCaption();
         lastCueId = "";
         refreshSnapshot();
         tickCues();
@@ -1063,6 +1582,7 @@ export function createHtml5Bridge(): PlayerBridge {
     },
     setSubDelay(sec) {
       subDelaySec = sec;
+      selectedCaption();
       lastCueId = "";
       snap.subDelaySec = sec;
       tickCues();
@@ -1267,6 +1787,7 @@ export function createHtml5Bridge(): PlayerBridge {
       };
     },
     destroy() {
+      stopProcessor();
       mediaRevision += 1;
       mainSubtitleSelection.invalidate();
       secondarySubtitleSelection.invalidate();

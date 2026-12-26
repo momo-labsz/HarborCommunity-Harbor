@@ -605,7 +605,6 @@ const catalog04: Record<string, string> = {
   "Edit profile": "Edytuj profil",
   "Edit reminder": "Edytuj przypomnienie",
   "Edit review": "Edytuj recenzję",
-  "Edit row": "Edytuj wiersz",
   "Edit rule": "Edytuj regułę",
   "Edit the HTML and CSS by hand": "Edytuj HTML i CSS ręcznie",
   "Edit theme": "Edytuj motyw",
@@ -650,7 +649,6 @@ const catalog04: Record<string, string> = {
     "Pusto. Powyższe regulatory wystarczą do niemal wszystkich zastosowań.",
   Enable: "Włącz",
   "Enable Anime4K": "Włącz Anime4K",
-  "Enable Letterboxd integration": "Włącz integrację z Letterboxd",
   "Enable Roku Network Access": "Włącz dostęp sieciowy Roku",
   "Enable SVP": "Włącz SVP",
   "Enable TV navigation above to use focus navigation in the player.":

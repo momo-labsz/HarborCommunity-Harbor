@@ -11,7 +11,6 @@ export function isWeb(): boolean {
 export type OsClass = "linux" | "macos" | "windows" | "android" | "web";
 
 function detectOs(): OsClass {
-  if (!isTauri()) return "web";
   const platform = nativePlatform();
   if (platform === "linux") return "linux";
   if (platform === "macos") return "macos";
@@ -23,7 +22,10 @@ function detectOs(): OsClass {
 let cachedOs: OsClass | null = null;
 
 export function osClass(): OsClass {
-  if (cachedOs === null) cachedOs = detectOs();
+  if (cachedOs !== null) return cachedOs;
+  // Settings can load before the OS plugin. Don't cache that early fallback.
+  if (!isTauri() || !("__TAURI_OS_PLUGIN_INTERNALS__" in window)) return "web";
+  cachedOs = detectOs();
   return cachedOs;
 }
 
@@ -55,7 +57,35 @@ const TV_UA = /\b(tv|leanback|androidtv|aft[a-z]*|bravia|firetv|googletv|shield)
 
 let cachedTv: boolean | null = null;
 
+export function isWebOsTv(): boolean {
+  return (
+    typeof document !== "undefined" && document.documentElement?.dataset?.harborWebos !== undefined
+  );
+}
+
+export function isTvDevice(): boolean {
+  return isWebOsTv() || isAndroidTv();
+}
+
+export function isTvBuild(): boolean {
+  return isWebOsTv() || isAndroidTvBuild();
+}
+
+export function isAndroidTvBuild(): boolean {
+  return (
+    isAndroid() &&
+    typeof document !== "undefined" &&
+    document.documentElement.hasAttribute("data-harbor-tv-build")
+  );
+}
+
+// The standalone Big Picture APK does not include the native player plugin.
+export function usesAndroidMpv(): boolean {
+  return isAndroid() && (!isAndroidTv() || isAndroidTvBuild());
+}
+
 export function isAndroidTv(): boolean {
+  if (isAndroidTvBuild()) return true;
   if (cachedTv !== null) return cachedTv;
   if (!isAndroid() || typeof navigator === "undefined") {
     cachedTv = false;
@@ -71,7 +101,7 @@ export function isMobileDevice(): boolean {
   // A television reports Android and answers the touch heuristics below with a
   // 1080p viewport, so without this it is classed as a phone and served the
   // mobile remote instead of Big Picture.
-  if (isAndroidTv()) return false;
+  if (isTvDevice()) return false;
   const ua = navigator.userAgent || "";
   if (/Android|webOS|iPhone|iPod|BlackBerry|IEMobile|Opera Mini|iPad/i.test(ua)) return true;
   if (/Macintosh/i.test(ua) && (navigator.maxTouchPoints ?? 0) > 1) return true;
@@ -107,9 +137,33 @@ export function isRemoteRoute(): boolean {
   }
 }
 
+// Keep the launch choice when internal navigation updates the URL.
+const mobileDesktopPreview =
+  typeof window !== "undefined" &&
+  new URLSearchParams(window.location?.search ?? "").get("mobile-preview") === "1";
+
+export function isMobileDesktopPreview(): boolean {
+  return mobileDesktopPreview;
+}
+
+// The installed phone app uses the same responsive shell, but must not enable
+// browser-only preview providers or fixtures.
+export function isMobilePhoneLayout(): boolean {
+  return (
+    mobileDesktopPreview ||
+    (isAndroid() && !isAndroidTv()) ||
+    (typeof window !== "undefined" && !isRemoteRoute() && isMobileWeb())
+  );
+}
+
+// A landscape tablet has room for the sidebar and the full desktop pages. Its
+// player keeps the touch controls, which follow isMobilePhoneLayout.
+export const TABLET_SHELL_QUERY = "(min-width: 960px) and (min-height: 560px)";
+
 let mobileWebCache: boolean | null = null;
 
 export function isMobileWeb(): boolean {
+  if (mobileDesktopPreview) return false;
   if (mobileWebCache !== null) return mobileWebCache;
   let forcedOn = false;
   try {
@@ -124,6 +178,16 @@ export function isMobileWeb(): boolean {
   }
   mobileWebCache = forcedOn || (isWeb() && isMobileDevice());
   return mobileWebCache;
+}
+
+/** Whether the pages stand in the phone shell. A landscape tablet gets the desktop one. */
+export function drawsPhoneShell(): boolean {
+  return isMobilePhoneLayout() && !window.matchMedia(TABLET_SHELL_QUERY).matches;
+}
+
+/** Whether phone pages are drawn: those of the remote (MobileShell), or the app's in the phone shell. */
+export function drawsPhonePages(): boolean {
+  return isRemoteRoute() || drawsPhoneShell();
 }
 
 export function isSetupRoute(): boolean {

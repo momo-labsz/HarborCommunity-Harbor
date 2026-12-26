@@ -20,5 +20,7 @@ const musicVideos: Record<string, string> = {
     "YouTube yêu cầu xác minh qua trình duyệt. Hãy thử lại sau hoặc mở video trên YouTube.",
   "music.videos.restricted":
     "YouTube đang giới hạn yêu cầu hoặc yêu cầu xác minh qua trình duyệt. Hãy thử lại sau.",
+  "music.videos.expand": "Mở rộng trình phát thu nhỏ",
+  "music.videos.collapse": "Thu gọn trình phát thu nhỏ",
 };
 export default musicVideos;

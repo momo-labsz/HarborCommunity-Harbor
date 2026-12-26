@@ -4,7 +4,7 @@ import { safeFetch as fetch } from "@/lib/safe-fetch";
 import { rememberTmdbImdbPair } from "./providers/tmdb/tmdb-imdb-resolve";
 export { persistableAddonOrigin } from "./addon-configuration-key";
 
-const CINEMETA = "https://v3-cinemeta.strem.io";
+export const CINEMETA = "https://v3-cinemeta.strem.io";
 
 export type MetaType = "movie" | "series" | "channel" | "tv" | "anime" | "other" | "manga";
 
@@ -161,18 +161,13 @@ async function catalog(path: string): Promise<Meta[]> {
   return json.metas ?? [];
 }
 
-function cinemetaTopPath(type: "movie" | "series", genre?: string, skip = 0): string {
-  const parts = [`${type}/top`];
-  if (genre) parts.push(`genre=${encodeURIComponent(genre)}`);
-  if (skip > 0) parts.push(`skip=${skip}`);
-  return parts.join("/");
+function cinemetaTopPath(type: "movie" | "series", genre?: string): string {
+  return genre ? `${type}/top/genre=${encodeURIComponent(genre)}` : `${type}/top`;
 }
 
-export const topMovies = (genre?: string, skip = 0) =>
-  catalog(cinemetaTopPath("movie", genre, skip));
+export const topMovies = (genre?: string) => catalog(cinemetaTopPath("movie", genre));
 
-export const topSeries = (genre?: string, skip = 0) =>
-  catalog(cinemetaTopPath("series", genre, skip));
+export const topSeries = (genre?: string) => catalog(cinemetaTopPath("series", genre));
 
 export function cinemetaEnabled(): boolean {
   const settings = readMetadataSettings();

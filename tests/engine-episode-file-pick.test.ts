@@ -159,6 +159,22 @@ test("the only video plays when it names no other episode", async () => {
   assert.equal(result.data.fileIdx, 0);
 });
 
+test("a season-0 special does not make an absolute-numbered engine batch numbered", async () => {
+  const files = [
+    ...Array.from({ length: 12 }, (_, i) => ({
+      idx: i,
+      name: `[Grp] Show - ${String(i + 1).padStart(2, "0")}.mkv`,
+      length: GB,
+    })),
+    { idx: 12, name: "Specials/[Grp] Show - S00E01.mkv", length: GB },
+  ];
+  const { play, calls } = engineResolver({ files });
+  const result = await play({ fileIdx: 4 }, { season: 1, episode: 5 });
+  assert.equal(result.ok, true);
+  assert.equal(result.data.fileIdx, 4);
+  assert.deepEqual(calls.select, [4]);
+});
+
 test("movies keep the largest video file", async () => {
   const files = [
     { idx: 0, name: "Movie.Sample.mkv", length: 50 * 1024 ** 2 },
@@ -315,9 +331,41 @@ test("a missing addon index still lets an explicit episode match play", async ()
 });
 
 test("a contextual series without request coordinates does not use the stream's release guess", async () => {
+  const files = [
+    { idx: 0, name: "Show.S02E04.mkv", length: 2 * GB },
+    { idx: 1, name: "Show.S02E05.mkv", length: 2 * GB },
+  ];
+  const { play, calls } = engineResolver({ files });
+  const result = await play({ fileIdx: 1, season: 2, episode: 5 }, undefined, {
+    mediaKind: "series",
+    scope: "episode",
+    provenance: "fallback",
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.code, "episode-unconfirmed");
+  assert.deepEqual(calls.select, []);
+});
+
+test("a contextual series without request coordinates still plays its only video", async () => {
   const files = [{ idx: 0, name: "Show.S02E05.mkv", length: 2 * GB }];
   const { play, calls } = engineResolver({ files });
-  const result = await play({ fileIdx: 0, season: 2, episode: 5 }, undefined, {
+  const result = await play({ season: 2, episode: 5 }, undefined, {
+    mediaKind: "series",
+    scope: "episode",
+    provenance: "fallback",
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.data.fileIdx, 0);
+  assert.deepEqual(calls.select, [0]);
+});
+
+test("a contextual series without coordinates still fails on multiple videos", async () => {
+  const files = [
+    { idx: 0, name: "Show.Part.One.mkv", length: 2 * GB },
+    { idx: 1, name: "Show.Part.Two.mkv", length: 2 * GB },
+  ];
+  const { play, calls } = engineResolver({ files });
+  const result = await play({}, undefined, {
     mediaKind: "series",
     scope: "episode",
     provenance: "fallback",
@@ -543,7 +591,7 @@ test("a completed download's embedded range label cannot widen coverage", async 
   );
 });
 
-test("an engine index absent from the listing leaves coverage unverified", async () => {
+test("an engine index absent from the listing plays and names a file that is there", async () => {
   for (const remote of [false, true]) {
     const { play } = engineResolver({ files: packWithoutEpisode, remote });
     const result = await play(
@@ -552,11 +600,30 @@ test("an engine index absent from the listing leaves coverage unverified", async
       { mediaKind: "movie", scope: "title", provenance: "fallback" },
     );
     assert.equal(result.ok, true, remote ? "remote" : "local");
-    assert.equal(result.data.filename, undefined, remote ? "remote" : "local");
-    assert.equal(
-      result.data.fileIdentity,
-      undefined,
-      remote ? "remote identity unset" : "local identity unset",
-    );
+    const played = packWithoutEpisode.find((file) => file.idx === result.data.fileIdx);
+    assert.ok(played, remote ? "remote" : "local");
+    assert.equal(result.data.filename, played.name);
+    assert.equal(result.data.fileIdentity?.fileIdx, played.idx);
   }
+});
+
+test("a movie's index the torrent does not have falls back to its video", async () => {
+  const { play, calls } = engineResolver({
+    files: [{ idx: 0, name: "Movie.mkv", length: 2 * GB }],
+  });
+  const result = await play({ fileIdx: 7 }, undefined, { mediaKind: "movie", scope: "title" });
+  assert.equal(result.ok, true);
+  assert.equal(JSON.stringify(calls.select).includes("7"), false);
+});
+
+test("a release year never beats the file that names the episode", async () => {
+  const { play } = engineResolver({
+    files: [
+      { idx: 0, name: "Show.2024.Bonus.mkv", length: GB },
+      { idx: 1, name: "Show.S20E24.mkv", length: GB },
+    ],
+  });
+  const result = await play({}, { season: 20, episode: 24 });
+  assert.equal(result.ok, true);
+  assert.equal(result.data?.fileIdx, 1);
 });

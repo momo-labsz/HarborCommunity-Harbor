@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useProfiles } from "./profiles";
-import { durableSetItem, syncDurableStore } from "./durable-store";
+import { durableRemoveItem, durableSetItem, syncDurableStore } from "./durable-store";
 
 export type CharacterEntry = {
   id: string;
@@ -105,7 +105,7 @@ export function useIsCharacterFavorite(id?: string): boolean {
 
 export function removeCharacterFavorites(profileId: string): void {
   try {
-    localStorage.removeItem(keyFor(profileId));
+    durableRemoveItem(keyFor(profileId));
   } catch {
     return;
   }

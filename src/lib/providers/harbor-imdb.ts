@@ -2,6 +2,7 @@ import { addonOnlyMetadata } from "@/lib/metadata-policy";
 import { lruSet } from "@/lib/cache";
 import { registerEvictable } from "@/lib/maintenance";
 import { HARBOR_API_BASE } from "@/lib/config/endpoints";
+import { recentFailures } from "@/lib/recent-failures";
 import { safeFetch } from "@/lib/safe-fetch";
 import { fetchCsmAdvisory } from "@/lib/providers/csm";
 
@@ -11,10 +12,12 @@ export type ParentalCategory = { category: string; severity: string };
 
 const titleCache = new Map<string, number | null>();
 const titleInflight = new Map<string, Promise<number | null>>();
+const titleFailures = recentFailures();
 const parentalCache = new Map<string, ParentalCategory[]>();
 const parentalInflight = new Map<string, Promise<ParentalCategory[]>>();
+const emptyParental = recentFailures();
 const EPISODE_RATINGS_TTL_MS = 60 * 60_000;
-const EMPTY_EPISODE_RATINGS_TTL_MS = 60_000;
+const emptyEpisodes = recentFailures();
 const episodeCache = new Map<string, { ratings: Map<string, number>; expiresAt: number }>();
 const episodeInflight = new Map<string, Promise<Map<string, number>>>();
 const episodeListeners = new Map<string, Set<() => void>>();
@@ -65,16 +68,10 @@ export async function harborImdbEpisodes(seriesTt: string): Promise<Map<string, 
     } finally {
       episodeInflight.delete(seriesTt);
     }
-    lruSet(
-      episodeCache,
-      seriesTt,
-      {
-        ratings: map,
-        expiresAt:
-          Date.now() + (map.size > 0 ? EPISODE_RATINGS_TTL_MS : EMPTY_EPISODE_RATINGS_TTL_MS),
-      },
-      200,
-    );
+    if (map.size > 0) emptyEpisodes.answered(seriesTt);
+    else emptyEpisodes.add(seriesTt);
+    const entry = { ratings: map, expiresAt: Date.now() + EPISODE_RATINGS_TTL_MS };
+    lruSet(episodeCache, seriesTt, entry, 200);
     for (const listener of episodeListeners.get(seriesTt) ?? []) listener();
     return map;
   })();
@@ -85,7 +82,9 @@ export async function harborImdbEpisodes(seriesTt: string): Promise<Map<string, 
 export function harborImdbEpisodesCached(seriesTt: string): Map<string, number> | undefined {
   const cached = episodeCache.get(seriesTt);
   if (!cached) return undefined;
-  if (Date.now() >= cached.expiresAt) {
+  const fresh =
+    cached.ratings.size > 0 ? Date.now() < cached.expiresAt : emptyEpisodes.has(seriesTt);
+  if (!fresh) {
     episodeCache.delete(seriesTt);
     return undefined;
   }
@@ -95,6 +94,7 @@ export function harborImdbEpisodesCached(seriesTt: string): Map<string, number> 
 export async function harborImdbTitle(tt: string): Promise<number | null> {
   if (addonOnlyMetadata() || !tt.startsWith("tt")) return null;
   if (titleCache.has(tt)) return titleCache.get(tt) ?? null;
+  if (titleFailures.has(tt)) return null;
   const pending = titleInflight.get(tt);
   if (pending) return pending;
   const request = fetchTitleRating(tt).finally(() => titleInflight.delete(tt));
@@ -104,23 +104,22 @@ export async function harborImdbTitle(tt: string): Promise<number | null> {
 
 async function fetchTitleRating(tt: string): Promise<number | null> {
   try {
-    const res = await fetch(`${BASE}/title/${tt}`);
-    if (!res.ok) {
-      titleCache.set(tt, null);
-      return null;
-    }
-    const j = (await res.json()) as { rating?: number | null };
-    const v = Number(j.rating);
+    const res = await fetch(`${BASE}/title/${tt}`, { signal: AbortSignal.timeout(5000) });
+    if (!res.ok && res.status !== 404) throw new Error(`rating ${res.status}`);
+    const j = res.ok ? ((await res.json()) as { rating?: number | null }) : null;
+    const v = Number(j?.rating);
     const out = Number.isFinite(v) && v > 0 ? v : null;
     titleCache.set(tt, out);
     return out;
   } catch {
+    titleFailures.add(tt);
     return null;
   }
 }
 
+/** The rating the server gave, null when it has none; undefined while it has not answered. */
 export function harborImdbTitleCached(tt: string): number | null | undefined {
-  return titleCache.get(tt);
+  return addonOnlyMetadata() ? null : titleCache.get(tt);
 }
 
 async function resolveTitleForParental(
@@ -160,6 +159,7 @@ export async function harborImdbParental(rawTt: string): Promise<ParentalCategor
   if (addonOnlyMetadata() || !tt.startsWith("tt")) return [];
   const cached = parentalCache.get(tt);
   if (cached) return cached;
+  if (emptyParental.has(tt)) return [];
   const pending = parentalInflight.get(tt);
   if (pending) return pending;
   const p = (async () => {
@@ -204,7 +204,8 @@ export async function harborImdbParental(rawTt: string): Promise<ParentalCategor
       // Fallback failed.
     }
 
-    lruSet(parentalCache, tt, [], 200);
+    // Nothing found is also what an outage of these services looks like.
+    emptyParental.add(tt);
     return [];
   })().finally(() => {
     parentalInflight.delete(tt);

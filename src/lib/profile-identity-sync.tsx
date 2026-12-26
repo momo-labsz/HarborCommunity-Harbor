@@ -16,7 +16,7 @@ export function ProfileIdentitySync() {
 
   useEffect(() => {
     if (isNuvio) return;
-    if (!activeProfile || activeProfile.kid) return;
+    if (!activeProfile || activeProfile.kid || !activeProfile.isPrimary) return;
     if (settings.harborColor !== activeProfile.color) {
       update({ harborColor: activeProfile.color });
     }
@@ -41,8 +41,15 @@ export function ProfileIdentitySync() {
   useEffect(() => {
     if (isNuvio) return;
     if (!activeProfile?.hideContent) return;
-    if (!sameHideContent(settings.hideContent, activeProfile.hideContent)) {
-      update({ hideContent: activeProfile.hideContent });
+    const hideContent = {
+      ...activeProfile.hideContent,
+      unifiedAdult: true,
+      adult:
+        activeProfile.hideContent.adult !== false ||
+        (!activeProfile.hideContent.unifiedAdult && settings.hideContent.adult),
+    };
+    if (!sameHideContent(settings.hideContent, hideContent)) {
+      update({ hideContent });
     }
   }, [activeProfile?.id, activeProfile?.hideContent]);
 

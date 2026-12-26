@@ -456,7 +456,7 @@ export const HOTKEYS: HotkeyDef[] = [
     group: "Seeking",
     label: "Jump through video 0-9",
     description:
-      "Press 0-9 to jump to that tenth of the video (0 is the start, 5 the middle). When changing it, press any digit with the modifier you want, or Delete to turn it off.",
+      "Press 0-9 to jump to that tenth of the video (0 is the start, 5 the middle). When changing it, press any digit with the modifier you want.",
     defaultBinding: "none",
   },
   {
@@ -755,6 +755,7 @@ function bindingForKey(
 }
 
 export function eventToBinding(e: KeyboardEvent): string {
+  if (e.key.length > 1 && !e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey) return e.key;
   return bindingForKey(e.key, {
     ctrl: e.ctrlKey,
     shift: e.shiftKey,
@@ -899,6 +900,52 @@ export function isBindingSet(binding: string | undefined | null): binding is str
   return !!binding && binding !== HOTKEY_OFF;
 }
 
+/**
+ * Player hotkeys with no shortcut hint rendered in the player UI (tooltip/chip).
+ * Inverted on purpose: new player hotkeys default to showing the eye toggle.
+ */
+export const PLAYER_TOOLTIP_HINT_EXCLUDED_IDS = new Set<HotkeyId>([
+  "playerSeekBackShort",
+  "playerSeekForwardShort",
+  "playerSeekBack30",
+  "playerSeekForward30",
+  "playerFrameBack",
+  "playerFrameForward",
+  "playerSubtitleCycleAlt",
+  "playerLoopStart",
+  "playerLoopEnd",
+  "playerLoopClear",
+  "playerSubSizeDown",
+  "playerSubSizeUp",
+  "playerAnime4kOn",
+  "playerAnime4kOff",
+  "playerSkipSegment",
+  "playerUndoSkip",
+  "playerPanscanUp",
+  "playerPanscanDown",
+  "playerHalfSpeed",
+  "playerSubDelayDown",
+  "playerSubDelayUp",
+  "playerEpisodePanel",
+  "playerShortcuts",
+  "playerChatCompose",
+]);
+
+export function hasPlayerTooltipHint(id: HotkeyId): boolean {
+  return !PLAYER_TOOLTIP_HINT_EXCLUDED_IDS.has(id);
+}
+
+/** Whether a player tooltip may show this action's key: the master switch is on and the action is not hidden. */
+export function showsHotkeyInTooltip(
+  settings: { playerHotkeyTooltipsEnabled?: boolean; playerHotkeyTooltipHidden?: string[] },
+  id: HotkeyId,
+): boolean {
+  return (
+    settings.playerHotkeyTooltipsEnabled !== false &&
+    !settings.playerHotkeyTooltipHidden?.includes(id)
+  );
+}
+
 export function formatHotkeyBinding(id: HotkeyId, binding: string): string {
   if (!isBindingSet(binding)) return formatBindingForDisplay("");
   if (!digitGroup(id)) return formatBindingForDisplay(binding);
@@ -1032,6 +1079,19 @@ export function findHotkeyMatch(
   overrides: Record<string, string>,
   scope: HotkeyScope,
 ): HotkeyId | null {
+  // Named keys have no character-layout fallbacks. Reject unrelated actions
+  // before resolving conflicts, which otherwise scans every override per action.
+  if (e.key.length > 1) {
+    const binding = eventToBinding(e);
+    for (let i = 0; i < HOTKEYS.length; i++) {
+      const def = HOTKEYS[i];
+      if (def.scope !== scope) continue;
+      if (def.defaultBinding !== binding && bindingOverride(def.id, overrides) !== binding)
+        continue;
+      if (effectiveBinding(def.id, overrides) === binding) return def.id;
+    }
+    return null;
+  }
   const matches = createHotkeyMatcher(e, overrides, scope);
   return HOTKEYS.find(({ id }) => matches(id))?.id ?? null;
 }

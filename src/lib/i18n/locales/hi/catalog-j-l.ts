@@ -242,9 +242,6 @@ const catalogJL: Record<string, string> = {
   "Letter spacing": "अक्षरों के बीच की दूरी",
   Letterboxd: "Letterboxd",
   "Letterboxd Reviews": "Letterboxd समीक्षाएँ",
-  "Letterboxd connection": "Letterboxd कनेक्शन",
-  "Letterboxd password": "Letterboxd पासवर्ड",
-  "Letterboxd unavailable right now.": "Letterboxd अभी उपलब्ध नहीं है।",
   "Letterboxd username": "Letterboxd यूज़रनेम",
   "Letterboxd, Trakt, Metacritic, and audience scores.":
     "Letterboxd, Trakt, Metacritic और दर्शकों के स्कोर।",
@@ -265,13 +262,12 @@ const catalogJL: Record<string, string> = {
   "Lifestyle & Reality": "लाइफ़स्टाइल और रियलिटी",
   "Lifts shadows so the pitch-black scenes are actually watchable.":
     "छायाएँ उजली करता है, ताकि घुप अँधेरे दृश्य भी ठीक से देखे जा सकें।",
-  Light: "हल्का",
+  Light: "लाइट",
   "Lighter (w300)": "और हल्का (w300)",
   "Lightest, for weaker cards.": "सबसे हल्का, कमज़ोर ग्राफ़िक्स कार्ड के लिए।",
   "Lights Out": "बत्तियाँ बंद",
   "Like comment": "टिप्पणी पसंद करें",
   "Like list": "सूची पसंद करें",
-  "Liked Films": "पसंद की गई फ़िल्में",
   "Likely cam": "संभवतः कैम रिकॉर्डिंग",
   Likes: "लाइक",
   "Limit reached": "सीमा पूरी हो गई है",
@@ -285,8 +281,6 @@ const catalogJL: Record<string, string> = {
   "Lineups not available yet.": "लाइनअप अभी उपलब्ध नहीं हैं।",
   Link: "लिंक",
   "Link Discord": "Discord लिंक करें",
-  "Link Letterboxd and the films and lists you keep there show up right here.":
-    "Letterboxd कनेक्ट करें और वहाँ रखी आपकी फ़िल्में व सूचियाँ यहीं दिखने लगेंगी।",
   "Link Simkl and everything you watch shows up right here.":
     "Simkl लिंक करें और आप जो कुछ भी देखते हैं, वह यहीं दिखाई देगा।",
   "Link a title": "कोई शीर्षक लिंक करें",
@@ -360,7 +354,6 @@ const catalogJL: Record<string, string> = {
   "Loaded {loaded} of {total} shows...": "{total} में से {loaded} शो लोड हुए...",
   "Loaded {name}": "{name} लोड हुआ",
   Loading: "लोड हो रहा है",
-  "Loading Letterboxd…": "Letterboxd लोड हो रहा है…",
   "Loading book collections…": "किताबों के कलेक्शन लोड हो रहे हैं…",
   "Loading channels…": "चैनल लोड हो रहे हैं…",
   "Loading chapter": "अध्याय लोड हो रहा है",
@@ -510,7 +503,6 @@ const catalogJL: Record<string, string> = {
   "lead or co-lead of {n} acclaimed titles": "{n} प्रशंसित शीर्षकों में मुख्य या सह-मुख्य भूमिका",
   "lead roles": "मुख्य भूमिकाएँ",
   left: "बाएँ",
-  "letterboxd.com/username/list/slug": "letterboxd.com/username/list/slug",
   "libmpv did not load, so playback falls back to HTML5 and formats like MKV may refuse to play. On Linux, install your distribution's libmpv package, then restart Harbor.":
     "libmpv लोड नहीं हुआ, इसलिए प्लेबैक के लिए HTML5 का इस्तेमाल होगा और MKV जैसे फ़ॉर्मैट शायद न चलें। Linux पर अपने डिस्ट्रिब्यूशन का libmpv पैकेज इंस्टॉल करें, फिर Harbor को रीस्टार्ट करें।",
   like: "पसंद करें",

@@ -1,34 +1,29 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { currentAuthor, subscribeAuthor } from "@/lib/theme-auth";
-import { setOwnProfileSink, type OwnProfileFields } from "./own-profile-sink";
+import { foldHandle, setOwnProfileSink, type OwnProfileFields } from "./own-profile-sink";
 
 type SharingFields = OwnProfileFields;
 
 // Unknown until the owner's profile is read, and unknown means share nothing.
 let known: { authorId: string; shares: boolean } | null = null;
-let inflight: Promise<void> | null = null;
+let inflight: { account: string; promise: Promise<void> } | null = null;
 const listeners = new Set<() => void>();
 
 function emit(): void {
   for (const fn of listeners) fn();
 }
 
-function fold(handle: string): string {
-  return handle
-    .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "")
-    .trim()
-    .toLowerCase();
-}
-
-export function recordOwnSharing(summary: SharingFields | null | undefined): void {
+/** Returns whether the summary is the signed-in owner's own profile. */
+export function recordOwnSharing(summary: SharingFields | null | undefined): boolean {
   const author = currentAuthor();
-  if (!summary?.isOwner || !author?.id || !author.handle || !summary.handle) return;
-  if (fold(summary.handle) !== fold(author.handle)) return;
-  if (summary.shareActivity === undefined && summary.private !== true) return;
+  if (!summary?.isOwner || !author?.id || !author.handle || !summary.handle) return false;
+  if (foldHandle(summary.handle) !== foldHandle(author.handle)) return false;
+  if (summary.shareActivity === undefined && summary.private !== true) return true;
   const shares = summary.shareActivity === true && summary.private !== true;
-  if (known?.authorId === author.id && known.shares === shares) return;
+  if (known?.authorId === author.id && known.shares === shares) return true;
   known = { authorId: author.id, shares };
   emit();
+  return true;
 }
 
 setOwnProfileSink(recordOwnSharing);
@@ -45,20 +40,22 @@ export function subscribeWatchSharing(fn: () => void): () => void {
   };
 }
 
-/** Reads the signed-in profile once at a time; every caller shares the same request. */
+/** Reads the signed-in profile once at a time per account; callers for the same account share the request. */
 export function refreshOwnSharing(): Promise<void> {
   const author = currentAuthor();
   if (!author?.handle) return Promise.resolve();
-  if (inflight) return inflight;
-  const handle = author.handle;
-  inflight = import("@/views/profile/profile-api")
-    .then(({ fetchSummary }) => fetchSummary(handle))
+  const account = author.id;
+  if (inflight?.account === account) return inflight.promise;
+  const target = author.handle;
+  const promise: Promise<void> = import("@/views/profile/profile-api")
+    .then(({ fetchSummary }) => fetchSummary(target))
     .then(() => {})
     .catch(() => {})
     .finally(() => {
-      inflight = null;
+      if (inflight?.promise === promise) inflight = null;
     });
-  return inflight;
+  inflight = { account, promise };
+  return promise;
 }
 
 let watching = 0;
@@ -90,6 +87,23 @@ let stopAll: () => void = () => {};
 function stopWatching(): void {
   watching -= 1;
   if (watching === 0) stopAll();
+}
+
+export type LiveSwitchState = {
+  on: boolean;
+  enabled: boolean;
+  hint: "save" | "needsSharing" | null;
+};
+
+/** The live-watching switch shows the stored setting and is usable only while sharing is actually on. */
+export function liveSwitchState(
+  stored: boolean,
+  sharing: boolean,
+  formShareActivity: boolean,
+  savedShareActivity: boolean,
+): LiveSwitchState {
+  const hint = formShareActivity !== savedShareActivity ? "save" : sharing ? null : "needsSharing";
+  return { on: stored, enabled: sharing, hint };
 }
 
 export function useSharesWatchActivity(): boolean {

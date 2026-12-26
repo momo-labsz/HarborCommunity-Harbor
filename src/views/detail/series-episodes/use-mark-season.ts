@@ -6,8 +6,9 @@ import { markEpisodesWatched, unmarkEpisodesWatched } from "@/lib/simkl/history"
 import { stremioIdToSimklTarget } from "@/lib/simkl/ids";
 import { markPmdbWatched, unmarkPmdbWatched } from "@/lib/publicmetadb/history";
 import { stremioIdToPmdbTarget } from "@/lib/publicmetadb/ids";
+import { syncSeriesWatchedToStremio } from "@/lib/stremio-episode-watched";
 import { usePublicMetaDb } from "@/lib/publicmetadb/provider";
-import { isNuvioSignedIn, isNuvioProviderActive } from "@/lib/nuvio/nuvio-client";
+import { getNuvioAccountId, isNuvioProviderActive } from "@/lib/nuvio/nuvio-client";
 import {
   resolveNuvioProfileIndex,
   pushWatchedItemToNuvio,
@@ -16,16 +17,18 @@ import {
   cwKeepsCaughtUpForTimer,
 } from "@/lib/nuvio/nuvio-sync";
 import { saveLocalCw, clearLocalCw, localCwEntry } from "@/lib/local-cw";
-import { saveResumeMs, readResumeMs } from "@/lib/resume";
+import { readResumeEntry, readResumeMs, saveResumeMs } from "@/lib/resume";
 import { airedOnly } from "../helpers";
 
 export function useMarkSeason({
   meta,
+  imdbId,
   active,
   enrichedEpisodes,
   simklConnected,
 }: {
   meta: Meta;
+  imdbId: string | null;
   active: number;
   enrichedEpisodes: Episode[];
   simklConnected: boolean;
@@ -49,7 +52,8 @@ export function useMarkSeason({
         airedEpisodes.map((ep) => ({ season: ep.seasonNumber, episode: ep.episodeNumber })),
         watched,
       );
-      if (isNuvioSignedIn() && isNuvioProviderActive()) {
+      void syncSeriesWatchedToStremio(meta, imdbId);
+      if (getNuvioAccountId() && isNuvioProviderActive()) {
         const slot = resolveNuvioProfileIndex();
         const clean = meta.id.replace(/^(series|movie|tmdb):/, "");
         const idVariants = Array.from(
@@ -173,6 +177,9 @@ export function useMarkSeason({
                 ? existingCw.positionMs
                 : resumePos;
 
+            const placeTime =
+              readResumeEntry(meta.id, active, targetEpisode, `nuvio-${slot}`)?.t ?? existingCw?.t;
+
             const resetCw = {
               id: meta.id,
               type: "series" as const,
@@ -197,6 +204,8 @@ export function useMarkSeason({
               0,
               "nuvio",
               `nuvio-${slot}`,
+              // The place is as old as it was; with a new time it would undo "unwatched".
+              targetPos > 0 ? (placeTime ?? 1) : undefined,
             );
             window.dispatchEvent(new CustomEvent("harbor:continue-watching-updated"));
             window.dispatchEvent(new CustomEvent("harbor:watched-changed"));
@@ -242,6 +251,6 @@ export function useMarkSeason({
         }
       }
     },
-    [meta, active, enrichedEpisodes, simklConnected, pmdbConnected],
+    [meta, imdbId, active, enrichedEpisodes, simklConnected, pmdbConnected],
   );
 }

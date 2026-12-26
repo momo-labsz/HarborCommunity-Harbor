@@ -4,7 +4,9 @@ import {
   normalizeName,
   type AddonRow,
 } from "@/lib/addons";
-import { topMovies, topSeries, type Meta } from "@/lib/cinemeta";
+import type { Meta } from "@/lib/cinemeta";
+import { loadTopCatalog } from "@/lib/cinemeta-catalog";
+import { addonOnlyMetadata } from "@/lib/metadata-policy";
 import {
   jikanNewReleases,
   jikanTopAiring,
@@ -107,7 +109,8 @@ export async function buildTmdbRows(settings: Settings) {
   ];
   const byKey = (k: string) => rows.find((r) => r.key === k)?.metas ?? [];
   const hero = heroRows.map((k) => byKey(k)[0]).filter(Boolean) as Meta[];
-  return { rows, hero, heroRows, failed };
+  // An empty row is also what a TMDB outage looks like, since most of its calls do not reject.
+  return { rows, hero, heroRows, failed, missing: specs.length - rows.length };
 }
 
 export async function buildCinemetaRows() {
@@ -136,23 +139,23 @@ export async function buildCinemetaRows() {
     sComedy,
     sCrime,
   ] = await Promise.all([
-    guard(topMovies()),
-    guard(topSeries()),
-    guard(topMovies("Drama")),
-    guard(topMovies("Comedy")),
-    guard(topMovies("Action")),
-    guard(topMovies("Sci-Fi")),
-    guard(topMovies("Thriller")),
-    guard(topMovies("Animation")),
-    guard(topMovies("Horror")),
-    guard(topMovies("Romance")),
-    guard(topMovies("Adventure")),
-    guard(topMovies("Documentary")),
-    guard(topMovies("Mystery")),
-    guard(topMovies("Fantasy")),
-    guard(topSeries("Drama")),
-    guard(topSeries("Comedy")),
-    guard(topSeries("Crime")),
+    guard(loadTopCatalog("movie")),
+    guard(loadTopCatalog("series")),
+    guard(loadTopCatalog("movie", "Drama")),
+    guard(loadTopCatalog("movie", "Comedy")),
+    guard(loadTopCatalog("movie", "Action")),
+    guard(loadTopCatalog("movie", "Sci-Fi")),
+    guard(loadTopCatalog("movie", "Thriller")),
+    guard(loadTopCatalog("movie", "Animation")),
+    guard(loadTopCatalog("movie", "Horror")),
+    guard(loadTopCatalog("movie", "Romance")),
+    guard(loadTopCatalog("movie", "Adventure")),
+    guard(loadTopCatalog("movie", "Documentary")),
+    guard(loadTopCatalog("movie", "Mystery")),
+    guard(loadTopCatalog("movie", "Fantasy")),
+    guard(loadTopCatalog("series", "Drama")),
+    guard(loadTopCatalog("series", "Comedy")),
+    guard(loadTopCatalog("series", "Crime")),
   ]);
   const make = (key: string, type: "movie" | "series", name: string, metas: Meta[]): HomeRow => ({
     key,
@@ -162,7 +165,7 @@ export async function buildCinemetaRows() {
     page: 1,
     hasMore: false,
   });
-  const rows: HomeRow[] = [
+  const made: HomeRow[] = [
     make("cm-top-movies", "movie", "Top 10 on Stremio", movies.slice(0, 10)),
     make("cm-popular", "movie", "Popular Movies", movies.slice(10, 40)),
     make("cm-drama", "movie", "Top 10 Drama", mDrama.slice(0, 10)),
@@ -181,7 +184,8 @@ export async function buildCinemetaRows() {
     make("cm-drama-tv", "series", "Drama Series", sDrama.slice(0, 30)),
     make("cm-comedy-tv", "series", "Comedy Series", sComedy.slice(0, 30)),
     make("cm-crime-tv", "series", "Crime Series", sCrime.slice(0, 30)),
-  ].filter((r) => r.metas.length > 0);
+  ];
+  const rows = made.filter((r) => r.metas.length > 0);
   const heroRows = [
     "cm-top-movies",
     "cm-trending-tv",
@@ -193,7 +197,8 @@ export async function buildCinemetaRows() {
   const hero = [movies[0], series[0], mDrama[0], mComedy[0], mAction[0], mScifi[0]].filter(
     Boolean,
   ) as Meta[];
-  return { rows, hero, heroRows, failed };
+  const missing = addonOnlyMetadata() ? 0 : made.length - rows.length;
+  return { rows, hero, heroRows, failed, missing };
 }
 
 export async function buildAnimeHomeRows(): Promise<HomeRow[]> {

@@ -1,5 +1,6 @@
 import type { EBook } from "./api";
 import { applyLocalEBookDetails } from "./local-details";
+import { setItemOrThrow } from "@/lib/storage-recovery";
 
 const KEY = "harbor.ebook.library.v1";
 const FAVORITES_KEY = "harbor.ebook.favorites.v1";
@@ -38,7 +39,7 @@ export function ebookInLibrary(id: string): boolean {
 export function toggleEBookLibrary(ebook: EBook): boolean {
   const current = ebookLibrary();
   const exists = current.some((item) => item.id === ebook.id);
-  localStorage.setItem(
+  setItemOrThrow(
     KEY,
     JSON.stringify(exists ? current.filter((item) => item.id !== ebook.id) : [ebook, ...current]),
   );
@@ -56,7 +57,7 @@ export function ebookIsFavorite(id: string): boolean {
 export function toggleEBookFavorite(ebook: EBook): boolean {
   const current = favoriteEBooks();
   const exists = current.some((item) => item.id === ebook.id);
-  localStorage.setItem(
+  setItemOrThrow(
     FAVORITES_KEY,
     JSON.stringify(exists ? current.filter((item) => item.id !== ebook.id) : [ebook, ...current]),
   );
@@ -75,7 +76,7 @@ export function eBookIsReadLater(id: string): boolean {
 export function toggleEBookReadLater(ebook: EBook): boolean {
   const current = eBookReadLater();
   const exists = current.some((item) => item.id === ebook.id);
-  localStorage.setItem(
+  setItemOrThrow(
     READ_LATER_KEY,
     JSON.stringify(exists ? current.filter((item) => item.id !== ebook.id) : [ebook, ...current]),
   );

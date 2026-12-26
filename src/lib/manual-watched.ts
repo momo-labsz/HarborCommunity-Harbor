@@ -9,7 +9,7 @@ import {
 import type { LibraryItem } from "@/lib/stremio";
 import { noteNotify } from "@/lib/render-cause";
 import { persistCritical } from "@/lib/storage-recovery";
-import { durableSetItem, syncDurableStore } from "@/lib/durable-store";
+import { durableRemoveItem, durableSetItem, syncDurableStore } from "@/lib/durable-store";
 
 const PREFIXES = {
   watched: "harbor.manualwatched.v1.",
@@ -296,6 +296,21 @@ export function createManualWatchedReader(): typeof manualWatchedState {
     stateInSets(watched, unwatched, metaId, season, episode, altIds);
 }
 
+/** When an episode was last marked as unwatched, under any id of its title; 0 without a time. */
+export function lastUnwatchedAt(
+  metaId: string,
+  season: number,
+  episode: number,
+  altIds?: Array<string | null | undefined>,
+): number {
+  const at = unwatchedAtMap();
+  let last = 0;
+  for (const id of idVariants(metaId, altIds)) {
+    last = Math.max(last, at[key(id, season, episode)] ?? 0);
+  }
+  return last;
+}
+
 // Writes keep one exact key per recorded id. Variant matching happens here and
 // in manualEpisodeKeys so a single title cannot become several CW cards.
 function stateInSets(
@@ -307,6 +322,15 @@ function stateInSets(
   altIds?: Array<string | null | undefined>,
   explicitUnwatchedAt?: Record<string, number>,
 ): boolean | undefined {
+  for (const id of idVariants(metaId, altIds)) {
+    const k = key(id, season, episode);
+    if (watched.has(k)) return true;
+    if (unwatched.has(k) && (!explicitUnwatchedAt || explicitUnwatchedAt[k] > 0)) return false;
+  }
+  return undefined;
+}
+
+function idVariants(metaId: string, altIds?: Array<string | null | undefined>): Set<string> {
   const cleanId = metaId.replace(/^(series|movie|tmdb):/, "");
   const allCandidateIds = new Set<string>([
     metaId,
@@ -324,13 +348,7 @@ function stateInSets(
       allCandidateIds.add(`series:${cleanAlt}`);
     }
   }
-
-  for (const id of allCandidateIds) {
-    const k = key(id, season, episode);
-    if (watched.has(k)) return true;
-    if (unwatched.has(k) && (!explicitUnwatchedAt || explicitUnwatchedAt[k] > 0)) return false;
-  }
-  return undefined;
+  return allCandidateIds;
 }
 
 export function manualEpisodeKeys(
@@ -368,7 +386,11 @@ export function reconcileNuvioWatchedEpisodes(
   serverEpisodeKeys: Set<string>,
   targetSeriesIdsOrAccountId?: Set<string> | string,
   maybeAccountId?: string,
-): { changed: boolean; newlyWatchedShows: Set<string> } {
+): {
+  changed: boolean;
+  newlyWatchedShows: Set<string>;
+  addedEpisodes: Set<string>;
+} {
   const targetSeriesIds =
     targetSeriesIdsOrAccountId instanceof Set ? targetSeriesIdsOrAccountId : undefined;
   const accountId =
@@ -387,6 +409,7 @@ export function reconcileNuvioWatchedEpisodes(
 
   let changed = false;
   const newlyWatchedShows = new Set<string>();
+  const addedEpisodes = new Set<string>();
 
   for (const sKey of Array.from(serverEpisodeKeys)) {
     const parts = sKey.split("|");
@@ -403,6 +426,7 @@ export function reconcileNuvioWatchedEpisodes(
 
   for (const sKey of serverEpisodeKeys) {
     if (!currentLocalWatched.has(sKey)) {
+      addedEpisodes.add(sKey);
       currentLocalWatched.add(sKey);
       currentLocalUnwatched.delete(sKey);
       changed = true;
@@ -494,7 +518,7 @@ export function reconcileNuvioWatchedEpisodes(
     version += 1;
     notifySubs();
   }
-  return { changed, newlyWatchedShows };
+  return { changed, newlyWatchedShows, addedEpisodes };
 }
 
 export function manualWatchedRawKeys(): string[] {
@@ -896,45 +920,14 @@ export function resetManualWatchedCache(): void {
   notifySubs();
 }
 
-export function clearManualWatched(profileOrSlot?: string | number): void {
-  try {
-    for (const kind of Object.keys(PREFIXES) as Array<keyof typeof PREFIXES>) {
-      if (profileOrSlot != null) {
-        const slotKey =
-          typeof profileOrSlot === "number" || /^\d+$/.test(String(profileOrSlot))
-            ? `nuvio.${profileOrSlot}`
-            : String(profileOrSlot);
-        localStorage.removeItem(`${PREFIXES[kind]}${slotKey}`);
-      } else {
-        localStorage.removeItem(LEGACY_KEYS[kind]);
-        const id = activeProfileId();
-        if (id) localStorage.removeItem(`${PREFIXES[kind]}${id}`);
-      }
-    }
-  } catch {}
-  syncDurableStore();
-  resetManualWatchedCache();
-}
-
 export function clearAllNuvioManualWatched(): void {
   try {
     const toRemove: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (
-        k &&
-        (k.startsWith("harbor.manualwatched.v1.nuvio.") ||
-          k.startsWith("harbor.manualunwatched.v1.nuvio.") ||
-          k.startsWith("harbor.manualwatched.meta.v1.nuvio.") ||
-          k.startsWith("harbor.manualwatched.dismissed.v1.nuvio.") ||
-          k.startsWith("harbor.manualunwatched.at.v1.nuvio.") ||
-          k.startsWith("harbor.manualwatched.fromremote.v1.nuvio.") ||
-          k.includes(".nuvio."))
-      ) {
-        toRemove.push(k);
-      }
+      if (k && /^harbor\.manual(?:un)?watched\..*\.nuvio\./.test(k)) toRemove.push(k);
     }
-    for (const k of toRemove) localStorage.removeItem(k);
+    for (const k of toRemove) durableRemoveItem(k);
   } catch {}
   syncDurableStore();
   resetManualWatchedCache();

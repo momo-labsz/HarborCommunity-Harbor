@@ -165,8 +165,8 @@ export function BpUpNext({
       >
         <div className="flex items-start gap-[clamp(13px,1.3vw,26px)] p-[clamp(14px,1.7vh,26px)]">
           <div
-            style={{ width: bpBoxCss(STILL_BOX) }}
-            className="relative aspect-[16/9] shrink-0 overflow-hidden rounded-[var(--bp-r-md)] bg-[var(--bp-panel)]"
+            style={{ width: bpBoxCss(STILL_BOX), aspectRatio: "16 / 9" }}
+            className="relative shrink-0 overflow-hidden rounded-[var(--bp-r-md)] bg-[var(--bp-panel)]"
           >
             {showStill ? (
               <img

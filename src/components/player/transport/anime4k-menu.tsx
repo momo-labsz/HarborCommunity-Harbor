@@ -4,11 +4,12 @@ import { ANIME4K_MODES } from "@/lib/player/anime4k-modes";
 import { smartPictureOn, type Anime4kChoice } from "@/views/player/hooks/use-anime4k";
 import { useT } from "@/lib/i18n";
 import { useSettings } from "@/lib/settings";
+import { PlayerMenuKeys } from "../menu-keys";
 import { useMenuSide } from "../menu-side";
 import { SmartPictureMenu, useSmartPictureRunning } from "./smart-picture-menu";
 import { Tooltip } from "./tooltip";
 import { KeyChips, withHotkey } from "./hotkey-label";
-import { watchOutsideMouseDown } from "@/lib/player/overlay-dismiss";
+import { watchMenuDismiss } from "@/lib/player/overlay-dismiss";
 
 const OPTIONS: Array<{ id: Anime4kChoice; label: string }> = [
   { id: "auto", label: "Auto" },
@@ -42,10 +43,7 @@ export function Anime4kMenu({
   }, [open, onOpenChange]);
   useEffect(() => {
     if (!open) return;
-    const close = (e: MouseEvent) => {
-      if (!wrap.current?.contains(e.target as Node)) setOpen(false);
-    };
-    return watchOutsideMouseDown(close);
+    return watchMenuDismiss(wrap, () => setOpen(false));
   }, [open]);
   const active = !smartOn && mode !== "auto" && mode !== "off";
   const accent = open || active || (smartOn && smartRunning);
@@ -85,7 +83,8 @@ export function Anime4kMenu({
         </button>
       </Tooltip>
       {open && smartOn && (
-        <div className={POPUP}>
+        <div data-back-layer data-tv-focus-scope className={POPUP}>
+          <PlayerMenuKeys onClose={() => setOpen(false)} />
           <div className="p-2">
             <SmartPictureMenu
               mode={mode}
@@ -98,7 +97,8 @@ export function Anime4kMenu({
         </div>
       )}
       {open && !smartOn && (
-        <div className={POPUP}>
+        <div data-back-layer data-tv-focus-scope className={POPUP}>
+          <PlayerMenuKeys onClose={() => setOpen(false)} />
           <div className="p-2">
             <div className="flex items-center justify-between gap-2 px-3 pt-1 text-[10.5px] font-semibold uppercase tracking-[0.18em] text-ink-subtle">
               <span>{t("Anime4K")}</span>

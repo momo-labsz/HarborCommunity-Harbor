@@ -21,7 +21,7 @@ function loadHistory(response: unknown = { added: { episodes: 1 }, not_found: {}
   const bodies: any[] = [];
   const api = load("src/lib/simkl/history.ts", {
     "@/lib/active-profile-id": { activeProfileId: () => "a" },
-    "./session": { getSession: () => session },
+    "./session": { getSession: () => session, subscribeSession: () => {} },
     "@/lib/tracker-resolve": {},
     "./activities/gate": { currentActivitiesAll: async () => null },
     "./client": {

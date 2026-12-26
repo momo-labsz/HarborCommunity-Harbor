@@ -186,10 +186,10 @@ const social: Record<string, string> = {
     "stremio-addons.net 上有 {count} 条社区评分",
   "{count} community ratings on stremio-addons.net#few":
     "stremio-addons.net 上有 {count} 条社区评分",
-  "{n} titles need review — help us identify them.#one": "{n} 部作品需要审核，请帮助我们识别。#one",
-  "{n} titles need review — help us identify them.#few": "{n} 部作品需要审核，请帮助我们识别。#few",
-  "{n} titles together#one": "共 {n} 部作品#one",
-  "{n} titles together#few": "共 {n} 部作品#few",
+  "{n} titles need review — help us identify them.#one": "{n} 部作品需要审核，请帮助我们识别。",
+  "{n} titles need review — help us identify them.#few": "{n} 部作品需要审核，请帮助我们识别。",
+  "{n} titles together#one": "共 {n} 部作品",
+  "{n} titles together#few": "共 {n} 部作品",
   'Friend asks you to "co-sign" a loan. You agree to:': "朋友请你为贷款“共同担保”。这表示你同意：",
   "Pay if the friend defaults": "如果朋友违约则代为还款",
   "Receive interest from the friend": "从朋友那里收取利息",
@@ -202,6 +202,8 @@ const social: Record<string, string> = {
   "Harbor Staff": "Harbor 工作人员",
   "Share watch activity": "分享观看动态",
   "Needs Share watch activity on and a public profile.": "需要开启“分享观看动态”并公开个人资料。",
+  "Save your profile to apply the Share watch activity change.":
+    "保存个人资料以应用“分享观看动态”的更改。",
   "Share live watching status": "分享实时观看状态",
   "Remove community photo": "移除社区头像",
   "Remove your community photo": "移除你的社区头像",

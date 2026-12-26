@@ -96,10 +96,15 @@ test("the bell settings expose every category and apply a toggle immediately", a
     const toggle = document.querySelector<HTMLButtonElement>(
       'button[aria-label="Liked your review"]',
     )!;
+    // The knob takes the text-on-accent colour on the accent track, so a light accent keeps it visible.
+    const knob = () => toggle.querySelector("span")!.classList;
+    assert.equal(toggle.getAttribute("aria-checked"), "true");
+    assert.ok(knob().contains("bg-on-accent") && !knob().contains("bg-white"));
     await React.act(async () => {
       toggle.click();
     });
     assert.equal(toggle.getAttribute("aria-checked"), "false");
+    assert.ok(knob().contains("bg-white") && !knob().contains("bg-on-accent"));
     assert.equal(currentBellPreferences().review_likes, false);
     assert.equal(updated, 1);
   } finally {

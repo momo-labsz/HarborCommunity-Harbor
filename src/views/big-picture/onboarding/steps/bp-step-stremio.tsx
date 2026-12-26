@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
+import { stremioLoginError } from "@/lib/stremio";
 import type { BpOnboardStepProps } from "../../bp-onboarding-frame";
 import { useBpT } from "../../bp-i18n";
 import { BpOnboardField } from "../bp-onboard-field";
@@ -46,7 +47,7 @@ export function BpStepStremio({ setSatisfied, setPrimaryGuard }: BpOnboardStepPr
       setPassword("");
       return true;
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("Sign-in failed"));
+      setError(stremioLoginError(err, t));
       return false;
     } finally {
       setBusy(false);

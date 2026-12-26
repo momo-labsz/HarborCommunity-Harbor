@@ -349,6 +349,22 @@ for (const switchDuring of ["profile", "account"]) {
   });
 }
 
+test("MyAnimeList gets a finished episode although its sign-in was renewed meanwhile", async () => {
+  const gate = deferred();
+  const h = autosave(
+    { season: 2, episode: 1, imdbSeason: 2, imdbEpisode: 1 },
+    "tmdb:tv:100",
+    () => gate.promise,
+  );
+  h.renewMalSession();
+  gate.resolve({ kitsuId: 99, number: 1 });
+  await settle();
+  assert.deepEqual(
+    h.trackerProgress.filter(([service]) => service === "mal").map((call) => call.slice(1, 3)),
+    [["kitsu:99", 1]],
+  );
+});
+
 test("failed identity resolution retains a known cour target without franchise absolute promotion", async () => {
   const h = autosave(
     {

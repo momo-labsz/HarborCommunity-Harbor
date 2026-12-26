@@ -22,6 +22,7 @@ function loadLabel(overrides: Record<string, string>, settings: Record<string, u
     react: React,
     "react/jsx-runtime": jsxRuntime,
     "@/lib/hotkeys": hotkeys,
+    "@/lib/platform": { isMobilePhoneLayout: () => false },
     "@/lib/settings": {
       useSettings: () => ({
         settings: {
@@ -39,6 +40,44 @@ function loadLabel(overrides: Record<string, string>, settings: Record<string, u
     return mocks[name];
   }, exports);
   return exports.withHotkey;
+}
+
+function loadChips(settings: Record<string, unknown>) {
+  const compiled = ts.transpileModule(
+    readFileSync("src/components/player/transport/hotkey-label.tsx", "utf8"),
+    {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        jsx: ts.JsxEmit.ReactJSX,
+        target: ts.ScriptTarget.ES2022,
+      },
+    },
+  ).outputText;
+  const mocks: Record<string, unknown> = {
+    react: React,
+    "react/jsx-runtime": jsxRuntime,
+    "@/lib/hotkeys": hotkeys,
+    "@/lib/platform": { isMobilePhoneLayout: () => false },
+    "@/lib/settings": {
+      useSettings: () => ({
+        settings: {
+          hotkeys: {},
+          playerHotkeyTooltipsEnabled: true,
+          playerHotkeyTooltipHidden: [],
+          ...settings,
+        },
+      }),
+    },
+  };
+  const exports = {} as typeof import("../src/components/player/transport/hotkey-label");
+  new Function("require", "exports", compiled)((name: string) => mocks[name], exports);
+  const chips = (tone: "menu" | "tip", ids: hotkeys.HotkeyId[]) =>
+    [
+      ...renderToStaticMarkup(React.createElement(exports.KeyChips, { ids, tone })).matchAll(
+        /<kbd[^>]*>([^<]*)<\/kbd>/g,
+      ),
+    ].map((m) => m[1]);
+  return chips;
 }
 
 const text = (html: string) => html.replace(/<[^>]+>/g, "|").replace(/\|+/g, "|");
@@ -84,4 +123,14 @@ test("a tooltip hides shortcuts when player tooltips are disabled", () => {
   );
   assert.equal(text(html), "Screenshot");
   assert.doesNotMatch(html, /<kbd/);
+});
+
+test("tooltip chips follow the master switch and the per-shortcut toggle; menu chips do not", () => {
+  assert.deepEqual(loadChips({})("tip", ["playerSpeedDown", "playerSpeedUp"]), ["[", "]"]);
+  const off = loadChips({ playerHotkeyTooltipsEnabled: false });
+  assert.deepEqual(off("tip", ["playerSpeedDown", "playerSpeedUp"]), []);
+  assert.deepEqual(off("menu", ["playerSpeedDown", "playerSpeedUp"]), ["[", "]"]);
+  const hidden = loadChips({ playerHotkeyTooltipHidden: ["playerSeekForward10"] });
+  assert.deepEqual(hidden("tip", ["playerSeekForward10"]), []);
+  assert.notDeepEqual(hidden("menu", ["playerSeekForward10"]), []);
 });

@@ -1,3 +1,4 @@
+import { LANGUAGES } from "../src/lib/i18n/languages.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import uiFallback from "../src/lib/i18n/locales/ui-fallback.ts";
@@ -44,4 +45,19 @@ test("English text replaces ui-fallback placeholders that are only the raw key",
     const raw = shadowed.filter((key) => t(key) === key);
     assert.deepEqual(raw.slice(0, 5), [], `${raw.length} keys show as raw keys in Arabic`);
   });
+});
+
+test("every locale exports its own adult filter messages", async () => {
+  const keys = [
+    "Answer three questions to turn off the adult content filter.",
+    "Hides adult content and prevents adult addons and plugins from running. On by default.",
+    "Turn off Hide adult content in Settings to install this addon.",
+  ];
+  for (const { code } of LANGUAGES) {
+    const { default: catalog } = await import(`../src/lib/i18n/locales/${code}.ts`);
+    for (const key of keys) {
+      assert.ok(catalog[key]?.trim(), `${code}: ${key}`);
+      if (code !== "en") assert.notEqual(catalog[key], en[key], code);
+    }
+  }
 });

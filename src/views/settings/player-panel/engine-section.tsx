@@ -1,3 +1,4 @@
+import { isAndroidSettings } from "../desktop-only";
 import { AlertTriangle } from "../icons";
 import { useEffect, useState } from "react";
 import { isLinuxDesktop, isMacDesktop, isWindowsDesktop } from "@/lib/platform";
@@ -20,15 +21,14 @@ export function PlayerEnginePanel() {
   const t = useT();
   const [mpvProbe, setMpvProbe] = useState<MpvProbe | null>(null);
   const linuxEmbeddedHdrAvailable = mpvProbe?.linux_embedded_hdr_experimental === true;
-  const { hdrWindow, linuxHdrWindow, linuxHdrEmbedded } = mpvWindowPolicy(
+  const { linuxHdrWindow, linuxHdrEmbedded } = mpvWindowPolicy(
     settings,
     isLinuxDesktop(),
-    isWindowsDesktop(),
     linuxEmbeddedHdrAvailable,
   );
 
   useEffect(() => {
-    if (!isTauri) return;
+    if (!isTauri || isAndroidSettings()) return;
     let cancelled = false;
     void probeMpv().then((p) => {
       if (!cancelled) setMpvProbe(p);
@@ -108,9 +108,10 @@ export function PlayerEnginePanel() {
         <ExternalPlayerSection />
 
         {/* These only change Harbor's built-in mpv, so they are hidden when the user's own mpv is on. */}
-        {!settings.playerExternalMpv && (
+        {(isAndroidSettings() || !settings.playerExternalMpv) && (
           <SettingGroup label={t("mpv window")}>
             <ToggleRow
+              desktopOnly
               label={t("Embed mpv inside Harbor window")}
               sub={t(
                 "Renders mpv inline so playback lives in Harbor itself. Turn off to open it in a separate window instead.",
@@ -118,7 +119,7 @@ export function PlayerEnginePanel() {
               value={linuxHdrEmbedded || (settings.playerMpvEmbed && !linuxHdrWindow)}
               onChange={(v) => update({ playerMpvEmbed: v })}
               lockReason={
-                hdrWindow
+                linuxHdrWindow
                   ? t(
                       "True HDR, separate window is selected. That mode always plays in its own window, so mpv cannot be embedded. Choose a different HDR mode to change this.",
                     )
@@ -127,27 +128,37 @@ export function PlayerEnginePanel() {
                     : undefined
               }
             />
-            {(!settings.playerMpvEmbed || hdrWindow) && !linuxHdrWindow && !linuxHdrEmbedded && (
+            {isAndroidSettings() ? (
               <>
-                <DisplayPickerRow
-                  label={t("Separate window display")}
-                  desc={t(
-                    "Which monitor the separate mpv window opens on. Harbor's own window stays where it is.",
-                  )}
-                  newId="player:separate-display"
-                  value={settings.playerSeparateDisplay}
-                  onChange={(playerSeparateDisplay) => update({ playerSeparateDisplay })}
-                />
-                <ToggleRow
-                  label={t("Cover the taskbar")}
-                  sub={t(
-                    "Span the whole screen including the taskbar. Turn off to keep the taskbar visible on that monitor.",
-                  )}
-                  value={settings.playerSeparateCoverTaskbar}
-                  onChange={(v) => update({ playerSeparateCoverTaskbar: v })}
-                  newId="player:cover-taskbar"
-                />
+                <SettingRow desktopOnly label={t("Separate window display")} />
+                <SettingRow desktopOnly label={t("Cover the taskbar")} />
               </>
+            ) : (
+              !settings.playerMpvEmbed &&
+              !linuxHdrWindow &&
+              !linuxHdrEmbedded && (
+                <>
+                  <DisplayPickerRow
+                    label={t("Separate window display")}
+                    desc={t(
+                      "Which monitor the separate mpv window opens on. Harbor's own window stays where it is.",
+                    )}
+                    newId="player:separate-display"
+                    value={settings.playerSeparateDisplay}
+                    onChange={(playerSeparateDisplay) => update({ playerSeparateDisplay })}
+                  />
+                  <ToggleRow
+                    desktopOnly
+                    label={t("Cover the taskbar")}
+                    sub={t(
+                      "Span the whole screen including the taskbar. Turn off to keep the taskbar visible on that monitor.",
+                    )}
+                    value={settings.playerSeparateCoverTaskbar}
+                    onChange={(v) => update({ playerSeparateCoverTaskbar: v })}
+                    newId="player:cover-taskbar"
+                  />
+                </>
+              )
             )}
           </SettingGroup>
         )}
@@ -194,14 +205,21 @@ export function PlayerEnginePanel() {
               value={settings.playerHdrToSdr}
               onChange={(v) => update({ playerHdrToSdr: v })}
             />
-            {isMacDesktop() && (
+            {(isMacDesktop() || isAndroidSettings()) && (
               <ToggleRow
+                desktopOnly
                 label={t("True HDR, embedded")}
                 sub={macEdrSub}
                 lockReason={settings.playerHdrToSdr ? macEdrSub : undefined}
                 value={settings.playerMacEdr}
                 onChange={(v) => update({ playerMacEdr: v })}
               />
+            )}
+            {isAndroidSettings() && (
+              <>
+                <SettingRow desktopOnly label={t("RTX Video HDR")} />
+                <SettingRow desktopOnly label={t("RTX Video Super Resolution")} />
+              </>
             )}
             <DisplayPanelSelector />
           </SettingGroup>

@@ -559,3 +559,25 @@ test("a redacted source returns to its live session or opens the picker with its
   );
   assert.equal(picked, 1);
 });
+
+test("watched membership is isolated, expiring and follows the current profile storage", () => {
+  configure();
+  const now = Date.now;
+  const time = now();
+  try {
+    Date.now = () => time;
+    values.set(storageKey, JSON.stringify({ a: { savedAt: time, title: "Movie One" } }));
+    const first = history.recentlyPlayed();
+    assert.ok(first.ids.has("a"));
+    first.ids.clear();
+    assert.ok(history.recentlyPlayed().ids.has("a"));
+    values.set(storageKey, JSON.stringify({ b: { savedAt: time, title: "Movie Two" } }));
+    assert.deepEqual([...history.recentlyPlayed().ids], ["b"]);
+    Date.now = () => time + 31 * 86400000;
+    assert.equal(history.recentlyPlayed().ids.size, 0);
+    values.clear();
+    assert.equal(history.recentlyPlayed().ids.size, 0);
+  } finally {
+    Date.now = now;
+  }
+});

@@ -58,6 +58,25 @@ const smartPicture: Record<string, string> = {
   "Running lighter": "Fonctionnement allégé",
   "With the mpv profile Maximum quality, Smart picture uses its own scalers and deband while it runs.":
     "Avec le profil mpv Qualité maximale, Image intelligente utilise ses propres filtres de mise à l’échelle et son propre debanding tant qu’elle fonctionne.",
+  "shaders.load.light": "Léger",
+  "shaders.load.quality": "Qualité",
+  "shaders.load.heavy": "Lourd",
+  "shaders.strength.light": "Légère",
+  "shaders.strength.balanced": "Équilibrée",
+  "shaders.strength.max": "Maximale",
+  "shaders.variant.light": "Légère",
+  "High quality HDR to SDR tone and gamut mapping as a shader pipeline, for PQ (HDR10) sources. Use this instead of Harbor's built-in tone-mapping. Turn off the built-in HDR to SDR conversion first, it cannot run alongside this. Needs the gpu-next renderer, so it is reliable on Windows and unverified on macOS.":
+    "Mappage tonal et de gamut HDR vers SDR de haute qualité, sous forme de chaîne de shaders, pour les sources PQ (HDR10). Utilisez-le à la place du mappage tonal intégré à Harbor. Désactivez d’abord la conversion HDR vers SDR intégrée, elle ne peut pas fonctionner en même temps. Nécessite le moteur de rendu gpu-next : il est donc fiable sous Windows et non vérifié sous macOS.",
+  "Not verified on macOS yet. It needs the gpu-next renderer, which is reliable on Windows.":
+    "Pas encore vérifié sous macOS. Nécessite le moteur de rendu gpu-next, qui est fiable sous Windows.",
+  "Shader files": "Fichiers du shader",
+  "Downloaded and ready to use. Re-download to pick up a newer version from the author.":
+    "Téléchargé et prêt à l’emploi. Téléchargez-le à nouveau pour obtenir une version plus récente de l’auteur.",
+  "Light on the graphics card.": "Charge légère pour la carte graphique.",
+  "Moderate load on the graphics card.": "Charge modérée pour la carte graphique.",
+  "Heavy on the graphics card.": "Charge élevée pour la carte graphique.",
+  "Applies to live action when you play it.":
+    "S’applique aux prises de vues réelles lorsque vous les regardez.",
 };
 
 export default smartPicture;

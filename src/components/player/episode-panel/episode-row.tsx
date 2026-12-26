@@ -84,7 +84,8 @@ export function EpisodeRow({
         isCurrent ? "ring-2 ring-accent" : "ring-edge-soft"
       }`}
     >
-      <div className="flex gap-4 p-3">
+      {/* Below the panel's full width the buttons take their own line under the picture. */}
+      <div className="flex gap-4 p-3 max-[439px]:flex-wrap max-[439px]:gap-3">
         <div className="relative aspect-video h-[88px] shrink-0 overflow-hidden rounded-xl bg-canvas/60 ring-1 ring-edge-soft/60">
           {hasStill && !imgFailed && (
             <div
@@ -123,9 +124,9 @@ export function EpisodeRow({
             </span>
           )}
         </div>
-        <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 flex-1 flex-col justify-between gap-2 max-[439px]:contents">
+          <div className="flex min-w-0 flex-col gap-0.5 max-[439px]:flex-1">
+            <div className="flex items-start justify-between gap-2 max-[439px]:flex-col-reverse max-[439px]:gap-1">
               <p
                 className={`line-clamp-2 text-[14.5px] font-semibold leading-snug text-ink ${spoiler?.title ? SPOILER_TEXT_CLASS : ""}`}
               >
@@ -143,8 +144,11 @@ export function EpisodeRow({
               </p>
             )}
           </div>
-          <EpisodeReleaseCountdown date={episode.airDate} />
-          <div className="flex items-center gap-2">
+          <EpisodeReleaseCountdown
+            date={episode.airDate}
+            className="text-[12px] max-[439px]:w-full"
+          />
+          <div className="flex items-center gap-2 max-[439px]:w-full">
             <button
               onClick={onPlay}
               className="flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-[color-mix(in_srgb,var(--color-accent)_82%,var(--color-canvas))] px-4 text-[14px] font-semibold text-canvas transition-[background-color] hover:bg-[color-mix(in_srgb,var(--color-accent)_92%,var(--color-canvas))]"

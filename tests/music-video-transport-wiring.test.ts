@@ -12,6 +12,7 @@ import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { selectSourceCandidate } from "../src/lib/music/source-selection.ts";
 import { dedupeMusicTracks, sameMusicTrack } from "../src/lib/music/track-identity.ts";
+import { oneLibrary } from "./helpers/one-library.ts";
 
 function read(path: string): string {
   return readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
@@ -122,7 +123,9 @@ function loadPlayer() {
       };
     if (name === "./recent-destinations") return { hydrateMusicDestinations: async () => {} };
     if (name === "./pinned-playlists") return { hydratePinnedMusicPlaylists: async () => {} };
-    if (name === "@/lib/platform") return { isWindowsDesktop: () => false };
+    if (name === "./android-engine") return {};
+    if (name === "@/lib/platform")
+      return { isWindowsDesktop: () => false, usesAndroidMpv: () => false };
     if (name === "./queue-order")
       return { queueTrackKey: (track: any) => `${track.connectorId}:${track.id}` };
     if (name === "./liked")
@@ -160,6 +163,7 @@ function loadPlayer() {
         initializeMusicAudioSettings: async () => {},
         subscribeMusicAudioSettings: () => () => {},
       };
+    if (name === "./whose-library") return oneLibrary(resolve("@tauri-apps/api/core").invoke);
     if (name === "./session-checkpoint")
       return {
         newerCheckpoint: () => null,

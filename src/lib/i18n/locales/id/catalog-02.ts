@@ -36,13 +36,11 @@ const catalog: Record<string, string> = {
     "Konfirmasikan PIN saat ini, lalu pilih PIN baru.",
   Conflict: "Konflik",
   Connect: "Hubungkan",
-  "Connect / Verify": "Hubungkan / Verifikasi",
   "Connect AniList": "Hubungkan AniList",
   "Connect AniList in Harbor on your computer to see your lists here.":
     "Hubungkan AniList di Harbor pada komputer Anda untuk melihat daftar Anda di sini.",
   "Connect Discord or Telegram and Harbor posts a message when something you follow is about to drop. Hit Test to send yourself a sample first.":
     "Hubungkan Discord atau Telegram, lalu Harbor akan mengirim pesan saat sesuatu yang Anda ikuti akan segera dirilis. Tekan Uji untuk mengirim contoh pesan kepada diri sendiri terlebih dahulu.",
-  "Connect Letterboxd": "Hubungkan Letterboxd",
   "Connect MyAnimeList": "Hubungkan MyAnimeList",
   "Connect MyAnimeList in Harbor on your computer to see your lists here.":
     "Hubungkan MyAnimeList di Harbor pada komputer Anda untuk melihat daftar Anda di sini.",
@@ -255,8 +253,6 @@ const catalog: Record<string, string> = {
   "Could not remove photo.": "Tidak dapat menghapus foto.",
   "Could not remove your rating": "Tidak dapat menghapus rating Anda",
   "Could not resolve hostname": "Tidak dapat menemukan alamat IP dari nama host",
-  "Could not resolve that Letterboxd list URL.":
-    "Tidak dapat memproses URL daftar Letterboxd tersebut.",
   "Could not respond to that invite.": "Tidak dapat menanggapi undangan tersebut.",
   "Could not save changes.": "Tidak dapat menyimpan perubahan.",
   "Could not save that edit.": "Tidak dapat menyimpan hasil edit tersebut.",
@@ -333,8 +329,6 @@ const catalog: Record<string, string> = {
     "Tidak dapat menghubungi Harbor, periksa koneksi Anda",
   "Couldn't reach Harbor. Showing this device only.":
     "Tidak dapat menghubungi Harbor. Hanya menampilkan perangkat ini.",
-  "Couldn't reach Letterboxd. Try refreshing.":
-    "Tidak dapat menghubungi Letterboxd. Coba muat ulang.",
   "Couldn't reach MyAnimeList. Check the connection and reopen Big Picture.":
     "Tidak dapat menghubungi MyAnimeList. Periksa koneksi lalu buka kembali Big Picture.",
   "Couldn't reach MyAnimeList. Try refreshing.":
@@ -929,7 +923,6 @@ const catalog: Record<string, string> = {
   "Edit profile": "Edit profil",
   "Edit reminder": "Edit pengingat",
   "Edit review": "Edit ulasan",
-  "Edit row": "Edit baris",
   "Edit rule": "Edit aturan",
   "Edit your profile and reorder it your way: pick a font, a background, and drag your cards into the order you like.":
     "Edit profil Anda dan atur ulang sesuka hati: pilih font dan latar belakang, lalu seret kartu ke urutan yang Anda inginkan.",

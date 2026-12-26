@@ -6,7 +6,8 @@ import {
   allowDirectHost,
   classifyDirectFailure,
   clearDirectFailures,
-  directHostFor,
+  directHostAllowsSensitive,
+  directHostForRequest,
   noteDirectFailure,
 } from "./direct-host-policy";
 import { hasSensitiveRequestHeaders, shouldFallbackToPluginHttp } from "./fetch-fallback-policy";
@@ -74,6 +75,8 @@ const PROXY_HOSTS = new Set([
   "api.alldebrid.com",
   "debrid-link.com",
   "www.premiumize.me",
+  "de1.api.radio-browser.info",
+  "fi1.api.radio-browser.info",
   "openlibrary.org",
   "covers.openlibrary.org",
   "graphql.anilist.co",
@@ -476,6 +479,7 @@ function withDeadline<T>(
 const DIRECT_ATTEMPT_MS = 12000;
 
 function directAttempt(host: string, input: string, init?: RequestInit): Promise<Response> {
+  const credentialed = directHostAllowsSensitive(host);
   const controller = new AbortController();
   const caller = init?.signal;
   const started = Date.now();
@@ -490,7 +494,12 @@ function directAttempt(host: string, input: string, init?: RequestInit): Promise
     clearTimeout(timer);
     caller?.removeEventListener("abort", relay);
   };
-  return fetch(input, { ...init, signal: controller.signal }).then(
+  // A credentialed API call (Simkl) must not carry cookies or follow a redirect that could
+  // replay the request or forward its headers to another origin.
+  const directInit: RequestInit = credentialed
+    ? { ...init, credentials: "omit", redirect: "error", signal: controller.signal }
+    : { ...init, signal: controller.signal };
+  return fetch(input, directInit).then(
     (res) => {
       release();
       recordBridge("direct", input, Date.now() - started, "ok");
@@ -514,28 +523,44 @@ function directAttempt(host: string, input: string, init?: RequestInit): Promise
       if (verdict.action === "giveUp") {
         throw new DOMException(`direct host ${host} exceeded its attempt budget`, "TimeoutError");
       }
+      // A mutated request may already have reached the API before the WebView fetch
+      // rejected (for example when only the CORS response check failed); never replay it
+      // through the native bridge.
+      if (credentialed && !isIdempotent(init?.method)) throw error;
       countCrossing("directFail", input);
-      return tauriHarborFetch(input, init);
+      return tauriHarborFetch(input, credentialed ? { ...init, redirect: "error" } : init);
     },
   );
+}
+
+function isCredentialedDirectUrl(input: string): boolean {
+  try {
+    return directHostAllowsSensitive(new URL(input).hostname);
+  } catch {
+    return false;
+  }
 }
 
 function tauriStringFetch(input: string, init?: RequestInit, timeoutMs = 30000): Promise<Response> {
   if (init?.signal?.aborted) return Promise.reject(new DOMException("Aborted", "AbortError"));
   const deadlineMs = timeoutMs + 5_000;
-  const directHost = hasSensitiveRequestHeaders(init?.headers) ? null : directHostFor(input);
+  const directHost = directHostForRequest(input, init?.headers);
   if (directHost) {
     countCrossing("direct", input);
     return withDeadline(directAttempt(directHost, input, init), init?.signal, deadlineMs);
   }
-  const exec = isIdempotent(init?.method)
-    ? tauriHarborFetch(input, init, undefined, timeoutMs).catch((e: unknown) => {
-        if (init?.signal?.aborted || isCancellation(e)) throw e;
-        if (!shouldFallbackToPluginHttp(e, init)) throw e;
-        return pluginHttpFetch(input, init);
+  // A demoted (or otherwise not direct) credentialed API call keeps redirects refused on the
+  // native bridge too, and plugin-http may not step around that policy.
+  const lockedRedirects = isCredentialedDirectUrl(input);
+  const nativeInit = lockedRedirects ? { ...init, redirect: "error" as const } : init;
+  const exec = isIdempotent(nativeInit?.method)
+    ? tauriHarborFetch(input, nativeInit, undefined, timeoutMs).catch((e: unknown) => {
+        if (nativeInit?.signal?.aborted || isCancellation(e)) throw e;
+        if (lockedRedirects || !shouldFallbackToPluginHttp(e, nativeInit)) throw e;
+        return pluginHttpFetch(input, nativeInit);
       })
-    : tauriHarborFetch(input, init, undefined, timeoutMs);
-  return withDeadline(exec, init?.signal, deadlineMs);
+    : tauriHarborFetch(input, nativeInit, undefined, timeoutMs);
+  return withDeadline(exec, nativeInit?.signal, deadlineMs);
 }
 
 function webStringFetch(input: string, init?: RequestInit): Promise<Response> {

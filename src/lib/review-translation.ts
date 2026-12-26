@@ -297,12 +297,14 @@ async function aiTranslate(
   texts: string[],
   to: UiLanguage,
   ai: ReviewTranslationAi,
+  instructions: string | undefined,
 ): Promise<(string | null)[]> {
   const language = languageName[to];
   return translateWithAi(
     texts,
     ai,
-    `You translate film and TV reviews into ${language}. Write natural, fluent ${language} the way a native critic would, keeping names, paragraph breaks, tone and meaning. Each review is wrapped in <rN>…</rN>; answer with every review translated inside the same tags and nothing else.`,
+    instructions ??
+      `You translate film and TV reviews into ${language}. Write natural, fluent ${language} the way a native critic would, keeping names, paragraph breaks, tone and meaning. Each review is wrapped in <rN>…</rN>; answer with every review translated inside the same tags and nothing else.`,
   );
 }
 
@@ -311,13 +313,17 @@ async function translateUncached(
   to: UiLanguage,
   ai: ReviewTranslationAi | null,
   source: string,
+  instructions: string | undefined,
 ): Promise<(string | null)[]> {
   const result: (string | null)[] = texts.map(() => null);
   if (ai?.key.trim()) {
     for (let start = 0; start < texts.length; start += AI_BATCH) {
-      const translated = await aiTranslate(texts.slice(start, start + AI_BATCH), to, ai).catch(
-        () => [],
-      );
+      const translated = await aiTranslate(
+        texts.slice(start, start + AI_BATCH),
+        to,
+        ai,
+        instructions,
+      ).catch(() => []);
       translated.forEach((text, i) => (result[start + i] = text));
     }
   }
@@ -329,12 +335,16 @@ async function translateUncached(
   return result;
 }
 
-/** Translations for each text, in order; null where every translator failed. */
+/**
+ * Translations for each text, in order; null where every translator failed.
+ * `instructions` tells the AI model what the texts are when they are not reviews.
+ */
 export async function translateReviews(
   texts: string[],
   to: UiLanguage,
   ai: ReviewTranslationAi | null,
   source = "auto",
+  instructions?: string,
 ): Promise<(string | null)[]> {
   const result = texts.map((text) =>
     text.trim() ? cachedReviewTranslation(text, to, source) : null,
@@ -359,7 +369,7 @@ export async function translateReviews(
     }
   });
   if (fresh.length) {
-    const batch = translateUncached(fresh, to, ai, source);
+    const batch = translateUncached(fresh, to, ai, source, instructions);
     fresh.forEach((text, n) => {
       const one = batch.then((all) => all[n] ?? null);
       inFlight.set(cacheKey(text, to, source), one);

@@ -1021,7 +1021,7 @@ async fn spawn_shadow(
 
     // Use the same HTTP identity as the player. Some hosts serve a signed URL
     // differently (or much slower) for a header-less, mpv-user-agent request.
-    let (user_agent, header_fields) = crate::mpv::stream_http_options(headers);
+    let (user_agent, header_fields) = crate::stream_headers::stream_http_options(headers);
 
     let mut args: Vec<String> = vec![
         format!("--input-ipc-server={}", pipe),

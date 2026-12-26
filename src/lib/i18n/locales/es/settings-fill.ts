@@ -442,8 +442,6 @@ const settingsFill: Record<string, string> = {
   "What fills the hero. Trending is a fresh top list from Harbor, refreshed through the day. Classic uses your own Home rows.":
     "Lo que ocupa el banner principal. Tendencias es una lista de éxitos reciente de Harbor que se actualiza durante el día. Clásico usa tus propias filas de Inicio.",
   "What fullscreen does": "Qué hace la pantalla completa",
-  "When a subtitle runs early or late, Harbor measures the speech and corrects the timing on its own. Off by default.":
-    "Cuando un subtítulo aparece antes o después de tiempo, Harbor analiza el diálogo y corrige la sincronización automáticamente. Desactivado de forma predeterminada.",
   'When Esc would close the player, show a quick confirm first. You can tick "Don\'t ask me again" in that prompt to always leave on Esc.':
     'Cuando Esc vaya a cerrar el reproductor, muestra primero una confirmación rápida. Puedes marcar "No volver a preguntar" en ese aviso para salir siempre con Esc.',
   "When Harbor sits idle in the foreground, it drifts through cinematic backdrops with a clock and what's trending. Any movement or key brings you back. Off by default.":

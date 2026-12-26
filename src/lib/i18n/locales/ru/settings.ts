@@ -1809,6 +1809,8 @@ const settings: Record<string, string> = {
   "Saved {when} from Harbor {app}.": "Сохранено: {when}. Harbor {app}.",
   "Restoring...": "Восстановление...",
   "Restore and reload": "Восстановить и перезагрузить",
+  "Your logins for Harbor, Nuvio, trackers, music and media servers, and your API and debrid keys.":
+    "Ваши входы в Harbor, Nuvio, трекеры, музыкальные сервисы и медиасерверы, а также ключи API и debrid.",
   "Xtream credentials were left out of this backup.":
     "Учётные данные Xtream не были включены в эту резервную копию.",
   "Get beta updates": "Получать бета-обновления",
@@ -2189,9 +2191,6 @@ const settings: Record<string, string> = {
     "Добавьте ключ TMDB API в настройках «Библиотека и метаданные», чтобы открыть эту папку.",
   OK: "ОК",
   "Loading...": "Загрузка...",
-  "Bring your Letterboxd watchlist, diary, liked films and lists into Harbor via the Stremboxd bridge.":
-    "Перенесите свой список к просмотру, дневник, понравившиеся фильмы и списки Letterboxd в Harbor через мост Stremboxd.",
-  "Enable Letterboxd integration": "Включить интеграцию с Letterboxd",
   "Shows your Letterboxd catalogs on the home page and a Letterboxd panel on film pages.":
     "Показывает ваши каталоги Letterboxd на главной и панель Letterboxd на страницах фильмов.",
   Mode: "Режим",
@@ -2202,35 +2201,19 @@ const settings: Record<string, string> = {
   "Full mode signs in with your Letterboxd password to also unlock your diary, friends activity and your personal ratings. Your password is sent only to Stremboxd to obtain a token — Harbor never stores it.":
     "Полный режим выполняет вход с паролем Letterboxd и дополнительно открывает дневник, активность друзей и ваши оценки. Пароль отправляется только в Stremboxd для получения токена – Harbor его не хранит.",
   "Letterboxd username": "Имя пользователя Letterboxd",
-  "Letterboxd password": "Пароль Letterboxd",
-  "Your Letterboxd password": "Ваш пароль Letterboxd",
-  "Two-factor authentication code": "Код двухфакторной аутентификации",
-  "Connect / Verify": "Подключить / Проверить",
-  "Verify & connect": "Проверить и подключить",
-  "About Stremboxd": "О Stremboxd",
   "Connected — {n} catalogs available": "Подключено – доступно каталогов: {n}",
   "Full mode — diary, friends & ratings enabled":
     "Полный режим – дневник, друзья и оценки включены",
-  "Catalogs to show": "Какие каталоги показывать",
   "Custom lists": "Свои списки",
   "Remove list": "Удалить список",
-  "letterboxd.com/username/list/slug": "letterboxd.com/username/list/slug",
-  "Show my rating on movie posters": "Показывать мою оценку на постерах фильмов",
   "Overlays your Letterboxd rating on catalog posters (when available).":
     "Накладывает вашу оценку Letterboxd на постеры в каталогах (если она есть).",
   "Blur reviews by default": "Размывать рецензии по умолчанию",
   "Reviews on film pages are blurred until you reveal them.":
     "Рецензии на страницах фильмов размыты, пока вы их не откроете.",
-  "Hidden catalogs": "Скрытые каталоги",
   Watchlist: "Список к просмотру",
   Diary: "Дневник",
-  "Liked Films": "Понравившиеся фильмы",
   Friends: "Друзья",
-  "Recommended for You": "Рекомендации для вас",
-  "Popular This Week": "Популярное за неделю",
-  "Top 250": "Топ-250",
-  "Could not resolve that Letterboxd list URL.":
-    "Не удалось распознать этот URL списка Letterboxd.",
   "Choose an avatar": "Выберите аватар",
   "{n} avatars across film, TV, and anime.": "{n} аватаров из фильмов, сериалов и аниме.",
   "Rights and usage": "Права и использование",

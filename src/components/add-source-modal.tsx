@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+import { TvMenuKeys } from "@/components/tv-modal-close";
 import { useT } from "@/lib/i18n";
 import { parseSourceRows, type SourceRow } from "@/lib/custom-sources";
 import { safeFetch } from "@/lib/safe-fetch";
@@ -63,12 +64,20 @@ export function AddSourceModal({
 
   return createPortal(
     <div
+      data-back-layer
       className="animate-in fade-in pointer-events-auto fixed inset-0 z-[170] flex items-center justify-center bg-black/60 backdrop-blur-sm duration-200"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="animate-modal-in flex w-full max-w-[420px] flex-col gap-4 rounded-lg border border-edge-soft bg-elevated p-4 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.75)]">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("Add Custom Source")}
+        data-tv-focus-scope
+        className="animate-modal-in flex w-full max-w-[420px] flex-col gap-4 rounded-lg border border-edge-soft bg-elevated p-4 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.75)]"
+      >
+        <TvMenuKeys onClose={onClose} />
         <div className="flex items-start justify-between gap-3">
           <div className="flex flex-col gap-0.5">
             <h2 className="text-[13px] font-semibold tracking-tight text-ink">

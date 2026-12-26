@@ -19,6 +19,9 @@ const SEGMENT_POLL_INTERVAL: Duration = Duration::from_millis(150);
 const SEGMENTS_KEPT_BEHIND: u32 = 30;
 /// Length FFmpeg aims for. Segments end on a keyframe at or after it.
 const SEGMENT_SEC: u32 = 4;
+/// Direct NVENC places one keyframe per second. Publish one GOP per
+/// segment so receivers need not wait for a long playlist refresh on startup.
+const PROCESSOR_SEGMENT_SEC: u32 = 1;
 /// Starting EXT-X-TARGETDURATION of a converted stream: it has a keyframe every 2 s, so its
 /// segments are 4 s; the rest is margin for timestamp rounding.
 const CONVERTED_TARGET_SEC: u32 = 6;
@@ -51,6 +54,8 @@ struct HlsSession {
     temp_dir: PathBuf,
     last_access: std::sync::Mutex<Instant>,
     process: Mutex<Option<Child>>,
+    #[cfg(windows)]
+    _renderer: Option<crate::processor::render::Worker>,
     newest_requested: AtomicU32,
     /// Segments below this number were deleted; the playlist stops listing them.
     pruned_below: AtomicU32,
@@ -102,17 +107,65 @@ impl HlsState {
 
     /// Starts converting `job` into an HLS event playlist and returns the session id.
     pub async fn register_job(&self, job: CastJob) -> Result<String, String> {
+        self.register_prepared(job, None, None, None).await
+    }
+
+    pub(crate) async fn register_prepared(&self, job: CastJob, shader: Option<&str>, ass: Option<&str>, binary: Option<PathBuf>) -> Result<String, String> {
+        self.register_pipeline(job, shader, ass, binary, #[cfg(windows)] None).await
+    }
+
+    pub(crate) async fn register_pipeline(
+        &self, job: CastJob, shader: Option<&str>, ass: Option<&str>, binary: Option<PathBuf>,
+        #[cfg(windows)] renderer: Option<crate::processor::render::Render>,
+    ) -> Result<String, String> {
+        #[cfg(windows)]
+        let mut renderer = renderer;
+        #[cfg(windows)]
+        if let Some(r) = &mut renderer { r.bind_audio(job.seek_sec)?; }
+        #[cfg(windows)]
+        let piped = renderer.is_some();
+        #[cfg(not(windows))]
+        let piped = false;
+        #[cfg(windows)]
+        let short_segments = renderer.as_ref().is_some_and(|r| r.short_segments);
+        #[cfg(not(windows))]
+        let short_segments = false;
         let id = Uuid::new_v4().to_string();
         let temp_dir = std::env::temp_dir().join(format!("harbor-hls-{}", id));
         std::fs::create_dir_all(&temp_dir).map_err(|e| format!("mkdir: {}", e))?;
-        let child = match spawn_continuous_ffmpeg(&job, &temp_dir).await {
+        for (name, data) in [("picture.glsl",shader),("captions.ass",ass)] {
+            let Some(source) = data else {continue};
+            if tokio::fs::write(temp_dir.join(name), source).await.is_err() {
+                let _ = tokio::fs::remove_dir_all(&temp_dir).await;
+                return Err("filter-write".into());
+            }
+        }
+        let child = match spawn_continuous_ffmpeg(&job, &temp_dir, binary, piped, short_segments).await {
             Ok(child) => child,
             Err(error) => {
                 let _ = tokio::fs::remove_dir_all(&temp_dir).await;
                 return Err(error);
             }
         };
+        #[cfg(windows)]
+        let mut child = child;
+        #[cfg(windows)]
+        let worker = if let Some(renderer) = renderer {
+            let started = crate::child_pipe::take_stdin(&mut child)
+                .ok_or_else(|| "processor pipe".to_string())
+                .and_then(|pipe| renderer.launch(&job, &temp_dir, pipe));
+            match started {
+                Ok(worker) => Some(worker),
+                Err(e) => {
+                    let _ = child.kill().await;
+                    let _ = tokio::fs::remove_dir_all(&temp_dir).await;
+                    return Err(e);
+                }
+            }
+        } else { None };
         let session = Arc::new(HlsSession {
+            #[cfg(windows)]
+            _renderer: worker,
             variant: Variant {
                 width: job.plan.width,
                 height: job.plan.height,
@@ -125,7 +178,9 @@ impl HlsState {
             process: Mutex::new(Some(child)),
             newest_requested: AtomicU32::new(0),
             pruned_below: AtomicU32::new(0),
-            target_duration: AtomicU32::new(if job.plan.summary.video == "copy" {
+            target_duration: AtomicU32::new(if piped {
+                PROCESSOR_SEGMENT_SEC
+            } else if job.plan.summary.video == "copy" {
                 COPIED_TARGET_SEC
             } else {
                 CONVERTED_TARGET_SEC
@@ -134,7 +189,7 @@ impl HlsState {
         });
         spawn_lead_guard(Arc::downgrade(&session));
         self.sessions.write().await.insert(id.clone(), session);
-        eprintln!("[cast-hls] session {} registered, seek={:.1}s", id, job.seek_sec);
+        eprintln!("[cast-hls] session registered, seek={:.1}s", job.seek_sec);
         Ok(id)
     }
 
@@ -147,6 +202,36 @@ impl HlsState {
             }
             None => false,
         }
+    }
+
+    #[cfg(windows)]
+    pub(crate) async fn processor_control(&self,id:&str) -> Option<Arc<crate::processor::control::Control>> {
+        self.sessions.read().await.get(id)?._renderer.as_ref().map(|w|w.control.clone())
+    }
+
+    pub(crate) async fn ready(&self, id: &str) -> bool {
+        let Some(s) = self.sessions.read().await.get(id).cloned() else { return false };
+        for _ in 0..240 {
+            // webOS starts decoding immediately, then stalls on a one-entry
+            // manifest even when more media is already available on the host.
+            let playlist = s.temp_dir.join("playlist.m3u8");
+            if let Ok(text) = tokio::fs::read_to_string(&playlist).await {
+                if text.matches("#EXTINF:").nth(1).is_some() || text.contains("#EXT-X-ENDLIST") {
+                    return true;
+                }
+            }
+            let mut process = s.process.lock().await;
+            if process.as_mut().is_none_or(|child| child.try_wait().ok().flatten().is_some()) {
+                return s.temp_dir.join("playlist.m3u8").is_file();
+            }
+            drop(process);
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        false
+    }
+
+    pub(crate) async fn contains(&self, id: &str) -> bool {
+        self.sessions.read().await.contains_key(id)
     }
 
     pub async fn stop_session(&self, id: &str) -> bool {
@@ -629,12 +714,19 @@ async fn handle_segment(
             return (StatusCode::GONE, "segment pruned").into_response();
         }
     }
+    // The MSE receiver requests sequential fragments as soon as the previous
+    // one arrived. FFmpeg atomically renames each finished media fragment.
+    #[cfg(windows)]
+    let rapid = session._renderer.as_ref().is_some_and(|w| w.control.short_segments)
+        && segment_number(&filename).is_some();
+    #[cfg(not(windows))]
+    let rapid = false;
     let path = session.temp_dir.join(&filename);
     let deadline = std::time::Instant::now() + SEGMENT_WAIT_MAX;
     let range = headers.get(axum::http::header::RANGE).and_then(|v| v.to_str().ok()).map(str::to_string);
     loop {
         if path.is_file() {
-            tokio::time::sleep(Duration::from_millis(80)).await;
+            if !rapid { tokio::time::sleep(Duration::from_millis(80)).await; }
             if let Some(content_type) = ready_segment_type(&path, &filename).await {
                 prune_after_serving(&session, &filename).await;
                 if let Some(response) = file_response(&path, content_type, range.as_deref()).await {
@@ -642,11 +734,22 @@ async fn handle_segment(
                 }
             }
         }
+        if rapid {
+            let completed = session.process.lock().await.as_mut()
+                .and_then(|c| c.try_wait().ok().flatten()).is_some_and(|s| s.success());
+            if completed && !path.is_file() {
+                return (StatusCode::NO_CONTENT, [("access-control-allow-origin", "*")]).into_response();
+            }
+        }
         if std::time::Instant::now() >= deadline || transcode_failed(&session).await {
-            eprintln!("[cast-hls] SEGMENT unavailable id={} filename={}", id, filename);
+            // A paused MSE receiver may have one outstanding long poll.
+            if rapid {
+                return (StatusCode::SERVICE_UNAVAILABLE, [("access-control-allow-origin", "*")]).into_response();
+            }
+            eprintln!("[cast-hls] SEGMENT unavailable filename={}", filename);
             return (StatusCode::SERVICE_UNAVAILABLE, "segment not ready").into_response();
         }
-        tokio::time::sleep(SEGMENT_POLL_INTERVAL).await;
+        tokio::time::sleep(if rapid { Duration::from_millis(25) } else { SEGMENT_POLL_INTERVAL }).await;
     }
 }
 
@@ -779,21 +882,27 @@ pub(crate) fn watch_stderr(stderr: crate::child_pipe::Reader, stats: SharedStats
     });
 }
 
-async fn spawn_continuous_ffmpeg(job: &CastJob, temp_dir: &std::path::Path) -> Result<Child, String> {
-    let ffmpeg = crate::transcode::locate_ffmpeg().ok_or_else(|| "ffmpeg not found".to_string())?;
-    let caps = crate::cast_transcode::caps().await;
+async fn spawn_continuous_ffmpeg(job: &CastJob, temp_dir: &std::path::Path, binary: Option<PathBuf>, piped: bool, short_segments: bool) -> Result<Child, String> {
+    let ffmpeg = binary.or_else(crate::transcode::locate_ffmpeg).ok_or_else(|| "ffmpeg not found".to_string())?;
     let fmp4 = job.plan.hls_fmp4;
     let segment_pattern = temp_dir.join(if fmp4 { "seg%05d.m4s" } else { "seg%05d.ts" });
     let playlist_path = temp_dir.join("playlist.m3u8");
     let mut cmd = tokio::process::Command::new(&ffmpeg);
-    cmd.args(job.input_args(true, &caps)).args(&job.plan.output);
+    if piped {
+        cmd.args(["-hide_banner","-nostdin","-loglevel","warning","-progress","pipe:2","-stats_period","1"]);
+    } else {
+        let caps = crate::cast_transcode::caps().await;
+        cmd.args(job.input_args(true, &caps));
+    }
+    cmd.args(&job.plan.output);
     if fmp4 {
         // `hvc1` is the sample entry Apple's players require for H.265.
         cmd.args(["-tag:v", "hvc1", "-hls_segment_type", "fmp4", "-hls_fmp4_init_filename", FMP4_INIT]);
     } else {
         cmd.args(["-hls_segment_type", "mpegts"]);
     }
-    cmd.arg("-hls_time").arg(SEGMENT_SEC.to_string());
+    let segment_sec = if piped { PROCESSOR_SEGMENT_SEC } else { SEGMENT_SEC };
+    cmd.arg("-hls_time").arg(if short_segments { "0.5".to_string() } else { segment_sec.to_string() });
     cmd.args([
             "-f",
             "hls",
@@ -818,7 +927,7 @@ async fn spawn_continuous_ffmpeg(job: &CastJob, temp_dir: &std::path::Path) -> R
     // session folder, where a bare init file name lands either way.
     cmd.current_dir(temp_dir);
     cmd.kill_on_drop(true)
-        .stdin(std::process::Stdio::null())
+        .stdin(if piped { std::process::Stdio::piped() } else { std::process::Stdio::null() })
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::piped());
 
@@ -971,6 +1080,8 @@ mod tests {
             temp_dir,
             last_access: std::sync::Mutex::new(Instant::now()),
             process: tokio::sync::Mutex::new(None),
+            #[cfg(windows)]
+            _renderer: None,
             newest_requested: AtomicU32::new(0),
             pruned_below: AtomicU32::new(0),
             target_duration: AtomicU32::new(CONVERTED_TARGET_SEC),

@@ -58,6 +58,24 @@ const smartPicture: Record<string, string> = {
   "Running lighter": "Funcionando más ligero",
   "With the mpv profile Maximum quality, Smart picture uses its own scalers and deband while it runs.":
     "Con el perfil de mpv Calidad máxima, Imagen inteligente usa sus propios escaladores y su propio debanding mientras funciona.",
+  "shaders.load.light": "Ligero",
+  "shaders.load.quality": "Calidad",
+  "shaders.load.heavy": "Intenso",
+  "shaders.strength.light": "Ligera",
+  "shaders.strength.balanced": "Equilibrada",
+  "shaders.strength.max": "Máxima",
+  "shaders.variant.light": "Ligera",
+  "High quality HDR to SDR tone and gamut mapping as a shader pipeline, for PQ (HDR10) sources. Use this instead of Harbor's built-in tone-mapping. Turn off the built-in HDR to SDR conversion first, it cannot run alongside this. Needs the gpu-next renderer, so it is reliable on Windows and unverified on macOS.":
+    "Mapeo de tonos y de gama de colores de HDR a SDR de alta calidad como cadena de shaders, para fuentes PQ (HDR10). Úsalo en lugar del mapeo de tonos integrado de Harbor. Desactiva primero la conversión integrada de HDR a SDR, no puede funcionar a la vez. Necesita el renderizador gpu-next, por lo que es fiable en Windows y no está verificado en macOS.",
+  "Not verified on macOS yet. It needs the gpu-next renderer, which is reliable on Windows.":
+    "Aún no verificado en macOS. Necesita el renderizador gpu-next, que es fiable en Windows.",
+  "Shader files": "Archivos del shader",
+  "Downloaded and ready to use. Re-download to pick up a newer version from the author.":
+    "Descargado y listo para usar. Vuelve a descargarlo para obtener una versión más reciente del autor.",
+  "Light on the graphics card.": "Poca carga para la tarjeta gráfica.",
+  "Moderate load on the graphics card.": "Carga moderada para la tarjeta gráfica.",
+  "Heavy on the graphics card.": "Mucha carga para la tarjeta gráfica.",
+  "Applies to live action when you play it.": "Se aplica a la acción real cuando la reproduces.",
 };
 
 export default smartPicture;

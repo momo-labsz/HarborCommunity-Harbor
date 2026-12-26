@@ -7,6 +7,7 @@ import * as React from "react";
 import * as jsx from "react/jsx-runtime";
 import { createRoot } from "react-dom/client";
 import { createPortal } from "react-dom";
+import * as dockedNavigation from "../src/lib/player/docked-navigation.ts";
 
 function moduleFrom(path: string, dependencies: Record<string, unknown>) {
   const source = readFileSync(path, "utf8");
@@ -63,6 +64,7 @@ test("episode jumper follows active details view and never portals over playback
     "lucide-react": { Hash: () => null },
     "@/lib/episode-scroll": { scrollToDataEp: () => {} },
     "@/lib/i18n": { useT: () => (key: string) => key },
+    "@/lib/player/docked-navigation": dockedNavigation,
     "@/lib/view": { useView: () => view },
   });
   const Jumper = exports.EpisodeJumper as React.ComponentType<{
@@ -94,6 +96,10 @@ test("episode jumper follows active details view and never portals over playback
     await render(25);
     assert.equal(button(), null, "player hides the global portal immediately");
     assert.equal(document.querySelector('input[type="number"]'), null);
+
+    view.player = { url: "test", pipDocked: true };
+    await render(25);
+    assert.ok(button(), "a film in its own window leaves the page its button");
 
     view.player = null;
     view.topKind = "player";

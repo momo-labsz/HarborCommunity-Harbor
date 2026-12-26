@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useProfiles } from "./profiles";
 import { persistCritical, setItemWithRecovery } from "./storage-recovery";
-import { syncDurableStore } from "./durable-store";
+import { durableRemoveItem, syncDurableStore } from "./durable-store";
 import { queueSuwayomiProgress } from "./manga/sources/suwayomi/progress-bridge";
 
 export type MangaProgressEntry = {
@@ -266,8 +266,8 @@ export function removeMangaProgressEntry(pid: string, id: string): void {
 export function removeMangaProgress(pid: string): void {
   try {
     const base = keyFor(pid);
-    for (let i = 0; i < SHARDS; i++) localStorage.removeItem(`${base}.bucket.${i}`);
-    localStorage.removeItem(base);
+    for (let i = 0; i < SHARDS; i++) durableRemoveItem(`${base}.bucket.${i}`);
+    durableRemoveItem(base);
   } catch {
     return;
   }
@@ -284,6 +284,44 @@ export function listReadMangaChapters(pid: string, mangaId: string): string[] {
   } catch {
     return [];
   }
+}
+
+/** Every chapter marked read, by title. */
+export function readAllMangaChapters(pid: string): Record<string, string[]> {
+  try {
+    const base = readKeyFor(pid);
+    if (!isSharded(base)) return parseRead(base);
+    return Object.assign(
+      {},
+      ...Array.from({ length: SHARDS }, (_, i) => parseRead(`${base}.bucket.${i}`)),
+    ) as Record<string, string[]>;
+  } catch {
+    return {};
+  }
+}
+
+/** Replaces a profile's progress and read chapters with the account's. */
+export function replaceMangaProgress(
+  pid: string,
+  progress: MangaProgressEntry[],
+  chapters: Record<string, string[]>,
+): boolean {
+  try {
+    replaceSharded(keyFor(pid), () => writeProgress(keyFor(pid), progress));
+    replaceSharded(readKeyFor(pid), () => writeRead(readKeyFor(pid), chapters));
+  } catch {
+    return false;
+  }
+  notify();
+  return true;
+}
+
+/** Writes a whole store. A store that no longer needs its shards goes back to one key. */
+function replaceSharded(base: string, write: () => void): void {
+  const wasSharded = isSharded(base);
+  write();
+  if (!wasSharded || isSharded(base)) return;
+  for (let i = 0; i < SHARDS; i++) durableRemoveItem(`${base}.bucket.${i}`);
 }
 
 export function recordMangaChapterRead(

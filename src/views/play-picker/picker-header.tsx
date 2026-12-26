@@ -25,12 +25,12 @@ export function PickerNav({
         <button
           type="button"
           onClick={onBack}
-          className="group/back -ms-2 flex w-fit items-center gap-3 rounded-full py-1.5 pe-6 ps-1.5 text-[17px] font-semibold text-ink-muted transition-colors hover:text-ink"
+          className="group/back -ms-2 flex w-fit items-center gap-3 rounded-full py-1.5 pe-6 ps-1.5 text-[17px] font-semibold text-ink-muted transition-colors max-sm:gap-2 max-sm:text-[15px] hover:text-ink"
         >
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-elevated/70 ring-1 ring-edge-soft transition-colors group-hover/back:bg-elevated">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-elevated/70 max-sm:h-10 max-sm:w-10 ring-1 ring-edge-soft transition-colors group-hover/back:bg-elevated">
             <ChevronLeft size={26} strokeWidth={2.4} className="dir-icon" />
           </span>
-          Back
+          {t("Back")}
         </button>
         {onRefresh && (
           <button
@@ -38,9 +38,9 @@ export function PickerNav({
             onClick={onRefresh}
             disabled={refreshing}
             aria-label={t("Refresh sources")}
-            className="group/refresh flex w-fit shrink-0 items-center gap-3 rounded-full py-1.5 pe-6 ps-1.5 text-[17px] font-semibold text-ink-muted transition-colors hover:text-ink disabled:cursor-not-allowed disabled:opacity-60"
+            className="group/refresh flex w-fit shrink-0 items-center gap-3 rounded-full py-1.5 pe-6 ps-1.5 text-[17px] font-semibold text-ink-muted transition-colors max-sm:gap-2 max-sm:text-[15px] hover:text-ink disabled:cursor-not-allowed disabled:opacity-60"
           >
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-elevated/70 ring-1 ring-edge-soft transition-colors group-hover/refresh:bg-elevated">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-elevated/70 max-sm:h-10 max-sm:w-10 ring-1 ring-edge-soft transition-colors group-hover/refresh:bg-elevated">
               <RefreshCw size={20} strokeWidth={2.4} className={refreshing ? "animate-spin" : ""} />
             </span>
             {t("Refresh")}
@@ -87,30 +87,31 @@ export function PickerHeader({
   episode?: PlayEpisode;
   absoluteEpisode?: number | null;
 }) {
+  const t = useT();
   const named = episode ? pickerEpisode(meta, episode, absoluteEpisode) : null;
   const filmLine = pickerFilmLine(meta);
   return (
-    <header className="flex flex-col gap-3">
+    <header className="flex flex-col gap-3 max-sm:gap-2">
       {episode && named ? (
         <>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.32em] text-ink-subtle">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.32em] text-ink-subtle max-sm:tracking-[0.16em]">
             {named.season != null
-              ? `${meta.name} · Season ${named.season} · Episode ${named.episode}`
-              : `${meta.name} · Episode ${named.episode}`}
+              ? `${meta.name} · ${t("Season {n}", { n: named.season })} · ${t("Episode {n}", { n: named.episode })}`
+              : `${meta.name} · ${t("Episode {n}", { n: named.episode })}`}
           </p>
-          <h1 className="font-display text-[64px] font-medium leading-[0.96] tracking-tight text-ink">
-            {named.name || `Episode ${named.number}`}
+          <h1 className="font-display text-[64px] font-medium leading-[0.96] tracking-tight text-ink max-sm:text-[36px] max-sm:leading-[1.05]">
+            {named.name || t("Episode {n}", { n: named.number })}
           </h1>
           {episode.overview && <CollapsibleOverview text={episode.overview} />}
         </>
       ) : (
         <>
           {filmLine && (
-            <p className="text-[11px] font-semibold uppercase tracking-[0.32em] text-ink-subtle">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.32em] text-ink-subtle max-sm:tracking-[0.16em]">
               {filmLine}
             </p>
           )}
-          <h1 className="font-display text-[68px] font-medium leading-[0.96] tracking-tight text-ink">
+          <h1 className="font-display text-[68px] font-medium leading-[0.96] tracking-tight text-ink max-sm:text-[36px] max-sm:leading-[1.05]">
             {meta.name}
           </h1>
         </>

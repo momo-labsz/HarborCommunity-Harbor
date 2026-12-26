@@ -72,7 +72,7 @@ function AiResultRow({
           )}
         </div>
         {!isEpisode && description && (
-          <span className="line-clamp-2 text-[12.5px] leading-snug text-ink-subtle">
+          <span dir="auto" className="line-clamp-2 text-[12.5px] leading-snug text-ink-subtle">
             {description}
           </span>
         )}

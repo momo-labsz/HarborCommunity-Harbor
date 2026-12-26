@@ -73,6 +73,14 @@ export function grantThemeJsConsent(theme: ScriptedTheme): void {
   writeMap({ ...readMap(), [theme.id]: hashThemeJs(js) });
 }
 
+/** A theme out of a backup. Whoever wrote the file may have put any script into it, so one that does
+ *  not run here already waits for a yes, like that of an imported theme. */
+export function restoredTheme(theme: CustomTheme, here: readonly CustomTheme[]): CustomTheme {
+  const js = scriptOf(theme);
+  if (!js || here.some((t) => scriptOf(t) === js && canRunThemeJs(t))) return theme;
+  return { ...theme, origin: "imported" };
+}
+
 export function revokeThemeJsConsent(themeId: string): void {
   const map = readMap();
   if (!(themeId in map)) return;

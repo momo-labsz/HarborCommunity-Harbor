@@ -1,7 +1,7 @@
 import { Check, Eye } from "lucide-react";
 import { HoverTooltip } from "@/components/hover-tooltip";
 import { EpisodeRatingBadge } from "./episode-rating-badge";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { EpisodePreview } from "./episode-grid-card";
 import { DragStrip } from "@/components/drag-strip";
@@ -213,13 +213,20 @@ function EpisodeStripCard({
       if (!rect) return;
       const width = Math.min(rect.width + 16, window.innerWidth - 16);
       setPreview({
-        top: Math.max(8, Math.min(rect.top - 8, window.innerHeight - 480)),
+        top: rect.top - 8,
         left: Math.max(8, Math.min(rect.left - 8, window.innerWidth - width - 8)),
         width,
       });
     }, 220);
   };
   useEffect(() => () => window.clearTimeout(previewTimer.current), []);
+  useLayoutEffect(() => {
+    const card = popupRef.current?.firstElementChild;
+    if (!preview || !(card instanceof HTMLElement)) return;
+    // The card begins 8 pixels above the box that carries it, and keeps 8 to the window's edges.
+    const top = Math.max(16, Math.min(preview.top, window.innerHeight - card.offsetHeight));
+    if (top !== preview.top) setPreview({ ...preview, top });
+  }, [preview]);
   useEffect(() => {
     if (!preview) return;
     const dismissOnScroll = (event: Event) => {
@@ -298,6 +305,7 @@ function EpisodeStripCard({
           <Poster
             src={still}
             seed={String(ep.id)}
+            episodeNumber={ep.episodeNumber}
             ratio="landscape"
             className=""
             lazy
@@ -393,7 +401,7 @@ function EpisodeStripCard({
             ref={popupRef}
             onMouseEnter={cancelPreviewTimer}
             onMouseLeave={leavePreview}
-            className="fixed z-[100]"
+            className="fixed z-[100] [&>*]:max-h-[calc(100vh-16px)] [&>*]:overflow-y-auto"
             style={preview}
           >
             <EpisodePreview

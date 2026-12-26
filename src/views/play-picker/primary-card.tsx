@@ -1,7 +1,8 @@
+import { TitleLogo } from "@/components/title-logo";
 import { PlayedLastBadge } from "./played-last-badge";
 import { Check, Download, Zap } from "lucide-react";
 import { Flag } from "@/components/flag";
-import { DubSubPill, streamDubSub } from "@/components/dub-sub-pill";
+import { DubSubPill, soundOf, sourceDubSub } from "@/components/dub-sub-pill";
 import { CopyLinkButton, resolveStreamLink } from "@/components/player/copy-link-button";
 import { FormatBadge, RuleBadges, streamBadges } from "@/components/format-badge";
 import { HostMatchChip } from "@/components/host-match-chip";
@@ -70,7 +71,10 @@ export function PrimaryCard({
   const title = displayTitle(stream, meta.name, episode, absoluteEpisode, meta.id);
   const fname = settings.pickerShowFilename ? torrentFilename(stream) : "";
   const badges = settings.showQualityBadge ? streamBadges(stream) : [];
-  const knownLanguages = stream.audioLanguages.filter((l) => l && l.toLowerCase() !== "unknown");
+  const dubSub = settings.showDubBadge
+    ? sourceDubSub(stream, /^(kitsu|mal|anilist|anidb|simkl):/.test(meta.id))
+    : null;
+  const knownLanguages = soundOf(stream);
   const rawTitleConfirmation = !episode ? confirmationLabel(meta, stream) : null;
   const titleConfirmation = rawTitleConfirmation
     ?.split(" · ")
@@ -104,11 +108,11 @@ export function PrimaryCard({
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-ink/12 to-transparent" />
 
       <div
-        className={`grid gap-7 p-7 ${isLandscape ? "grid-cols-[320px_1fr] items-center" : "grid-cols-[224px_1fr]"}`}
+        className={`grid gap-7 p-7 max-sm:grid-cols-[minmax(0,1fr)] max-sm:gap-5 max-sm:p-4 ${isLandscape ? "grid-cols-[320px_1fr] items-center" : "grid-cols-[224px_1fr]"}`}
       >
         <div
           className={`relative overflow-hidden rounded-[16px] bg-canvas/50 ring-1 ring-edge-soft/60 ${
-            isLandscape ? "aspect-video self-center" : "aspect-[2/3]"
+            isLandscape ? "aspect-video self-center" : "aspect-[2/3] max-sm:w-40"
           }`}
         >
           {heroImage ? (
@@ -122,11 +126,13 @@ export function PrimaryCard({
                 aria-hidden
                 className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/75 via-black/30 to-transparent"
               />
-              <img
+              <TitleLogo
+                keep={meta.id}
                 src={meta.logo}
                 alt={meta.name}
-                className="pointer-events-none absolute bottom-3 start-3.5 max-h-[26%] max-w-[58%] object-contain opacity-70 drop-shadow-[0_4px_18px_rgba(0,0,0,0.7)]"
+                className="pointer-events-none absolute bottom-3 start-3.5 max-h-[26%] max-w-[58%] object-contain object-left rtl:object-right opacity-70 drop-shadow-[0_4px_18px_rgba(0,0,0,0.7)]"
                 draggable={false}
+                onDark
               />
             </>
           )}
@@ -149,39 +155,32 @@ export function PrimaryCard({
         <div className="flex min-w-0 flex-col justify-between gap-6">
           <div className="flex flex-col gap-4">
             {playedLast && <PlayedLastBadge />}
-            {knownLanguages.length > 0 ? (
+            {knownLanguages.length > 0 || dubSub ? (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 {knownLanguages.slice(0, 6).map((lang) => (
                   <Flag key={lang} language={lang} size="lg" />
                 ))}
-                {settings.showDubBadge &&
-                  (() => {
-                    const d = streamDubSub(
-                      stream.audioLanguages,
-                      /^(kitsu|mal|anilist|anidb|simkl):/.test(meta.id),
-                    );
-                    return d ? <DubSubPill kind={d} size="md" /> : null;
-                  })()}
+                {dubSub && <DubSubPill kind={dubSub} size="md" />}
                 {knownLanguages.length > 6 && (
-                  <span className="text-[13px] font-semibold tracking-[0.04em] text-ink-subtle">
+                  <span className="text-[13px] font-semibold tracking-[0.04em] text-ink-muted">
                     {t("+{n} more", { n: knownLanguages.length - 6 })}
                   </span>
                 )}
               </div>
             ) : (
-              <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-edge-soft/70 bg-canvas/60 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-ink-subtle">
+              <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-edge-soft/70 bg-canvas/60 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-ink-muted">
                 {t("Audio not labeled")}
               </span>
             )}
             {titleConfirmation && (
-              <p className="text-[12px] font-bold uppercase tracking-[0.28em] text-ink-subtle">
+              <p className="text-[12px] font-bold uppercase tracking-[0.28em] text-ink-muted">
                 {titleConfirmation}
               </p>
             )}
             <HostMatchChip match={match} long />
             <p className="break-all font-mono text-[15.5px] leading-relaxed text-ink">{title}</p>
             {fname && fname !== title && (
-              <p className="break-all font-mono text-[12.5px] leading-relaxed text-ink-subtle/80">
+              <p className="break-all font-mono text-[12.5px] leading-relaxed text-ink-muted">
                 {fname}
               </p>
             )}
@@ -232,7 +231,7 @@ export function PrimaryCard({
                     {t("Queued on {provider}", { provider: queueTarget?.name ?? t("debrid") })}
                   </span>
                 ) : debrids.length > 0 && !stream.url ? (
-                  <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium tracking-[0.04em] text-ink-subtle">
+                  <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium tracking-[0.04em] text-ink-muted">
                     <Download size={12} strokeWidth={2.2} />
                     {t("Not cached yet")}
                   </span>

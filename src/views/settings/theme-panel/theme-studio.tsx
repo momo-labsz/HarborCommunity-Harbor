@@ -31,6 +31,7 @@ import { captureFocusReturn, tvFocus } from "@/lib/keyboard-navigation";
 import { isBackKey } from "@/lib/keyboard-navigation/geometry";
 import { pushOverlayPin } from "@/lib/overlay-pin";
 import { pushActivityHint } from "@/lib/discord/activity-hint";
+import { alertDialog } from "@/lib/dialog";
 import { useT } from "@/lib/i18n";
 
 const STUDIO_STYLE_ID = "harbor-studio-preview-css";
@@ -291,7 +292,10 @@ export function ThemeStudio({ seed, onClose }: { seed?: ThemePreset; onClose: ()
     const previous =
       settings.theme.preset !== "custom" ? getThemeById(settings.theme.preset) : null;
     const image = nextBackgroundImage(settings.theme.backgroundImage, previous, theme);
-    saveCustomTheme(theme);
+    if (!saveCustomTheme(theme)) {
+      void alertDialog(t("Storage is full. Clear Harbor cache storage, then try saving again."));
+      return;
+    }
     update({
       navCustomization: draft.navCustomization,
       theme: {

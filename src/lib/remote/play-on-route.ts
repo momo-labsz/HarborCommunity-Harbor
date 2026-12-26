@@ -2,17 +2,45 @@ import { invoke } from "@tauri-apps/api/core";
 import { HostPairing } from "@/lib/lan-pair-host";
 import {
   hostTrustStore,
+  randomHex,
   readPlayOnFrame,
   verifyPlayOnFrame,
   type HostTrustStore,
   type PlayOnCommand,
 } from "@/lib/lan-trust-host";
+import { deviceOptions } from "@/lib/devices/network";
 import { REMOTE_PROTO } from "./protocol";
 
 // Any non-empty value tells a sender (speaksTrust in lan-trust.ts) to pair and send its token.
 export const HOST_TRUST_VERSION = "1";
 
-export type HostHello = { t: "hello"; proto: number; server: "harbor-remote"; trust: string };
+export type HostHello = {
+  t: "hello";
+  proto: number;
+  server: "harbor-remote";
+  trust: string;
+  /** What this socket's next Play-on command is proven over (`playOnProof`). */
+  challenge?: string;
+};
+
+const challenges = new Map<number, string>();
+
+/** A socket is greeted twice, so it keeps its challenge until a command uses it up. */
+function challengeFor(clientId: number): string {
+  const challenge = challenges.get(clientId) ?? randomHex(16);
+  challenges.set(clientId, challenge);
+  return challenge;
+}
+
+function takeChallenge(clientId: number): string {
+  const challenge = challenges.get(clientId) ?? "";
+  challenges.delete(clientId);
+  return challenge;
+}
+
+export function releaseChallenge(clientId: number): void {
+  challenges.delete(clientId);
+}
 
 export type TrustAck = { t: "ack"; id: string; ok: boolean } & Record<string, unknown>;
 
@@ -34,8 +62,14 @@ export function isTrustFrame(msg: unknown): boolean {
   return (msg as { t?: unknown }).t === "pair" || readPlayOnFrame(msg) !== null;
 }
 
-export function hostHello(): HostHello {
-  return { t: "hello", proto: REMOTE_PROTO, server: "harbor-remote", trust: HOST_TRUST_VERSION };
+export function hostHello(clientId?: number): HostHello {
+  return {
+    t: "hello",
+    proto: REMOTE_PROTO,
+    server: "harbor-remote",
+    trust: HOST_TRUST_VERSION,
+    ...(clientId === undefined ? {} : { challenge: challengeFor(clientId) }),
+  };
 }
 
 function frameId(m: Record<string, unknown>): string {
@@ -46,15 +80,19 @@ export function createPlayOnRouter(deps: {
   store: HostTrustStore;
   pairing: HostPairing;
   reply: RemoteReply;
+  /** "Allow paired devices to control Harbor". */
+  controlAllowed: () => boolean;
 }) {
   async function pair(m: Record<string, unknown>, clientId: number): Promise<TrustRoute> {
     const id = frameId(m);
     if (m.step === "begin") {
-      const reply = deps.pairing.begin(clientId, m.peer);
-      return { ack: id ? { t: "ack", id, ...reply } : null, dispatch: null };
+      const reply = deps.pairing.begin(clientId, m.peer, m.streamingOnly === true);
+      const pub = reply.ok ? await deps.pairing.exchange(clientId, m.pub) : null;
+      const key = pub ? { pub } : {};
+      return { ack: id ? { t: "ack", id, ...reply, ...key } : null, dispatch: null };
     }
     if (m.step === "code") {
-      const reply = await deps.pairing.submit(clientId, m.code, m.token);
+      const reply = await deps.pairing.submit(clientId, m.code, m.token, m.proof);
       if (!id) return { ack: null, dispatch: null };
       if (!reply.ok) return { ack: { t: "ack", id, ok: false, code: reply.code }, dispatch: null };
       // A sender-proposed token is confirmed, never echoed; a host-issued one goes to the pairing socket alone.
@@ -75,7 +113,13 @@ export function createPlayOnRouter(deps: {
     const frame = readPlayOnFrame(m);
     if (!frame) return null;
     const id = frameId(m);
-    const verdict = await verifyPlayOnFrame(frame, authed, deps.store);
+    const verdict = await verifyPlayOnFrame(
+      frame,
+      authed,
+      deps.store,
+      deps.controlAllowed,
+      takeChallenge(clientId),
+    );
     if (!verdict.ok)
       return { ack: { t: "ack", id, ok: false, code: verdict.code }, dispatch: null };
     const action = verdict.command.action;
@@ -118,6 +162,7 @@ export function playOnRouter(): ReturnType<typeof createPlayOnRouter> {
     store: hostTrustStore(),
     pairing: hostPairing(),
     reply: sendToRemoteClient,
+    controlAllowed: () => deviceOptions().remote,
   });
   return router;
 }

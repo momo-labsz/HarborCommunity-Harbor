@@ -80,6 +80,7 @@ export type HandoffClientCommand =
   | { kind: "hello" }
   | { kind: "claim"; token: string }
   | { kind: "deliver"; token: string; payload: HandoffPayload }
+  | { kind: "finish"; token: string }
   | { kind: "abandon"; token: string };
 
 export type HandoffClientMessage = {
@@ -139,6 +140,7 @@ function parseCommand(v: unknown): HandoffClientCommand | null {
   const token = str(v.token, TOKEN_RE);
   if (!token) return null;
   if (v.kind === "claim") return { kind: "claim", token };
+  if (v.kind === "finish") return { kind: "finish", token };
   if (v.kind === "abandon") return { kind: "abandon", token };
   if (v.kind === "deliver") {
     const payload = parseHandoffPayload(v.payload);

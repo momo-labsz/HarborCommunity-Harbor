@@ -18,5 +18,7 @@ const musicVideos: Record<string, string> = {
   "music.videos.browserVerification":
     "يتطلب YouTube التحقق عبر المتصفح. حاول لاحقًا أو افتح الفيديو على YouTube.",
   "music.videos.restricted": "يحدّ YouTube من الطلبات أو يتطلب التحقق عبر المتصفح. حاول لاحقًا.",
+  "music.videos.expand": "توسيع المشغّل المصغّر",
+  "music.videos.collapse": "طيّ المشغّل المصغّر",
 };
 export default musicVideos;

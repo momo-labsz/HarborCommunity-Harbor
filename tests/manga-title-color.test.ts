@@ -28,6 +28,7 @@ const match = transpile("manga-match.ts", (id) => {
 });
 
 const stripColorTag = title.stripColorTag as (t: string) => string;
+const mangaSearchTitle = title.mangaSearchTitle as (t: string) => string;
 const normalizeTitle = match.normalizeTitle as (t: string) => string;
 const isConfidentTitleMatch = match.isConfidentTitleMatch as (
   q: string,
@@ -88,6 +89,31 @@ test("colored edition qualifiers normalize for RPC and tracker matching", () => 
     assert.equal(normalizeTitle(variant), normalizeTitle(base), variant);
     assert.equal(isConfidentTitleMatch(variant, base), true, variant);
   }
+});
+
+test("search queries drop commas and edition tags without changing the stored title", () => {
+  assert.equal(
+    mangaSearchTitle("JoJo's Bizarre Adventure, Part 9: The JoJoLands - Digital Colored Comics"),
+    "JoJo's Bizarre Adventure Part 9: The JoJoLands",
+  );
+  assert.equal(
+    mangaSearchTitle(
+      "JoJo\u2019s Bizarre Adventure, Part 9: The JoJoLands - Digital Colored Comics",
+    ),
+    "JoJo's Bizarre Adventure Part 9: The JoJoLands",
+  );
+  assert.equal(
+    mangaSearchTitle("JoJo's Bizarre Adventure Part 9: The JoJoLands (Color)"),
+    "JoJo's Bizarre Adventure Part 9: The JoJoLands",
+  );
+  assert.equal(mangaSearchTitle("Title, With Comma"), "Title With Comma");
+  assert.equal(
+    isConfidentTitleMatch(
+      "JoJo's Bizarre Adventure, Part 9: The JoJoLands",
+      "JoJo's Bizarre Adventure Part 9: The JoJoLands",
+    ),
+    true,
+  );
 });
 
 test("edition cleanup preserves actual titles and unrelated qualifiers", () => {

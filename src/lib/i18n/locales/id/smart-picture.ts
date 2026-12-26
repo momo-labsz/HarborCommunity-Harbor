@@ -57,6 +57,24 @@ const smartPicture: Record<string, string> = {
   "Running lighter": "Berjalan lebih ringan",
   "With the mpv profile Maximum quality, Smart picture uses its own scalers and deband while it runs.":
     "Dengan profil mpv Kualitas maksimum, Gambar pintar memakai scaler dan deband miliknya sendiri selama berjalan.",
+  "shaders.load.light": "Ringan",
+  "shaders.load.quality": "Kualitas",
+  "shaders.load.heavy": "Berat",
+  "shaders.strength.light": "Ringan",
+  "shaders.strength.balanced": "Seimbang",
+  "shaders.strength.max": "Maksimum",
+  "shaders.variant.light": "Ringan",
+  "High quality HDR to SDR tone and gamut mapping as a shader pipeline, for PQ (HDR10) sources. Use this instead of Harbor's built-in tone-mapping. Turn off the built-in HDR to SDR conversion first, it cannot run alongside this. Needs the gpu-next renderer, so it is reliable on Windows and unverified on macOS.":
+    "Tone mapping dan pemetaan gamut HDR ke SDR berkualitas tinggi sebagai rangkaian shader, untuk sumber PQ (HDR10). Gunakan ini sebagai pengganti tone mapping bawaan Harbor. Nonaktifkan dulu konversi HDR ke SDR bawaan, karena tidak bisa berjalan bersamaan. Memerlukan perender gpu-next, sehingga andal di Windows dan belum diverifikasi di macOS.",
+  "Not verified on macOS yet. It needs the gpu-next renderer, which is reliable on Windows.":
+    "Belum diverifikasi di macOS. Memerlukan perender gpu-next, yang andal di Windows.",
+  "Shader files": "File shader",
+  "Downloaded and ready to use. Re-download to pick up a newer version from the author.":
+    "Sudah diunduh dan siap digunakan. Unduh ulang untuk mendapatkan versi yang lebih baru dari pembuatnya.",
+  "Light on the graphics card.": "Ringan bagi kartu grafis.",
+  "Moderate load on the graphics card.": "Beban sedang bagi kartu grafis.",
+  "Heavy on the graphics card.": "Berat bagi kartu grafis.",
+  "Applies to live action when you play it.": "Berlaku untuk aksi langsung saat diputar.",
 };
 
 export default smartPicture;

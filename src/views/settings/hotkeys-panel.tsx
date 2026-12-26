@@ -11,6 +11,8 @@ import {
   effectiveBinding,
   eventToBinding,
   formatHotkeyBinding,
+  hasPlayerTooltipHint,
+  isBindingSet,
   isModifierOnly,
   isTypingTarget,
   sharesKeys,
@@ -56,10 +58,10 @@ const BINDING_CHIP =
   "flex h-11 min-w-[128px] shrink-0 items-center justify-center whitespace-nowrap rounded-[8px] border border-edge-soft bg-elevated px-4 text-[15.5px] font-semibold text-ink-muted";
 
 const BINDING_BUTTON =
-  "harbor-press-pop flex h-11 min-w-[128px] shrink-0 items-center justify-center whitespace-nowrap rounded-[8px] border border-edge-soft bg-elevated px-4 text-[15.5px] font-semibold text-ink transition-colors hover:border-edge hover:bg-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+  "harbor-press-pop flex min-h-11 max-w-full min-w-[128px] items-center justify-center [overflow-wrap:anywhere] rounded-[8px] border border-edge-soft bg-elevated px-4 text-[15.5px] font-semibold text-ink transition-colors hover:border-edge hover:bg-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 
 const BINDING_CAPTURING =
-  "flex h-11 min-w-[152px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-[8px] border border-accent bg-accent-soft px-4 text-[15.5px] font-semibold text-accent";
+  "flex min-h-11 max-w-full min-w-[152px] items-center justify-center gap-2 [overflow-wrap:anywhere] rounded-[8px] border border-accent bg-accent-soft px-4 text-[15.5px] font-semibold text-accent";
 
 const DPAD_KEYCODES = new Set([19, 20, 21, 22, 23]);
 
@@ -89,7 +91,12 @@ export function HotkeysPanel() {
     update({ hotkeys: next });
   };
 
-  const resetAll = () => update({ hotkeys: {} });
+  // Hidden tooltip keys count as customizations too, so Reset all brings every tooltip back.
+  const resetAll = () => {
+    setCapturing(null);
+    setConflict(null);
+    update({ hotkeys: {}, playerHotkeyTooltipHidden: [] });
+  };
 
   useEffect(() => {
     if (!capturing) return;
@@ -123,10 +130,16 @@ export function HotkeysPanel() {
       setCapturing(null);
     };
     window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
+    document.documentElement.setAttribute("data-capturing-keys", "");
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      document.documentElement.removeAttribute("data-capturing-keys");
+    };
   }, [capturing, overrides]);
 
-  const overrideCount = Object.keys(overrides).length;
+  const bindingCount = Object.keys(overrides).length;
+  const hiddenHints = settings.playerHotkeyTooltipHidden ?? [];
+  const overrideCount = new Set([...Object.keys(overrides), ...hiddenHints]).size;
 
   usePageActions(
     tab === "keys" && overrideCount > 0
@@ -158,7 +171,10 @@ export function HotkeysPanel() {
         open={resetOpen}
         onClose={() => setResetOpen(false)}
         title={t("Reset keyboard shortcuts?")}
-        sub={t("Your {n} custom shortcuts will return to their defaults.", { n: overrideCount })}
+        sub={t("settings.hotkeys.resetCounts", {
+          bindings: bindingCount,
+          hints: hiddenHints.length,
+        })}
         actions={
           <>
             <ModalButton ghost onClick={() => setResetOpen(false)}>
@@ -175,7 +191,7 @@ export function HotkeysPanel() {
           </>
         }
       >
-        <p className={ROW_DESC}>{t("Playback and navigation preferences stay as they are.")}</p>
+        <p className={ROW_DESC}>{t("settings.hotkeys.resetEffects")}</p>
       </SettingsModal>
       {tab === "keys" && (
         <>
@@ -301,6 +317,7 @@ export function HotkeysPanel() {
 
           <Section title={t("Behavior")} subtitle={t("How keys behave during playback.")}>
             <ToggleRow
+              desktopOnly
               label={t("Esc exits fullscreen first")}
               sub={t(
                 "When in fullscreen, Esc leaves fullscreen instead of closing the player. Press Esc again to close. Turn off to make Esc always close.",
@@ -618,6 +635,9 @@ function HotkeyRow({
   }, [isCapturing]);
   return (
     <SettingRow
+      desktopOnly={["globalWindowFullscreen", "playerRtxHdrToggle", "playerRtxVsrToggle"].includes(
+        def.id,
+      )}
       label={
         <span className="inline-flex min-w-0 flex-wrap items-center gap-2">
           <span className="min-w-0">{t(def.label)}</span>
@@ -629,55 +649,72 @@ function HotkeyRow({
       desc={t(def.description)}
       warn={conflict}
     >
-      {isCapturing && (
-        <button type="button" onClick={onCancel} className={QUIET_ACTION}>
-          {t("Cancel")}
-        </button>
-      )}
-      {isCustom && !isCapturing && (
-        <button type="button" onClick={onReset} className={QUIET_ACTION}>
-          <RotateCcw size={17} strokeWidth={2.2} />
-          {t("Default")}
-        </button>
-      )}
-      <button
-        ref={pillRef}
-        type="button"
-        onClick={onStartCapture}
-        aria-label={t("Change the shortcut for {name}", { name: t(def.label) })}
-        className={isCapturing ? BINDING_CAPTURING : BINDING_BUTTON}
-      >
-        {isCapturing ? (
-          <>
-            <Keyboard size={18} strokeWidth={2.2} />
-            {digitGroup(def.id) ? t("Press a modifier + digit…") : t("Press a key…")}
-          </>
-        ) : binding === HOTKEY_OFF ? (
-          t("Off")
-        ) : (
-          formatHotkeyBinding(def.id, binding)
+      <div className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2.5">
+        {isCapturing && (
+          <button type="button" onClick={onCancel} className={QUIET_ACTION}>
+            {t("Cancel")}
+          </button>
         )}
-      </button>
-      {def.scope === "Player" && playerTooltipsEnabled && binding && binding !== HOTKEY_OFF && (
-        <button
-          type="button"
-          onClick={onToggleTooltip}
-          aria-label={t(isTooltipHidden ? "Show shortcut in tooltip" : "Hide shortcut in tooltip")}
-          title={t(isTooltipHidden ? "Show shortcut in tooltip" : "Hide shortcut in tooltip")}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[8px] text-ink-muted transition-colors hover:bg-raised hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-        >
-          {isTooltipHidden ? (
-            <EyeOff size={18} strokeWidth={2.2} />
-          ) : (
-            <Eye size={18} strokeWidth={2.2} />
-          )}
-        </button>
-      )}
-      {!isCapturing && binding !== HOTKEY_OFF && (
-        <button type="button" onClick={onRemove} aria-label={t("Remove")} className={QUIET_ACTION}>
-          <X size={17} strokeWidth={2.2} />
-        </button>
-      )}
+        {isCustom && !isCapturing && (
+          <button type="button" onClick={onReset} className={QUIET_ACTION}>
+            <RotateCcw size={17} strokeWidth={2.2} />
+            {t("Default")}
+          </button>
+        )}
+        <div className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2.5">
+          <button
+            ref={pillRef}
+            type="button"
+            onClick={onStartCapture}
+            aria-label={t("Change the shortcut for {name}", { name: t(def.label) })}
+            className={isCapturing ? BINDING_CAPTURING : BINDING_BUTTON}
+          >
+            {isCapturing ? (
+              <>
+                <Keyboard size={18} strokeWidth={2.2} />
+                {digitGroup(def.id) ? t("Press a modifier + digit…") : t("Press a key…")}
+              </>
+            ) : binding === HOTKEY_OFF ? (
+              t("Off")
+            ) : (
+              formatHotkeyBinding(def.id, binding)
+            )}
+          </button>
+          {playerTooltipsEnabled &&
+            isBindingSet(binding) &&
+            def.scope === "Player" &&
+            (hasPlayerTooltipHint(def.id) ? (
+              <button
+                type="button"
+                onClick={onToggleTooltip}
+                aria-label={t(
+                  isTooltipHidden ? "Show shortcut in tooltip" : "Hide shortcut in tooltip",
+                )}
+                title={t(isTooltipHidden ? "Show shortcut in tooltip" : "Hide shortcut in tooltip")}
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[8px] text-ink-muted transition-colors hover:bg-raised hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              >
+                {isTooltipHidden ? (
+                  <EyeOff size={18} strokeWidth={2.2} />
+                ) : (
+                  <Eye size={18} strokeWidth={2.2} />
+                )}
+              </button>
+            ) : (
+              <span className="h-11 w-11 shrink-0" aria-hidden="true" />
+            ))}
+        </div>
+        {!isCapturing && isBindingSet(binding) && (
+          <button
+            type="button"
+            onClick={onRemove}
+            aria-label={t("Remove")}
+            title={t("Remove")}
+            className={QUIET_ACTION}
+          >
+            <X size={17} strokeWidth={2.2} />
+          </button>
+        )}
+      </div>
     </SettingRow>
   );
 }

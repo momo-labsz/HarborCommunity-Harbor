@@ -6,7 +6,7 @@ import { normalizeLang } from "@/lib/subtitles/language";
 import { crossLanguageSpeechTransform } from "./drift-dsp";
 import { denseAsrWindows } from "./smart-layer";
 import { rankDialogueScenes } from "./scene-window";
-import { releaseOf, subtitleStreamDescriptor } from "@/lib/subtitles/provider-label";
+import { releaseOf, subtitleStreamFilename } from "@/lib/subtitles/provider-label";
 import { subtitleTrackDownloadHeaders } from "@/lib/subtitles/provider-auth";
 import type { StreamHints } from "@/lib/subtitles/stream-hints";
 import type { ProviderCtx } from "@/lib/subtitles/autosync/sub-sources";
@@ -144,7 +144,7 @@ export function buildPivotSearchQuery(
     langs: [audioLanguage],
     videoHash: ctx.moviehash,
     videoSize: ctx.moviebytesize,
-    filename: subtitleStreamDescriptor(src.streamRef),
+    filename: subtitleStreamFilename(src),
   };
 }
 

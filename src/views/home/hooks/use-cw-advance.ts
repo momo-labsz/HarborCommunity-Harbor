@@ -13,7 +13,11 @@ import {
   type WatchlistStatus,
 } from "@/lib/simkl/list-status";
 import { getSession as getSimklSession, subscribeSession } from "@/lib/simkl/session";
-import { manualWatchedState, manualWatchedStateForIndependentHistory } from "@/lib/manual-watched";
+import {
+  createManualWatchedReader,
+  manualWatchedState,
+  manualWatchedStateForIndependentHistory,
+} from "@/lib/manual-watched";
 import {
   isAnimeCwItem,
   isCwMember,
@@ -49,7 +53,7 @@ import { isSplitFranchiseKitsu } from "@/lib/providers/anime-franchise-root";
 import { parseKitsuId } from "@/lib/providers/kitsu";
 import { franchiseDedupKey } from "@/lib/providers/jikan";
 import { useSettings } from "@/lib/settings";
-import { isCwDismissed, useCwDismissVersion } from "@/lib/cw-dismiss";
+import { useCwDismissVersion, withoutDismissed } from "@/lib/cw-dismiss";
 import { anyProfileSharesStremioWith, stremioSourceProfileId, useProfiles } from "@/lib/profiles";
 import { readActiveStremioAuthKey } from "@/lib/auth";
 import { getNuvioActiveSlot } from "@/lib/active-profile-id";
@@ -187,16 +191,27 @@ function currentEpisode(i: LibraryItem): { season: number; episode: number } | n
   return resolvedEpisodeCoords(i);
 }
 
+// Scope the snapshot to one synchronous filter. Most in-progress rows
+// never consult manual overrides, and the async worker can change owners.
+function watchedForScan() {
+  let read: typeof manualWatchedState | undefined;
+  return (id: string, season: number, episode: number) => {
+    read ??= createManualWatchedReader();
+    return read(id, season, episode);
+  };
+}
+
 /** A completed checkpoint from any source is hidden while its successor resolves; a failed lookup never makes it playable again. */
 function isPlayableCwDisplay(
   i: LibraryItem,
+  readWatched: typeof manualWatchedState,
   finishRatio = watchedThresholdForId(i._id, isAnimeCwItem(i), FINISHED_PCT) / 100,
 ): boolean {
   if (!isCwDisplayReady(i)) return false;
   if (i.caughtUp) return true;
   if (i.type !== "series" || i.waitingForAir || !isFinishedSeries(i, finishRatio)) return true;
   const cur = currentEpisode(i);
-  return cur != null && manualWatchedState(i._id, cur.season, cur.episode) === false;
+  return cur != null && readWatched(i._id, cur.season, cur.episode) === false;
 }
 
 function scopedSplitItem(id: string): boolean {
@@ -648,13 +663,25 @@ export function useCwAdvance(
       : null;
   const simklSession = useSyncExternalStore(subscribeSession, getSimklSession, getSimklSession);
   const simklEnabled = settings.cwSources.simkl;
+  // Stable account identities keep a snapshot usable across token rotation and
+  // session object rebuilds while still separating real account switches.
+  const simklIdentity = simklSession
+    ? simklSession.username?.trim().toLowerCase() ||
+      `token:${cwDisplayOwnerKey(["simkl", simklSession.accessToken ?? ""]).slice(0, 16)}`
+    : null;
   const profileId = activeProfile?.id ?? null;
   const stremioSourceId = stremioSourceProfileId(activeProfile, profiles);
   const stremioAuthKey = readActiveStremioAuthKey();
   const nuvioSlot = getNuvioActiveSlot();
   // Same slot can be a different Nuvio account after a re-login; it owns CW data.
   const nuvioAccountId = getNuvioAccountId();
-  const traktIdentity = `${settings.traktUsername ?? ""}|${settings.traktAccessToken ?? ""}`;
+  const traktUser = settings.traktUsername?.trim().toLowerCase() ?? "";
+  const traktTokenKey = settings.traktAccessToken
+    ? traktUser
+      ? "1"
+      : `token:${cwDisplayOwnerKey(["trakt", settings.traktAccessToken]).slice(0, 16)}`
+    : "";
+  const traktIdentity = `${traktUser}|${traktTokenKey}`;
   const sourceKey = [
     settings.cwSources.library,
     settings.cwSources.trakt,
@@ -675,7 +702,7 @@ export function useCwAdvance(
     accountProvider: settings.accountProvider,
     tmdbKey,
     sources: sourceKey,
-    simklSession,
+    simklSession: simklIdentity,
     simklEnabled,
   });
   const [advanced, setAdvanced] = useState<Map<string, LibraryItem>>(new Map());
@@ -695,9 +722,8 @@ export function useCwAdvance(
     nuvioSlot,
     nuvioAccountId,
     settings.accountProvider,
-    tmdbKey,
     sourceKey,
-    simklSession,
+    simklIdentity,
     simklEnabled,
     animeMode,
     episodeHiding,
@@ -789,7 +815,7 @@ export function useCwAdvance(
     stremioSourceId,
     stremioAuthKey,
     traktIdentity,
-    simklSession,
+    simklSession: simklIdentity,
     simklEnabled,
     accountProvider: settings.accountProvider,
     nuvioSlot,
@@ -1031,8 +1057,10 @@ export function useCwAdvance(
   } | null>(null);
   const warmItems = useMemo(
     () =>
-      [...items.map((item) => displayAdvanced.get(item._id) ?? item), ...displayExtra].filter(
-        (item) => isCwMember(item) && !displayRemoved.has(item._id) && !isCwDismissed(item),
+      withoutDismissed(
+        [...items.map((item) => displayAdvanced.get(item._id) ?? item), ...displayExtra].filter(
+          (item) => isCwMember(item) && !displayRemoved.has(item._id),
+        ),
       ),
     [items, displayAdvanced, displayExtra, displayRemoved, dismissVersion],
   );
@@ -1202,6 +1230,7 @@ export function useCwAdvance(
         const at = remoteCompletionAt(i);
         return at != null ? { lastWatched: new Date(at).toISOString() } : {};
       };
+      const candidateWatched = watchedForScan();
       const candidates = items.filter((i) => {
         // Verified Nuvio next-up cards are still candidates: Trakt or Simkl can mark the target watched while Nuvio lags; the card then advances.
         const cur = currentEpisode(i);
@@ -1211,7 +1240,7 @@ export function useCwAdvance(
           completedRemotely(i) ||
           (i.upNext === true && (i.state?.timeOffset ?? 0) === 0) ||
           (i.state?.flaggedWatched ?? 0) > 0 ||
-          manualWatchedState(i._id, cur.season, cur.episode) === true
+          candidateWatched(i._id, cur.season, cur.episode) === true
         );
       });
       const next = new Map<string, LibraryItem>();
@@ -1992,7 +2021,7 @@ export function useCwAdvance(
           accountProvider: settings.accountProvider,
           tmdbKey,
           sources: sourceKey,
-          simklSession,
+          simklSession: simklIdentity,
           simklEnabled,
         };
         // A new owner object is a React state change on every pass, even when
@@ -2110,6 +2139,7 @@ export function useCwAdvance(
     return () => cancelAdvance();
   }, []);
 
+  const displayWatched = watchedForScan();
   if (
     !enabled ||
     resolvedOwner.privacyOwner !== privacyOwner ||
@@ -2122,7 +2152,7 @@ export function useCwAdvance(
     resolvedOwner.accountProvider !== settings.accountProvider ||
     resolvedOwner.tmdbKey !== tmdbKey ||
     resolvedOwner.sources !== sourceKey ||
-    resolvedOwner.simklSession !== simklSession ||
+    resolvedOwner.simklSession !== simklIdentity ||
     resolvedOwner.simklEnabled !== simklEnabled
   )
     return sortCwFinal(
@@ -2130,40 +2160,43 @@ export function useCwAdvance(
         // Do not reuse the previous account's in-memory advancement during owner
         // hydration. An exact checkpoint proof restored under the *new* owner
         // scope is safe to display until its live pass finishes.
-        items
-          .map((i) => (i.removed && i.temp ? i : (restoredDisplay.advanced.get(i._id) ?? i)))
-          .filter(
-            (i) =>
-              isPlayableCwDisplay(i, watchedThresholdFor(i)) &&
-              !isCwDismissed(i) &&
-              (animeMode !== "exclude" || !isAnimeCwItem(i)),
-          ),
+        withoutDismissed(
+          items
+            .map((i) => (i.removed && i.temp ? i : (restoredDisplay.advanced.get(i._id) ?? i)))
+            .filter(
+              (i) =>
+                isPlayableCwDisplay(i, displayWatched, watchedThresholdFor(i)) &&
+                (animeMode !== "exclude" || !isAnimeCwItem(i)),
+            ),
+        ),
         Infinity,
       ),
     );
   // Dismissal targets the displayed up-next episode, which may differ from the
   // library entry. Filter stored display results immediately, without refetching.
-  const base = items
-    .map((i) => displayAdvanced.get(i._id) ?? i)
-    // Completed source checkpoints still reach the advancement worker through
-    // `items`, but cannot flash as resumable cards before next-up verification.
-    .filter(
-      (i) =>
-        isPlayableCwDisplay(i, watchedThresholdFor(i)) &&
-        !displayRemoved.has(i._id) &&
-        !isCwDismissed(i) &&
-        (animeMode !== "exclude" || !isAnimeCwItem(i)),
-    );
+  const base = withoutDismissed(
+    items
+      .map((i) => displayAdvanced.get(i._id) ?? i)
+      // Completed source checkpoints still reach the advancement worker through
+      // `items`, but cannot flash as resumable cards before next-up verification.
+      .filter(
+        (i) =>
+          isPlayableCwDisplay(i, displayWatched, watchedThresholdFor(i)) &&
+          !displayRemoved.has(i._id) &&
+          (animeMode !== "exclude" || !isAnimeCwItem(i)),
+      ),
+  );
   if (displayExtra.length === 0) return sortCwFinal(dedupeCwItems(dedupeAnimeCw(base), Infinity));
   const keyOf = (i: LibraryItem) => `${i.type}|${franchiseDedupKey(i.name ?? "")}`;
   const animeIdentity = (i: LibraryItem) =>
     isAnimeCwItem(i) || cwAnimeIdentityKey(i._id, i.state?.video_id, i.state) != null;
   const baseKeys = new Set(base.filter((i) => !animeIdentity(i)).map(keyOf));
-  const dedupExtra = displayExtra.filter(
-    (i) =>
-      (animeIdentity(i) || !baseKeys.has(keyOf(i))) &&
-      !isCwDismissed(i) &&
-      (animeMode !== "exclude" || !isAnimeCwItem(i)),
+  const dedupExtra = withoutDismissed(
+    displayExtra.filter(
+      (i) =>
+        (animeIdentity(i) || !baseKeys.has(keyOf(i))) &&
+        (animeMode !== "exclude" || !isAnimeCwItem(i)),
+    ),
   );
   return sortCwFinal(
     dedupeCwItems(

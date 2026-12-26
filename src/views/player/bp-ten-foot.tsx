@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { Captions, Check, Gauge, Languages, LoaderCircle } from "lucide-react";
+import { ProcessorControls } from "@/components/device-center";
+import { Captions, Layers, Check, Gauge, Languages, LoaderCircle } from "lucide-react";
 import { AllAddonsIcon } from "@/components/icons/harbor-glyphs";
 import type { SubtitleMenuProps } from "@/components/player/subtitle-menu/types";
 import type { PlayerBridge, PlayerSnapshot } from "@/lib/player/bridge";
@@ -14,9 +15,11 @@ import { useView, type PlayerSrc, type PlayEpisode } from "@/lib/view";
 import { MEDIA_SERVER_QUALITIES } from "@/lib/media-server/quality";
 import { switchMediaServerQuality } from "@/lib/media-server/playback";
 import type { MediaServerQuality } from "@/lib/media-server/types";
+import { BpNativePicture } from "@/views/big-picture/bp-native-picture";
 import { useBpT } from "@/views/big-picture/bp-i18n";
+import { mapErrorSourceKey } from "@/lib/player/html5/error-map";
+import { describeSourceError } from "./source-error-card";
 import { BpConnecting } from "@/views/big-picture/player/bp-connecting";
-import { pushBpBack } from "@/views/big-picture/bp-back";
 import { BpLeaveConfirm } from "@/views/big-picture/player/bp-leave-confirm";
 import { useBpPlayer } from "@/views/big-picture/player/bp-player-context";
 import { BpPlayerAudio, BpPlayerSources } from "@/views/big-picture/player/bp-player-sources";
@@ -31,6 +34,8 @@ import { SkipPillContainer } from "./skip-pill-container";
 const RESUME_PANEL = "resume";
 
 export type BpTenFootProps = {
+  ownsVisibility: boolean;
+  onExit: () => void;
   src: PlayerSrc;
   snap: PlayerSnapshot;
   engine: "html5" | "mpv";
@@ -39,8 +44,7 @@ export type BpTenFootProps = {
   rememberSubChoice: (t: SubChoiceInput | null | undefined) => void;
   metaImdbId: string | null;
   metaReleaseDate: string | null;
-  isLocalSrc: boolean;
-  sourceFailed: boolean;
+  failure?: { title: string; detail: string; back: string };
   loaderForceShow: boolean;
   engineStats: EngineStats | null;
   onCancelLoad: () => void;
@@ -160,7 +164,12 @@ function BpTenFoot(props: BpTenFootProps) {
     <>
       {/* The resume fork blocks everything, so it takes the shell over rather
           than sitting beside panels the viewer could still drive behind it. */}
-      <BpPlayerShell src={src} forcePanel={resuming ? RESUME_PANEL : null}>
+      <BpPlayerShell
+        ownsVisibility={props.ownsVisibility}
+        onExit={props.onExit}
+        src={src}
+        forcePanel={resuming ? RESUME_PANEL : null}
+      >
         <BpPlayerSlot area="stage">
           <SkipPillContainer
             tenFoot
@@ -224,6 +233,33 @@ function BpTenFoot(props: BpTenFootProps) {
           </BpPlayerSlot>
         )}
 
+        {!resuming && (engine === "mpv" || !src.isLive) && (
+          <BpPlayerSlot
+            area="panel"
+            id="processor"
+            label={t("Video processing")}
+            shellNav
+            icon={<Layers size={21} />}
+          >
+            <div
+              data-bp-dialog
+              className="flex h-full items-center justify-end px-[var(--bp-gutter)]"
+            >
+              <div
+                data-bp-scroll-y
+                className="flex max-h-[80vh] w-[min(40rem,75vw)] flex-col gap-[clamp(14px,2vh,26px)] overflow-y-auto rounded-[var(--bp-r-md)] bg-[var(--bp-panel)] p-5 text-ink"
+              >
+                <h2 className="font-display text-2xl font-semibold">{t("Video processing")}</h2>
+                {engine === "mpv" ? (
+                  <BpNativePicture index={0} />
+                ) : (
+                  <ProcessorControls bigPicture />
+                )}
+              </div>
+            </div>
+          </BpPlayerSlot>
+        )}
+
         {!resuming && !src.isLive && (
           <BpPlayerSlot
             area="panel"
@@ -267,7 +303,7 @@ function BpTenFoot(props: BpTenFootProps) {
         src={src}
         snap={snap}
         forceShow={props.loaderForceShow}
-        failed={props.sourceFailed && !props.isLocalSrc}
+        failure={props.failure}
         engineStats={props.engineStats}
         onCancel={props.onCancelLoad}
         onRetry={props.onLoaderRetry}
@@ -282,8 +318,19 @@ function BpTenFoot(props: BpTenFootProps) {
 // PlayerOverlayLayersProps is type-only and erases at compile time.
 export function BpTenFootLayer({ p }: { p: PlayerOverlayLayersProps }) {
   const { settings, update } = useSettings();
-  const closeRef = useRef<() => void>(() => {});
-  closeRef.current = () => {
+  const t = useBpT();
+  const source = p.sourceError && !p.isLocalSrc ? describeSourceError(p.sourceError) : null;
+  const failure =
+    p.isLocalSrc && p.snap.errorCode != null
+      ? {
+          title: t("Couldn't open this file"),
+          detail: t(mapErrorSourceKey(p.snap.errorCode)),
+          back: t("Back to library"),
+        }
+      : source
+        ? { title: t(source.title), detail: t(source.detail), back: t("Choose another source") }
+        : undefined;
+  const requestExit = () => {
     if (p.src.sportsDocked === false && !p.drawMode) {
       p.onBack();
       return;
@@ -293,22 +340,15 @@ export function BpTenFootLayer({ p }: { p: PlayerOverlayLayersProps }) {
       setDrawMode: (v) => p.setDrawMode(() => v),
       closePlayer: p.closePlayer,
       playerEscExitsFullscreen: false,
-      playerConfirmLeave: settings.playerConfirmLeave,
+      playerConfirmLeave: settings.playerConfirmLeave && !p.sourceError,
       onRememberConfirmLeave: () => update({ playerConfirmLeave: false }),
     });
   };
 
-  useEffect(
-    () =>
-      pushBpBack(() => {
-        closeRef.current();
-        return true;
-      }),
-    [],
-  );
-
   return (
     <BpTenFoot
+      ownsVisibility={p.bpOwnsVisibility}
+      onExit={requestExit}
       src={p.src}
       snap={p.snap}
       engine={p.engine}
@@ -317,12 +357,11 @@ export function BpTenFootLayer({ p }: { p: PlayerOverlayLayersProps }) {
       rememberSubChoice={p.rememberSubChoice}
       metaImdbId={p.resolvedImdbId}
       metaReleaseDate={p.src.meta.releaseDate ?? null}
-      isLocalSrc={p.isLocalSrc}
-      sourceFailed={p.sourceFailed}
+      failure={failure}
       loaderForceShow={p.swappingEp || p.swapResolvingKey != null}
       engineStats={p.engineStats ?? null}
       onCancelLoad={p.cancelToPicker}
-      onLoaderRetry={p.onLoaderRetry}
+      onLoaderRetry={source ? p.retrySource : p.onLoaderRetry}
       onLoaderShowingChange={p.setLoaderShowing}
       currentUrl={p.liveUrl}
       currentInfoHash={p.currentInfoHash ?? null}

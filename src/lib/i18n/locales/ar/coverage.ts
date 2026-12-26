@@ -96,7 +96,6 @@ const coverage: Record<string, string> = {
   "Control who can see your friends, activity, and stats.":
     "تحكّم بمن يرى أصدقاءك ونشاطك وإحصاءاتك.",
   "Could not upload image.": "تعذّر رفع الصورة.",
-  "Couldn't reach Letterboxd. Try refreshing.": "تعذّر الوصول إلى Letterboxd. حاول التحديث.",
   Country: "الدولة",
   "Cover image": "صورة الغلاف",
   Created: "أُنشئ",
@@ -420,7 +419,6 @@ const coverage: Record<string, string> = {
   "You can change your handle": "يمكنك تغيير معرّفك",
   "You will not be able to change it again for 14 days, and your old handle may be taken by someone else.":
     "لن تتمكن من تغييره مجددًا لمدة 14 يومًا، وقد يأخذ شخص آخر معرّفك القديم.",
-  "Your Letterboxd watchlist is empty.": "قائمة مشاهدتك في Letterboxd فارغة.",
   "Your avatar, banner, and how the whole profile is styled.":
     "صورتك الرمزية ولافتتك وأسلوب ملفك الشخصي بالكامل.",
   "Your name and the details shown at the top of your profile.":

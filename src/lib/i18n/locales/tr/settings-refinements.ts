@@ -1,4 +1,10 @@
 const settingsRefinements: Record<string, string> = {
+  "Answer three questions to turn off the adult content filter.":
+    "Yetişkin içerik filtresini kapatmak için üç soruyu yanıtlayın.",
+  "Hides adult content and prevents adult addons and plugins from running. On by default.":
+    "Yetişkinlere yönelik içerikleri gizler ve bu tür içerikler sunan eklentilerin ve modüllerin çalışmasını engeller. Varsayılan olarak açıktır.",
+  "Turn off Hide adult content in Settings to install this addon.":
+    "Bu eklentiyi yüklemek için Ayarlar’da “Yetişkinlere yönelik içerikleri gizle” seçeneğini kapatın.",
   "Lock controls": "Kontrolleri kilitle",
   "Change these in Settings.": "Bunu Ayarlar'dan değiştirebilirsiniz.",
   "Hide shortcut in tooltip": "Kısayolu araç ipucunda gizle",
@@ -93,7 +99,6 @@ const settingsRefinements: Record<string, string> = {
   "Browse pages": "Sayfalara göz at",
   "Browse your anime lists in Harbor and update your episode progress as you watch. Sign in to AniList to connect.":
     "Anime listelerinize Harbor'da göz atın ve izlerken bölüm ilerlemenizi güncelleyin. Bağlanmak için AniList'te oturum açın.",
-  "Browser details": "Tarayıcı ayrıntıları",
   "Build a named filter once, then apply it in the source picker to trim a noisy stream list down to exactly what you want.":
     "Bir kez adlandırılmış filtre oluşturun, ardından kalabalık yayın listesini tam istediğiniz hâle getirmek için kaynak seçicide uygulayın.",
   "Buster Keaton sets off to recover his stolen locomotive.":
@@ -450,8 +455,8 @@ const settingsRefinements: Record<string, string> = {
   "Play a trailer in the featured area after a short pause.":
     "Kısa bir beklemeden sonra öne çıkan alanda fragman oynatın.",
   "Play preview": "Önizlemeyi oynat",
-  "Playback and navigation preferences stay as they are.":
-    "Oynatma ve gezinme tercihleri olduğu gibi kalır.",
+  "settings.hotkeys.resetEffects":
+    "Kısayollar varsayılan ayarlarına dönecek. Gizlenen kısayollar, etkin araç ipuçlarında yeniden gösterilecek.",
   "Playback buffering": "Oynatma arabelleği",
   "Playback controls": "Oynatma kontrolleri",
   "Please check the details you entered and try again.":
@@ -708,6 +713,9 @@ const settingsRefinements: Record<string, string> = {
   "Unknown sizes still match. Leave blank or enter 0 for any.":
     "Boyutu bilinmeyenler de eşleşir. Herhangi bir boyut için boş bırakın veya 0 girin.",
   "Unrecognized file.": "Dosya tanınmıyor.",
+  "Translate missing text": "Eksik metinleri çevir",
+  "When TMDB has no translation, machine-translate titles and descriptions into the language above. Harbor sends that text to your AI Search provider, or to Google Translate without a key.":
+    "TMDB’de çeviri yoksa başlıklar ve açıklamalar yukarıdaki dile makineyle çevrilir. Harbor bu metni yapay zekâ arama sağlayıcınıza, anahtar yoksa Google Çeviri’ye gönderir.",
   "Untranslated text stays in English. Choose a language, then select Apply and reload.":
     "Çevrilmemiş metinler İngilizce kalır. Bir dil seçin, ardından Uygula ve yeniden yükle'yi seçin.",
   "Unwatched episodes": "İzlenmemiş bölümler",
@@ -770,8 +778,8 @@ const settingsRefinements: Record<string, string> = {
   "Your session expired. Sign in again.": "Oturumunuzun süresi doldu. Tekrar oturum açın.",
   "Your sign-in, the services that track what you watch, and your relay.":
     "Oturumunuz, izlediklerinizi takip eden hizmetler ve aktarımınız.",
-  "Your {n} custom shortcuts will return to their defaults.":
-    "{n} özel kısayolunuz varsayılanlarına dönecek.",
+  "settings.hotkeys.resetCounts":
+    "Özel kısayollar ({bindings}) · Gizlenen kısayol ipuçları ({hints})",
   code: "kod",
   "each poster": "her afiş",
   "on hover": "üzerine gelince",
@@ -850,6 +858,12 @@ const settingsRefinements: Record<string, string> = {
     "Bu bilgisayarlar bu Harbor ile eşlendi ve Play on ile ona içerik gönderebilir.",
   "No computer has paired with this Harbor yet.":
     "Henüz hiçbir bilgisayar bu Harbor ile eşlenmedi.",
+  "Review theme script": "Tema betiğini incele",
+  "{name} includes JavaScript.": "{name} JavaScript içeriyor.",
+  "Import with script off": "Betik kapalıyken içe aktar",
+  "Import and run script": "İçe aktar ve betiği çalıştır",
+  "Harbor blocked this script because the theme contains unsafe code.":
+    "Tema güvenli olmayan kod içerdiği için Harbor bu betiği engelledi.",
   "This theme's script is turned off": "Bu temanın betiği kapalı",
   "This theme's script is running": "Bu temanın betiği çalışıyor",
   "Theme scripts get full access to Harbor and your files. Only run a script from a theme you trust.":
@@ -902,8 +916,8 @@ const settingsRefinements: Record<string, string> = {
   "Open Harbor's error page with a sample error, to check how it looks.":
     "Görünümünü kontrol etmek için Harbor’ın hata sayfasını örnek bir hatayla açar.",
   "Jump through video 0-9": "Videoda atla 0-9",
-  "Press 0-9 to jump to that tenth of the video (0 is the start, 5 the middle). When changing it, press any digit with the modifier you want, or Delete to turn it off.":
-    "Videonun o onda birine atlamak için 0-9’a basın (0 başlangıç, 5 orta). Değiştirmek için istediğiniz değiştiriciyle herhangi bir rakama basın ya da kapatmak için Delete’e basın.",
+  "Press 0-9 to jump to that tenth of the video (0 is the start, 5 the middle). When changing it, press any digit with the modifier you want.":
+    "Videonun o onda birine atlamak için 0-9’a basın (0 başlangıç, 5 orta). Değiştirmek için istediğiniz değiştiriciyle herhangi bir rakama basın.",
   "Write a chat message": "Sohbet mesajı yaz",
   "Open the watch-party chat box (in a Together room).":
     "Birlikte izleme sohbet kutusunu açar (Together odasında).",

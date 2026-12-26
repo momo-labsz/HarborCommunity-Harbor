@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
+import { StandardPosterGrid } from "@/components/catalog/poster-grid-scene";
+import { sceneHomeEnabled } from "./home/scene-home";
 import { BackToTop } from "@/components/back-to-top";
 import { PickCard } from "@/components/pick-card";
 import { TV_CARD_MIN } from "@/components/row";
@@ -27,33 +29,36 @@ export function GridView({ grid }: { grid: GridSpec }) {
   const loadingRef = useRef(false);
   useScrollMemory(`grid:${grid.title}`, scrollRef);
 
+  const more = () => {
+    if (done || loadingRef.current) return;
+    loadingRef.current = true;
+    const next = page + 1;
+    grid
+      .fetcher(next, loadedRef.current)
+      .then((batch) => {
+        setPage(next);
+        loadedRef.current += batch.length;
+        if (batch.length === 0 || next >= PAGE_CAP) setDone(true);
+        const seen = new Set(metas.map((m) => m.id));
+        const fresh = batch.filter((m) => {
+          if (seen.has(m.id)) return false;
+          seen.add(m.id);
+          return true;
+        });
+        if (fresh.length > 0) setMetas((prev) => [...prev, ...fresh]);
+      })
+      .catch(() => setDone(true))
+      .finally(() => {
+        loadingRef.current = false;
+      });
+  };
   useEffect(() => {
     if (done) return;
     const el = sentinelRef.current;
     if (!el) return;
     const io = new IntersectionObserver(
       (entries) => {
-        if (!entries[0]?.isIntersecting || loadingRef.current) return;
-        loadingRef.current = true;
-        const next = page + 1;
-        grid
-          .fetcher(next, loadedRef.current)
-          .then((batch) => {
-            setPage(next);
-            loadedRef.current += batch.length;
-            if (batch.length === 0 || next >= PAGE_CAP) setDone(true);
-            const seen = new Set(metas.map((m) => m.id));
-            const fresh = batch.filter((m) => {
-              if (seen.has(m.id)) return false;
-              seen.add(m.id);
-              return true;
-            });
-            if (fresh.length > 0) setMetas((prev) => [...prev, ...fresh]);
-          })
-          .catch(() => setDone(true))
-          .finally(() => {
-            loadingRef.current = false;
-          });
+        if (entries[0]?.isIntersecting) more();
       },
       { rootMargin: "900px 0px" },
     );
@@ -64,16 +69,13 @@ export function GridView({ grid }: { grid: GridSpec }) {
   const hero = grid.kidsHero;
   const bgArt = metas.find((m) => m.background)?.background?.replace("/t/p/w780/", "/t/p/w1280/");
 
+  const gridTemplateColumns = `repeat(auto-fill, minmax(${
+    settings.rowCardStyle === "tv" && !hero ? TV_CARD_MIN : 150
+  }px, 1fr))`;
+  const gridClass = "grid gap-x-4 gap-y-8";
   const body = (
     <>
-      <div
-        className="grid gap-x-4 gap-y-8"
-        style={{
-          gridTemplateColumns: `repeat(auto-fill, minmax(${
-            settings.rowCardStyle === "tv" && !hero ? TV_CARD_MIN : 150
-          }px, 1fr))`,
-        }}
-      >
+      <div data-mobile-grid-posters className={gridClass} style={{ gridTemplateColumns }}>
         {metas.map((m, i) => (
           <PickCard key={`${m.id}-${i}`} meta={m} kids={!!hero} />
         ))}
@@ -137,7 +139,7 @@ export function GridView({ grid }: { grid: GridSpec }) {
           <div className="flex w-full flex-col gap-8 px-12 pb-24 pt-6">{body}</div>
         </>
       ) : (
-        <div className="flex w-full flex-col gap-8 px-12 pb-24 pt-24">
+        <div data-mobile-grid-content className="flex w-full flex-col gap-8 px-12 pb-24 pt-24">
           <div className="flex items-center gap-4">
             {!layoutHasGlobalBack() && (
               <button
@@ -155,7 +157,19 @@ export function GridView({ grid }: { grid: GridSpec }) {
               {metas.length} {metas.length === 1 ? t("title") : t("titles")}
             </span>
           </div>
-          {body}
+          {sceneHomeEnabled() && settings.rowCardStyle !== "tv" && metas.length ? (
+            <StandardPosterGrid
+              columns={gridTemplateColumns}
+              className={gridClass}
+              title={grid.title}
+              metas={metas}
+              more={done ? undefined : more}
+            >
+              {body}
+            </StandardPosterGrid>
+          ) : (
+            body
+          )}
         </div>
       )}
       <BackToTop scrollRef={scrollRef} />

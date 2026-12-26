@@ -14,6 +14,8 @@ const common = {
   "lucide-react": { Check: icon, ChevronDown: icon, Plus: icon, Trash2: icon, Lock: icon },
   "@/components/anchored-menu": { AnchoredMenu: () => null },
   "@/components/hover-tooltip": { HoverTooltip: ({ children }) => children },
+  "@/lib/tracker-removal": { confirmTrackerRemoval: async () => true },
+  "@/components/lists/list-toast": { emitListToast: () => {} },
   "@/lib/i18n": { useT: () => t },
   "@/lib/tracker-status-events": {
     useTrackerStatusVersion: () => 0,

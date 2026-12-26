@@ -1,3 +1,4 @@
+import { isAndroid } from "@/lib/platform";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { Camera, FolderOpen, Loader2, Repeat, X } from "lucide-react";
 import type { AbLoopState } from "@/views/player/hooks/use-ab-loop";
@@ -85,7 +86,7 @@ function FrameToast({ toast }: { toast: FrameGrabToast }) {
     >
       <div
         className={`pointer-events-auto flex items-center gap-2.5 rounded-full border py-2 ps-4 text-[12.5px] font-medium backdrop-blur-md ${
-          toast.kind === "ok" && toast.path ? "pe-2" : "pe-4"
+          !isAndroid() && toast.kind === "ok" && toast.path ? "pe-2" : "pe-4"
         } ${
           toast.kind === "error"
             ? "border-danger/40 bg-danger/15 text-danger"
@@ -98,7 +99,7 @@ function FrameToast({ toast }: { toast: FrameGrabToast }) {
           <Camera size={13} strokeWidth={2.2} className="shrink-0" />
         )}
         <span className="whitespace-nowrap">{toast.text}</span>
-        {toast.kind === "ok" && toast.path && (
+        {!isAndroid() && toast.kind === "ok" && toast.path && (
           <button
             type="button"
             onClick={() => void revealItemInDir(toast.path as string)}

@@ -66,6 +66,8 @@ export function renderCustomIconControl(
         <Tooltip label={withHotkey(ctx.playing ? t("Pause") : t("Play"), "playerPlayPause")}>
           <button
             onClick={ctx.onPlayPause}
+            data-player-play-pause
+            data-tv-initial-focus
             aria-label={ctx.playing ? t("Pause") : t("Play")}
             className={`flex items-center justify-center rounded-full bg-white/[0.16] text-white transition-[background-color,transform] hover:bg-white/22 active:scale-95 ${boxSize}`}
           >

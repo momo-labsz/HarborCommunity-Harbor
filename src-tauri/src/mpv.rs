@@ -567,31 +567,9 @@ fn fallback_missing_audio_device(mpv: &Mpv) {
     }
 }
 
-fn mpv_header_field(name: &str, value: &str) -> String {
-    // mpv parses this option as a comma-separated string list. An unescaped
-    // Accept-Language comma creates an invalid second HTTP header (HTTP 400).
-    format!("{name}: {value}")
-        .replace('\\', "\\\\")
-        .replace(',', "\\,")
-}
-
-/// The player's HTTP identity for a stream, shared with the thumbnail pipeline.
-pub(crate) fn stream_http_options(
-    headers: &Option<std::collections::HashMap<String, String>>,
-) -> (String, Vec<String>) {
-    let mut user_agent = "VLC/3.0.20 LibVLC/3.0.20".to_string();
-    let mut header_fields: Vec<String> = Vec::new();
-    if let Some(headers) = headers {
-        for (k, v) in headers {
-            if k.eq_ignore_ascii_case("user-agent") {
-                user_agent = v.clone();
-            } else {
-                header_fields.push(mpv_header_field(k, v));
-            }
-        }
-    }
-    (user_agent, header_fields)
-}
+use crate::stream_headers::stream_http_options;
+#[cfg(test)]
+use crate::stream_headers::mpv_header_field;
 
 // The PulseAudio client name is also how song_id identifies our playback on
 // Linux. Flatpak instances can share a sandbox PID, so PID alone cannot
@@ -664,11 +642,6 @@ fn apply_pre_init(
     #[cfg(not(target_os = "linux"))]
     let hdr_to_sdr = args.hdr_to_sdr.unwrap_or(false);
 
-    let rtx = cfg!(windows) && args.rtx_hdr.unwrap_or(false);
-    let rtx_vsr = cfg!(windows) && args.rtx_vsr.unwrap_or(false);
-    // RTX Video HDR and RTX Video Super Resolution both need native D3D11
-    // hardware frames for mpv's d3d11vpp filter.
-    let rtx_video = rtx || rtx_vsr;
     let on_mac_embed = cfg!(target_os = "macos") && embed_hwnd.is_some();
     #[cfg(target_os = "macos")]
     let macos_major = objc2_foundation::NSProcessInfo::processInfo()
@@ -690,10 +663,9 @@ fn apply_pre_init(
         } else {
             set("force-window", "yes");
         }
-    } else if cfg!(windows) {
-        set("hwdec", if rtx_video { "d3d11va" } else { "auto-safe" });
-        set("force-window", "immediate");
     } else {
+        // RTX filters need a D3D11 context, but mpv can upload frames from
+        // other decoders when D3D11VA lacks a profile such as H.264 High 10.
         set("hwdec", "auto-safe");
         set("force-window", "immediate");
     }
@@ -833,7 +805,7 @@ fn apply_pre_init(
         .unwrap_or_default();
     let has_user = |key: &str| all_user_pairs.iter().any(|(k, _)| k.eq_ignore_ascii_case(key));
 
-    if rtx {
+    if cfg!(windows) && args.rtx_hdr.unwrap_or(false) {
         opt("gpu-api", "d3d11");
         if !has_user("target-colorspace-hint") {
             opt("target-colorspace-hint", "yes");
@@ -841,43 +813,37 @@ fn apply_pre_init(
         if !has_user("target-peak") {
             opt("target-peak", "10000");
         }
-    } else if hdr_to_sdr && !has_user("target-trc") && !has_user("target-prim") {
-        if !has_user("tone-mapping") {
-            opt("tone-mapping", "spline");
+    } else {
+        // On Windows mpv chooses the display target. Keep Harbor's mapping
+        // curve available for HDR sources that exceed that target.
+        if (hdr_to_sdr || cfg!(windows)) && !has_user("target-trc") && !has_user("target-prim") {
+            if !has_user("tone-mapping") {
+                opt("tone-mapping", "spline");
+            }
+            if !has_user("gamut-mapping-mode") {
+                opt("gamut-mapping-mode", "perceptual");
+            }
+            opt("hdr-compute-peak", "yes");
+            opt("hdr-contrast-recovery", "0.30");
+            opt("hdr-peak-percentile", "99.995");
+            opt("dither-depth", "auto");
+            if hdr_to_sdr {
+                opt("target-trc", "bt.1886");
+                opt("target-prim", "bt.709");
+            }
         }
-        if !has_user("gamut-mapping-mode") {
-            opt("gamut-mapping-mode", "perceptual");
-        }
-        opt("hdr-compute-peak", "yes");
-        opt("hdr-contrast-recovery", "0.30");
-        opt("hdr-peak-percentile", "99.995");
-        opt("dither-depth", "auto");
-        opt("target-trc", "bt.1886");
-        opt("target-prim", "bt.709");
         #[cfg(any(windows, target_os = "macos"))]
         if !has_user("target-colorspace-hint") {
-            opt("target-colorspace-hint", "yes");
+            let hint = if cfg!(windows) && !hdr_to_sdr {
+                "auto"
+            } else {
+                "yes"
+            };
+            opt("target-colorspace-hint", hint);
         }
-        // VSR still needs the D3D11 backend even while tonemapping HDR to SDR.
         #[cfg(windows)]
-        if rtx_vsr {
+        if (embed_hwnd.is_some() && !hdr_to_sdr) || args.rtx_vsr.unwrap_or(false) {
             opt("gpu-api", "d3d11");
-        }
-    } else {
-        #[cfg(windows)]
-        {
-            if !has_user("target-colorspace-hint") {
-                opt("target-colorspace-hint", "yes");
-            }
-            if embed_hwnd.is_some() || rtx_vsr {
-                opt("gpu-api", "d3d11");
-            }
-        }
-        #[cfg(target_os = "macos")]
-        {
-            if !has_user("target-colorspace-hint") {
-                opt("target-colorspace-hint", "yes");
-            }
         }
     }
 
@@ -1710,8 +1676,6 @@ pub async fn mpv_start(
         want_embed,
         args.mac_edr.unwrap_or(false).then(|| advanced_keys.clone()),
         #[cfg(windows)]
-        hdr_monitor,
-        #[cfg(windows)]
         hdr_script_seen.clone(),
     );
 
@@ -1770,13 +1734,6 @@ pub async fn mpv_start(
     #[cfg(not(windows))]
     let _ = embed_hwnd;
     Ok(())
-}
-
-#[cfg(windows)]
-fn reassert_hdr_colorspace(mpv: &Arc<Mpv>) {
-    let _ = mpv.set_property("target-peak", "10000");
-    std::thread::sleep(Duration::from_millis(60));
-    let _ = mpv.set_property("target-peak", "auto");
 }
 
 /// Whether this session may have turned Windows HDR on: the display was SDR
@@ -2530,7 +2487,6 @@ fn spawn_event_loop(
     embedded: bool,
     // Some(Advanced keys) when macOS EDR is on; EDR leaves those keys alone.
     mac_edr: Option<HashSet<String>>,
-    #[cfg(windows)] hdr_monitor: Option<isize>,
     #[cfg(windows)] hdr_script_seen: Arc<std::sync::atomic::AtomicBool>,
 ) {
     std::thread::spawn(move || {
@@ -2607,15 +2563,11 @@ fn spawn_event_loop(
         }
         #[cfg(windows)]
         let mut last_clock_check = clock_start;
-        #[cfg(windows)]
-        let reassert_gen = Arc::new(std::sync::atomic::AtomicU64::new(0));
         #[cfg(not(windows))]
         let _ = embedded;
         #[cfg(not(target_os = "macos"))]
         let _ = mac_edr;
         let mut error_backoff = EventErrorBackoff::default();
-        #[cfg(windows)]
-        let mut last_hdr_status: Option<String> = None;
         // A throttled time-pos is held, not dropped; a paused seek or frame step sends no later update to replace it.
         let mut pending_timepos: Option<Value> = None;
         loop {
@@ -2893,17 +2845,8 @@ fn spawn_event_loop(
                         resume_observed.update(name, change, std::time::Instant::now());
                         if *name == HDR_STATUS_OBSERVED_PROP.0 {
                             phase.store(7, std::sync::atomic::Ordering::Relaxed);
-                            let status = match change {
-                                PropertyData::Str(value) if !value.is_empty() => Some(*value),
-                                _ => None,
-                            };
-                            if status != last_hdr_status.as_deref() {
-                                last_hdr_status = status.map(str::to_owned);
-                                if let Some(status) = status {
-                                    hdr_script_seen
-                                        .store(true, std::sync::atomic::Ordering::Relaxed);
-                                    let _ = app.emit("hdr-stage://display-status", status);
-                                }
+                            if matches!(change, PropertyData::Str(value) if !value.is_empty()) {
+                                hdr_script_seen.store(true, std::sync::atomic::Ordering::Relaxed);
                             }
                             // Internal observation only, not an mpv frontend event.
                             continue;
@@ -3048,42 +2991,6 @@ fn spawn_event_loop(
                             }
                         }
                     }
-                    #[cfg(windows)]
-                    if embedded {
-                        if let Event::PropertyChange { name, .. } = &event {
-                            if *name == "video-params/gamma" {
-                                let gen = reassert_gen
-                                    .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
-                                    + 1;
-                                let gen_arc = reassert_gen.clone();
-                                let mpv2 = mpv_keepalive.clone();
-                                std::thread::spawn(move || {
-                                    std::thread::sleep(Duration::from_millis(250));
-                                    if gen_arc.load(std::sync::atomic::Ordering::Relaxed) != gen {
-                                        return;
-                                    }
-                                    let gamma = mpv2
-                                        .get_property::<String>("video-params/gamma")
-                                        .unwrap_or_default();
-                                    if gamma != "pq" && gamma != "hlg" {
-                                        return;
-                                    }
-                                    let hdr = hdr_monitor
-                                        .map(|raw| {
-                                            monitor_hdr_active(
-                                                windows::Win32::Graphics::Gdi::HMONITOR(
-                                                    raw as *mut _,
-                                                ),
-                                            )
-                                        })
-                                        .unwrap_or(false);
-                                    if hdr {
-                                        reassert_hdr_colorspace(&mpv2);
-                                    }
-                                });
-                            }
-                        }
-                    }
                     #[cfg(target_os = "macos")]
                     if let Some(advanced_keys) = &mac_edr {
                         if let Event::PropertyChange { name, .. } = &event {
@@ -3142,10 +3049,10 @@ fn spawn_event_loop(
                             error_backoff.consecutive, e
                         );
                     }
-                    if matches!(e, libmpv2::Error::Raw(-13 | -16)) {
+                    if let Some(code) = ended_a_file(&e) {
                         let _ = app.emit(
                             "mpv://event",
-                            json!({ "event": "end-file", "reason": "error" }),
+                            json!({ "event": "end-file", "reason": "error", "code": code }),
                         );
                     }
                     match delay {
@@ -3174,6 +3081,15 @@ fn spawn_event_loop(
     });
 }
 
+/// The library hands over a file that ended with an error as that error alone: it could not be
+/// opened, has no output to play to, holds nothing to play or is no video at all.
+fn ended_a_file(error: &libmpv2::Error) -> Option<i32> {
+    match error {
+        libmpv2::Error::Raw(code @ -17..=-13) => Some(*code),
+        _ => None,
+    }
+}
+
 fn event_to_payload(event: Event) -> Option<Value> {
     match event {
         Event::PropertyChange { name, change, .. } => {
@@ -3198,6 +3114,7 @@ fn event_to_payload(event: Event) -> Option<Value> {
             };
             Some(json!({ "event": "end-file", "reason": reason }))
         }
+        Event::StartFile => Some(json!({ "event": "start-file" })),
         Event::FileLoaded => Some(json!({ "event": "file-loaded" })),
         Event::PlaybackRestart => Some(json!({ "event": "playback-restart" })),
         Event::Seek => Some(json!({ "event": "seek" })),
@@ -3268,20 +3185,7 @@ pub async fn mpv_select_preloaded_tracks(
     .map_err(|e| e.to_string())
 }
 
-const MPV_COMMAND_PREFIXES: &[&str] = &[
-    "no-osd",
-    "osd-bar",
-    "osd-msg",
-    "osd-msg-bar",
-    "osd-auto",
-    "expand-properties",
-    "raw",
-    "repeatable",
-    "nonrepeatable",
-    "nonscalable",
-    "async",
-    "sync",
-];
+use crate::mpv_console::{MPV_COMMAND_PREFIXES, MPV_CONSOLE_PROPERTY_COMMANDS, validate_console_command_argv, value_to_arg, mpv_property_blocked};
 
 fn validate_mpv_command_argv(cmd: &[Value]) -> Result<(String, Vec<String>), String> {
     if cmd.is_empty() {
@@ -3376,77 +3280,6 @@ const MPV_ALLOWED_COMMANDS: &[&str] = &[
     "script-message",
     "script-message-to",
 ];
-
-const MPV_CONSOLE_ALLOWED_COMMANDS: &[&str] = &[
-    "af",
-    "vf",
-    "seek",
-    "stop",
-    "frame-step",
-    "frame-back-step",
-    "ao-reload",
-    "script-reload",
-    "change-list",
-    "show-text",
-    "show-progress",
-    "print-text",
-    "script-binding",
-    "script-message",
-    "script-message-to",
-    "add",
-    "cycle",
-    "cycle-values",
-    "multiply",
-    "set",
-];
-
-const MPV_CONSOLE_PROPERTY_COMMANDS: &[&str] = &[
-    "set",
-    "add",
-    "cycle",
-    "cycle-values",
-    "multiply",
-    "change-list",
-];
-
-fn validate_console_command_argv(cmd: &[Value]) -> Result<Vec<String>, String> {
-    let args: Vec<String> = cmd.iter().map(value_to_arg).collect();
-    if args.is_empty() {
-        return Err("empty command".into());
-    }
-    let mut idx = 0;
-    while idx < args.len() && MPV_COMMAND_PREFIXES.contains(&args[idx].as_str()) {
-        if args[idx] == "async" {
-            return Err("async prefix is not supported in console".into());
-        }
-        idx += 1;
-    }
-    let real_cmd = args
-        .get(idx)
-        .ok_or_else(|| "missing command after prefixes".to_string())?
-        .as_str();
-    if !MPV_CONSOLE_ALLOWED_COMMANDS.contains(&real_cmd) {
-        return Err(format!("console command not allowed: {}", real_cmd));
-    }
-    if MPV_CONSOLE_PROPERTY_COMMANDS.contains(&real_cmd) {
-        let mut prop_idx = idx + 1;
-        if real_cmd == "cycle-values"
-            && args
-                .get(prop_idx)
-                .map(|s| s.trim_matches(|c| c == '"' || c == '\''))
-                == Some("!reverse")
-        {
-            prop_idx += 1;
-        }
-        let prop = args
-            .get(prop_idx)
-            .ok_or_else(|| format!("{} requires a property name", real_cmd))?;
-        if mpv_property_blocked(prop) {
-            return Err(format!("property blocked: {}", prop));
-        }
-    }
-    Ok(args)
-}
 
 #[tauri::command]
 pub async fn mpv_console_command(
@@ -3871,51 +3704,7 @@ pub async fn mpv_write_custom_file(
     Ok(())
 }
 
-fn mpv_property_blocked(name: &str) -> bool {
-    // Fail closed on property expansion expressions (${missing:log-file}) or backslash escapes ("lo\u0067-file")
-    if name.contains('$') || name.contains('\\') {
-        return true;
-    }
-    let n = name.to_ascii_lowercase();
-    let n = n
-        .strip_prefix("options/")
-        .or_else(|| n.strip_prefix("file-local-options/"))
-        .unwrap_or(&n);
-    const BLOCKED: &[&str] = &[
-        "script",
-        "input-",
-        "load-scripts",
-        "ytdl-raw",
-        "screenshot-dir",
-        "screenshot-directory",
-        "screenshot-template",
-        "sub-add",
-        "log-file",
-        "terminal",
-        "vo-image-",
-        "record-file",
-        "dump-cache-file",
-        "ao-pcm-file",
-        "watch-later-directory",
-    ];
-    BLOCKED.iter().any(|b| n.starts_with(b))
-}
 
-fn value_to_arg(v: &Value) -> String {
-    match v {
-        Value::String(s) => s.clone(),
-        Value::Bool(b) => {
-            if *b {
-                "yes".into()
-            } else {
-                "no".into()
-            }
-        }
-        Value::Number(n) => n.to_string(),
-        Value::Null => String::new(),
-        _ => v.to_string(),
-    }
-}
 
 #[tauri::command]
 pub async fn mpv_set_property(
@@ -4272,13 +4061,6 @@ pub fn mpv_export_log(app: AppHandle) -> Result<String, String> {
 pub async fn mpv_force_below(_app: AppHandle) -> Result<(), String> {
     #[cfg(windows)]
     {
-        if MPV_HDR_STAGE.load(std::sync::atomic::Ordering::Relaxed)
-            && _app
-                .get_webview_window(crate::hdr_overlay::HDR_OVERLAY_LABEL)
-                .is_some()
-        {
-            return Ok(());
-        }
         use windows::Win32::Foundation::{HWND, LPARAM};
         use windows::Win32::UI::WindowsAndMessaging::{
             EnumChildWindows, GetClassNameW, SetWindowPos, HWND_BOTTOM, SWP_NOACTIVATE, SWP_NOMOVE,
@@ -4330,20 +4112,6 @@ pub async fn mpv_force_below(_app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-#[tauri::command]
-pub async fn mpv_set_hdr_stage(_app: AppHandle, active: bool) -> Result<(), String> {
-    #[cfg(windows)]
-    {
-        MPV_HDR_STAGE.store(active, std::sync::atomic::Ordering::Relaxed);
-        if let Ok(mut guard) = MPV_POS_LAST_RECT.lock() {
-            *guard = None;
-        }
-    }
-    #[cfg(not(windows))]
-    let _ = active;
-    Ok(())
-}
-
 /// The monitor a session's video lands on. Embedded mpv is a child of "main"; a
 /// separate window goes to the chosen display, or "main"'s when the setting is
 /// Automatic or the monitor is gone.
@@ -4362,37 +4130,6 @@ fn session_target_monitor(
         main()
     } else {
         crate::monitors::resolve_or_default(separate_display).or_else(main)
-    }
-}
-
-/// Whether HDR is turned on for the display a session's video lands on. With no
-/// arguments that is the display of Harbor's own window.
-#[tauri::command]
-pub async fn display_hdr_active(
-    _app: AppHandle,
-    embed: Option<bool>,
-    separate_display: Option<crate::monitors::MonitorInfo>,
-) -> Result<bool, String> {
-    #[cfg(windows)]
-    {
-        let target =
-            session_target_monitor(&_app, embed.unwrap_or(true), separate_display.as_ref())
-                .map(|m| m.hmon.0 as isize);
-        let Some(hmon_raw) = target else {
-            return Ok(false);
-        };
-        // The player asks this every few seconds while "Automatic, match the
-        // display" is chosen, so the DXGI walk stays off the async workers.
-        return Ok(tokio::task::spawn_blocking(move || {
-            monitor_hdr_active(windows::Win32::Graphics::Gdi::HMONITOR(hmon_raw as *mut _))
-        })
-        .await
-        .unwrap_or(false));
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = (embed, separate_display);
-        Ok(false)
     }
 }
 
@@ -5913,9 +5650,6 @@ static MPV_POS_LAST_RECT: std::sync::Mutex<Option<(isize, i32, i32, u32, u32)>> 
     std::sync::Mutex::new(None);
 
 #[cfg(windows)]
-static MPV_HDR_STAGE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-#[cfg(windows)]
 fn set_embedded_mpv_children_visible(app: &AppHandle, visible: bool) -> Result<(), String> {
     use windows::core::BOOL;
     use windows::Win32::Foundation::{HWND, LPARAM};
@@ -5972,16 +5706,12 @@ fn position_embedded_mpv_child(app: &AppHandle, css: MpvGeometry) -> Result<(), 
     use windows::Win32::Graphics::Gdi::{
         RedrawWindow, RDW_ALLCHILDREN, RDW_INVALIDATE, RDW_UPDATENOW,
     };
-    use windows::Win32::UI::Shell::{RemoveWindowSubclass, SetWindowSubclass};
+    use windows::Win32::UI::Shell::SetWindowSubclass;
     use windows::Win32::UI::WindowsAndMessaging::{
         EnumChildWindows, GetClassNameW, GetWindowLongW, GetWindowTextW, SetWindowLongW,
-        SetWindowPos, GWL_EXSTYLE, HWND_BOTTOM, HWND_TOP, SWP_HIDEWINDOW, SWP_NOACTIVATE,
-        SWP_SHOWWINDOW, WS_EX_TRANSPARENT,
+        SetWindowPos, GWL_EXSTYLE, HWND_BOTTOM, SWP_HIDEWINDOW, SWP_NOACTIVATE, SWP_SHOWWINDOW,
+        WS_EX_TRANSPARENT,
     };
-    let hdr_stage = MPV_HDR_STAGE.load(std::sync::atomic::Ordering::Relaxed)
-        && app
-            .get_webview_window(crate::hdr_overlay::HDR_OVERLAY_LABEL)
-            .is_some();
     let window = app
         .get_webview_window("main")
         .ok_or_else(|| "main window missing".to_string())?;
@@ -6100,54 +5830,27 @@ fn position_embedded_mpv_child(app: &AppHandle, css: MpvGeometry) -> Result<(), 
         let first_position = prev_rect.map(|r| r.0) != Some(first);
         let target = HWND(first as *mut _);
         ensure_mpv_size_guard(target);
-        let z = if hdr_stage { HWND_TOP } else { HWND_BOTTOM };
         unsafe {
             if first_position {
                 let cur_ex = GetWindowLongW(target, GWL_EXSTYLE);
-                let want_ex = if hdr_stage {
-                    cur_ex & !(WS_EX_TRANSPARENT.0 as i32)
-                } else {
-                    cur_ex | WS_EX_TRANSPARENT.0 as i32
-                };
+                let want_ex = cur_ex | WS_EX_TRANSPARENT.0 as i32;
                 if cur_ex != want_ex {
                     SetWindowLongW(target, GWL_EXSTYLE, want_ex);
                 }
-                if hdr_stage {
-                    let _ = RemoveWindowSubclass(
-                        target,
-                        Some(mpv_subclass_proc),
-                        HARBOR_MPV_SUBCLASS_ID,
-                    );
-                } else {
-                    let _ = SetWindowSubclass(
-                        target,
-                        Some(mpv_subclass_proc),
-                        HARBOR_MPV_SUBCLASS_ID,
-                        0,
-                    );
-                }
-                let _ = SetWindowPos(
-                    target,
-                    Some(z),
-                    x,
-                    y,
-                    w as i32,
-                    h as i32,
-                    SWP_NOACTIVATE | SWP_SHOWWINDOW,
-                );
-            } else {
-                // mpv can resize its child to the parent during a window resize.
-                // Reapply the requested viewport even if our last request was identical.
-                let _ = SetWindowPos(
-                    target,
-                    Some(z),
-                    x,
-                    y,
-                    w as i32,
-                    h as i32,
-                    SWP_NOACTIVATE | SWP_SHOWWINDOW,
-                );
+                let _ =
+                    SetWindowSubclass(target, Some(mpv_subclass_proc), HARBOR_MPV_SUBCLASS_ID, 0);
             }
+            // mpv can resize its child to the parent during a window resize.
+            // Reapply the requested viewport even if our last request was identical.
+            let _ = SetWindowPos(
+                target,
+                Some(HWND_BOTTOM),
+                x,
+                y,
+                w as i32,
+                h as i32,
+                SWP_NOACTIVATE | SWP_SHOWWINDOW,
+            );
             let _ = RedrawWindow(
                 Some(target),
                 None,
@@ -6355,6 +6058,35 @@ mod geometry_tests {
             let _ = DestroyWindow(parent);
             result.unwrap();
         }
+    }
+}
+
+#[cfg(test)]
+mod event_payload_tests {
+    use super::*;
+
+    #[test]
+    fn the_page_is_told_when_mpv_starts_and_ends_a_file() {
+        assert_eq!(
+            event_to_payload(Event::StartFile),
+            Some(json!({ "event": "start-file" }))
+        );
+        assert_eq!(
+            event_to_payload(Event::EndFile(0)),
+            Some(json!({ "event": "end-file", "reason": "eof" }))
+        );
+    }
+
+    #[test]
+    fn a_link_that_holds_no_video_ends_its_file() {
+        use libmpv2::Error::Raw;
+        assert!([-13, -16, -17]
+            .into_iter()
+            .all(|code| ended_a_file(&Raw(code)) == Some(code)));
+        // A property that is not there yet says nothing about the file.
+        assert!([-8, -10, -12]
+            .into_iter()
+            .all(|code| ended_a_file(&Raw(code)).is_none()));
     }
 }
 

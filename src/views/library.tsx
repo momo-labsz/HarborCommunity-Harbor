@@ -19,7 +19,6 @@ import traktLogo from "@/assets/trakt.svg";
 import anilistLogo from "@/assets/anilist.png";
 import simklLogo from "@/assets/simkl.png";
 import publicmetadbLogo from "@/assets/publicmetadb.svg";
-import letterboxdLogo from "@/assets/addon-logos/letterboxd.png";
 import { MalLogo } from "@/components/icons/mal-logo";
 import { useAnilist } from "@/lib/anilist/provider";
 import { useMal } from "@/lib/mal/provider";
@@ -31,7 +30,7 @@ import { useSettings } from "@/lib/settings";
 import { useContentDrag } from "@/lib/window-drag";
 import { useT } from "@/lib/i18n";
 import { watchlistHas } from "@/lib/watchlist";
-import { useLetterboxd } from "@/lib/stremboxd/provider";
+import { LIBRARY_ACTIVITY } from "./library/activity";
 import { AnilistTab } from "./library/anilist-tab";
 import { HistoryTab } from "./library/history-tab";
 import { LocalTab } from "./library/local-tab";
@@ -53,7 +52,6 @@ import { SimklTab } from "./library/simkl-tab";
 import { PublicMetaDbTab } from "./library/publicmetadb-tab";
 import { TraktTab } from "./library/trakt-tab";
 import { WatchlistTab } from "./library/watchlist-tab";
-import { LetterboxdTab } from "./library/letterboxd-tab";
 import { MediaServersTab } from "./library/media-servers-tab";
 import { TorboxTab } from "./library/torbox-tab";
 import torboxLogo from "@/assets/addon-logos/torbox.png";
@@ -89,7 +87,6 @@ function readSavedTab(): Tab {
       v === "anilist" ||
       v === "simkl" ||
       v === "publicmetadb" ||
-      v === "letterboxd" ||
       v === "mal"
     )
       return v;
@@ -105,7 +102,6 @@ export function LibraryView({ active }: { active: boolean }) {
   const { isConnected: malConnected } = useMal();
   const { isConnected: simklConnected } = useSimkl();
   const { isConnected: pmdbConnected } = usePublicMetaDb();
-  const lb = useLetterboxd();
   const scrollRef = useRef<HTMLElement>(null);
   useScrollMemory("library", scrollRef, active);
   const contentDrag = useContentDrag();
@@ -138,32 +134,12 @@ export function LibraryView({ active }: { active: boolean }) {
   }, [tab, pmdbConnected]);
 
   useEffect(() => {
-    if (tab === "letterboxd" && !lb.isActive) setTab("library");
-  }, [tab, lb.isActive]);
-
-  useEffect(() => {
     if (tab === "mal" && !malConnected) setTab("library");
   }, [tab, malConnected]);
 
   useEffect(() => {
     if (!active) return;
-    const label =
-      tab === "watchlist"
-        ? "Browsing their watchlist"
-        : tab === "history"
-          ? "Browsing their watch history"
-          : tab === "lists"
-            ? "Browsing their lists"
-            : tab === "trakt"
-              ? "Browsing their Trakt library"
-              : tab === "simkl"
-                ? "Browsing their Simkl library"
-                : tab === "letterboxd"
-                  ? "Browsing their Letterboxd library"
-                  : tab === "mal"
-                    ? "Browsing their MyAnimeList library"
-                    : "Browsing their Stremio library";
-    return pushActivityHint({ details: label, state: "Library" });
+    return pushActivityHint({ details: LIBRARY_ACTIVITY[tab], state: "Library" });
   }, [active, tab]);
 
   return (
@@ -184,7 +160,6 @@ export function LibraryView({ active }: { active: boolean }) {
             malConnected={malConnected}
             simklConnected={simklConnected}
             pmdbConnected={pmdbConnected}
-            lbConnected={lb.isActive}
           />
           {tab === "library" && (
             <Profiled id="library.collection">
@@ -204,14 +179,13 @@ export function LibraryView({ active }: { active: boolean }) {
           {tab === "local" && <LocalTab scrollRef={scrollRef} />}
           {tab === "media-servers" && <MediaServersTab scrollRef={scrollRef} />}
           {tab === "torbox" && <TorboxTab />}
-          {tab === "lists" && <MyListsTab />}
-          {tab === "groups" && <MyGroupsTab />}
+          {tab === "lists" && <MyListsTab active={active} />}
+          {tab === "groups" && <MyGroupsTab active={active} />}
           {tab === "favorites" && <FavoritesTab />}
           {tab === "trakt" && traktConnected && <TraktTab />}
           {tab === "anilist" && anilistConnected && <AnilistTab />}
           {tab === "simkl" && simklConnected && <SimklTab />}
           {tab === "publicmetadb" && pmdbConnected && <PublicMetaDbTab />}
-          {tab === "letterboxd" && lb.isActive && <LetterboxdTab />}
           {tab === "mal" && malConnected && <MalTab />}
         </div>
       </LibraryFeaturedProvider>
@@ -243,7 +217,6 @@ function Header({
   malConnected,
   simklConnected,
   pmdbConnected,
-  lbConnected,
 }: {
   active: boolean;
   tab: Tab;
@@ -253,7 +226,6 @@ function Header({
   malConnected: boolean;
   simklConnected: boolean;
   pmdbConnected: boolean;
-  lbConnected: boolean;
 }) {
   const t = useT();
   const { setView } = useView();
@@ -357,21 +329,13 @@ function Header({
         <img src={publicmetadbLogo} alt="" className="h-3.5 w-3.5 rounded-[3px] object-contain" />
       ),
     });
-  if (lbConnected)
-    tabs.push({
-      id: "letterboxd",
-      label: "Letterboxd",
-      icon: (
-        <img src={letterboxdLogo} alt="" className="h-3.5 w-3.5 rounded-[3px] object-contain" />
-      ),
-    });
   const hasHiddenTabs = hasHiddenAvailableTab(
     tabs.map((entry) => entry.id),
     hidden,
   );
   return (
     <header className="flex flex-col gap-5">
-      <div className="flex items-end justify-between gap-6">
+      <div data-library-heading className="flex items-end justify-between gap-6">
         <div className="flex flex-col gap-1.5">
           <span className="text-[11px] font-bold uppercase tracking-[0.28em] text-ink-subtle">
             {t("My library")}
@@ -427,7 +391,7 @@ function Header({
           )}
         </div>
       </div>
-      <div className="flex items-center gap-1 overflow-x-auto border-b border-edge-soft [&>button]:shrink-0">
+      <div data-css-tabs="" className="flex flex-wrap items-center gap-1 border-b border-edge-soft">
         {tabs
           .filter((entry) => isLibraryTabShown(entry.id, hidden, tab))
           .map((entry) => (

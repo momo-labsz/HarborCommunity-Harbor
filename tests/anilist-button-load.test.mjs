@@ -81,6 +81,7 @@ async function harness({
     "lucide-react": { Check: icon, ChevronDown: icon, Lock: icon, Plus: icon, Trash2: icon },
     "@/components/anchored-menu": { AnchoredMenu: () => null },
     "@/components/hover-tooltip": { HoverTooltip: ({ children }) => children },
+    "@/lib/tracker-removal": { confirmTrackerRemoval: async () => true },
     "@/lib/i18n": { useT: () => (key) => key },
     "@/lib/tracker-status-events": {
       useTrackerStatusVersion: () => version,

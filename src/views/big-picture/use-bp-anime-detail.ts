@@ -56,6 +56,8 @@ export type BpAnimeDetail = {
   episodes: KitsuEpisode[];
   showSeason: boolean;
   seasons: PickerItem[];
+  /** Seasons are still being looked up, so their place should be held. */
+  seasonsPending: boolean;
   seasonKey: string;
   onSeason: (key: string) => void;
   orderTypes: TvdbSeasonTypeOption[];
@@ -97,6 +99,8 @@ type Loaded = {
 };
 
 export type BpAnimeDetailOptions = {
+  /** False while the player lies over the page. */
+  pageActive: boolean;
   /**
    * Where the user came from, when that carries a season. Only a season of 2 or
    * more counts, and only as a tiebreak: it outranks the progress-derived
@@ -105,9 +109,9 @@ export type BpAnimeDetailOptions = {
   episodeHint?: { season: number; episode: number };
 };
 
-export function useBpAnimeDetail(meta: Meta | null, opts?: BpAnimeDetailOptions): BpAnimeDetail {
+export function useBpAnimeDetail(meta: Meta | null, opts: BpAnimeDetailOptions): BpAnimeDetail {
   const { settings, update } = useSettings();
-  const hintSeason = opts?.episodeHint?.season ?? 0;
+  const hintSeason = opts.episodeHint?.season ?? 0;
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   const metaRef = useRef(meta);
@@ -327,6 +331,7 @@ export function useBpAnimeDetail(meta: Meta | null, opts?: BpAnimeDetailOptions)
     pmdbWatched,
     simklBySource,
     mwVersion,
+    pageActive: opts.pageActive,
     settings,
   });
 
@@ -360,6 +365,7 @@ export function useBpAnimeDetail(meta: Meta | null, opts?: BpAnimeDetailOptions)
     streamers: loaded?.streamers ?? EMPTY_STREAMERS,
     episodes: shown,
     showSeason,
+    seasonsPending: isAnime && (loading || (tvdb.active && !tvdb.panel?.orderTypes.length)),
     seasons: tvdb.panel?.items ?? order?.items ?? [],
     seasonKey: tvdb.panel?.activeKey ?? order?.activeKey ?? "",
     onSeason: tvdb.panel?.onSelect ?? order?.onSelect ?? NOOP,

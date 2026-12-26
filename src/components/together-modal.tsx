@@ -3,7 +3,9 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { createPortal } from "react-dom";
 import type { Meta } from "@/lib/cinemeta";
 import { useSettings } from "@/lib/settings";
+import { isNuvioProviderActive } from "@/lib/active-profile-id";
 import { useKnobAnim } from "@/lib/knob-anim";
+import { useProfiles } from "@/lib/profiles";
 import { useTogether } from "@/lib/together/provider";
 import { parseInviteParams, emitTogetherInvite } from "@/lib/together/invite";
 import { useSelfIdentity } from "@/lib/together/use-self-identity";
@@ -80,6 +82,7 @@ export function TogetherPopover({
   } = useTogether();
   const { openSettings, openPicker, topKind } = useView();
   const { settings, update } = useSettings();
+  const { activeProfile, updateProfile } = useProfiles();
   const { avatar: selfAvatar, color: selfColor } = useSelfIdentity();
   const t = useT();
   const [joinCode, setJoinCode] = useState("");
@@ -134,7 +137,13 @@ export function TogetherPopover({
   };
 
   const commitName = () => {
-    if (draftName.trim() && draftName.trim() !== displayName) setDisplayName(draftName);
+    const name = draftName.trim();
+    if (!name || name === displayName) return;
+    setDisplayName(name);
+    // ProfileIdentitySync puts the profile's name back, so that is the one to change. It leaves
+    // out children and the profiles of a Nuvio account: there the name counts for the party only.
+    if (activeProfile && !activeProfile.kid && !isNuvioProviderActive())
+      updateProfile(activeProfile.id, { name });
   };
 
   const goToSettings = () => {
@@ -459,9 +468,10 @@ export function TogetherPopover({
             <ChatHistoryToggle />
 
             <button
+              role="switch"
+              aria-checked={settings.togetherShareCursors}
               onClick={() => update({ togetherShareCursors: !settings.togetherShareCursors })}
               className="flex h-10 items-center justify-between gap-2 rounded-lg bg-white/[0.06] px-3 text-[12.5px] text-ink-muted transition-colors hover:bg-white/[0.10] hover:text-ink"
-              aria-pressed={settings.togetherShareCursors}
             >
               <span className="flex items-center gap-2">
                 <MousePointer2 size={13} strokeWidth={1.9} />
@@ -474,7 +484,7 @@ export function TogetherPopover({
                 }`}
               >
                 <span
-                  className={`block h-4 w-4 rounded-full bg-white shadow-sm ${
+                  className={`block h-4 w-4 rounded-full ${settings.togetherShareCursors ? "bg-on-accent" : "bg-white"} shadow-sm ${
                     settings.togetherShareCursors
                       ? "translate-x-4 rtl:-translate-x-4"
                       : "translate-x-0"

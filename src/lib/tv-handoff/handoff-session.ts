@@ -9,6 +9,8 @@ import {
   type HandoffStepId,
 } from "./handoff-protocol";
 
+const PAIRED_TTL_MS = 30 * 60 * 1000;
+
 export type HandoffSessionOptions = {
   ttlMs?: number;
   maxFailedClaims?: number;
@@ -30,6 +32,7 @@ export type HandoffSession = {
   /** Validates without mutating, so a failed apply does not consume the step. */
   checkDeliver(clientId: number, token: string, payload: HandoffPayload): HandoffResult;
   commitDeliver(payload: HandoffPayload): void;
+  finish(clientId: number, token: string): HandoffResult;
   abandon(clientId: number, token: string): HandoffResult;
   /** Socket dropped. Frees the binding so a reload can re-claim with the same code. */
   releaseClient(clientId: number): boolean;
@@ -45,7 +48,8 @@ export function createHandoffSession(
 
   const token = (opts.mintToken ?? mintHandoffToken)();
   const offerId = (opts.mintId ?? mintHandoffId)();
-  const expiresAt = now() + ttlMs;
+  let expiresAt = now() + ttlMs;
+  let claimed = false;
 
   let done: HandoffStepId[] = [...new Set(opts.initialDone ?? [])];
   let pending: HandoffStepId[] = [...new Set(steps)].filter((s) => !done.includes(s));
@@ -85,7 +89,9 @@ export function createHandoffSession(
   return {
     token,
     offerId,
-    expiresAt,
+    get expiresAt() {
+      return expiresAt;
+    },
 
     offer(): HandoffOffer {
       return {
@@ -103,6 +109,12 @@ export function createHandoffSession(
       const g = gate(clientId, given, false);
       if (!g.ok) return g;
       if (bound == null || bound === clientId) {
+        // A late scan still gets a full setup window. Reconnecting the same
+        // link must not keep it alive indefinitely.
+        if (!claimed) {
+          claimed = true;
+          expiresAt = now() + PAIRED_TTL_MS;
+        }
         bound = clientId;
         failed = 0;
         return { ok: true };
@@ -122,6 +134,14 @@ export function createHandoffSession(
       if (done.includes(payload.step)) return;
       pending = pending.filter((s) => s !== payload.step);
       done = [...done, payload.step];
+    },
+
+    finish(clientId, given) {
+      const g = gate(clientId, given, true);
+      if (!g.ok) return g;
+      // Skipped steps are no longer pending, but were never applied.
+      pending = [];
+      return { ok: true };
     },
 
     abandon(clientId, given) {

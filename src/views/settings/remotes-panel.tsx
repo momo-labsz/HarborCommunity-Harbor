@@ -1,10 +1,12 @@
+import { DevicePanel } from "@/components/device-center";
+import { usesAndroidMpv } from "@/lib/platform";
+import { ensureDesktopNotifyPermission } from "@/lib/calendar";
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, RotateCw } from "./icons";
 import { invoke } from "@tauri-apps/api/core";
 import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
 import { WEB_PORT, webUiUrl } from "@/lib/remote/protocol";
-import { useWebRemoteKey } from "@/lib/remote/use-web-remote-key";
 import { ROW_ACTION, ROW_DESC } from "./kit";
 import { Section, ToggleRow } from "./shared";
 import { isTauri } from "./player-panel/internals";
@@ -16,9 +18,9 @@ export function RemotesPanel() {
   const t = useT();
   const { settings, update } = useSettings();
   const [lanIp, setLanIp] = useState<string | null | undefined>(undefined);
+  const [denied, setDenied] = useState(false);
   const [webError, setWebError] = useState(false);
   const [retry, setRetry] = useState(0);
-  const remoteKey = useWebRemoteKey();
   const aliveRef = useRef(true);
 
   const enabled = settings.serveWebUi || settings.remoteControlEnabled;
@@ -61,21 +63,12 @@ export function RemotesPanel() {
   }, [enabled, retry]);
 
   if (!isTauri) {
-    return (
-      <Section title={t("Harbor on other devices")}>
-        <p className={`max-w-[70ch] ${ROW_DESC}`}>
-          {t(
-            "Remotes are served by the desktop app. Open these settings on your computer's Harbor to get the links.",
-          )}
-        </p>
-      </Section>
-    );
+    return <DevicePanel />;
   }
 
-  const key = remoteKey ?? null;
-  const lan = (path: string) => (lanIp ? webUiUrl(lanIp, path, key) : null);
-  const local = (path: string) => webUiUrl("127.0.0.1", path, key);
-  const probed = lanIp !== undefined && remoteKey !== undefined;
+  const lan = (path: string) => (lanIp ? webUiUrl(lanIp, path, null) : null);
+  const local = (path: string) => webUiUrl("127.0.0.1", path, null);
+  const probed = lanIp !== undefined;
 
   const cards: Array<{ kind: DeviceKind; title: string; blurb: string; path: string }> = [
     {
@@ -86,37 +79,42 @@ export function RemotesPanel() {
       ),
       path: "",
     },
-    {
-      kind: "remote",
-      title: t("Phone remote"),
-      blurb: t("Play, pause, seek, volume and casting from the couch."),
-      path: "/remote",
-    },
-    {
-      kind: "reader",
-      title: t("Manga reader remote"),
-      blurb: t("Turn pages, zoom and switch modes while you read on the big screen."),
-      path: "/reader",
-    },
   ];
 
   return (
     <>
+      <DevicePanel showServer={false} />
       <Section
         title={t("Harbor on other devices")}
         subtitle={t(
-          "One switch serves Harbor on your network. Scan a code below with your phone, or open an address on any device on the same Wi-Fi.",
+          "Connect this Harbor with your phone, TV and other computers on the same Wi-Fi.",
         )}
       >
         <ToggleRow
-          label={t("Serve Harbor on your network")}
-          sub={t(
-            "Powers everything on this page: the web app, the phone remote, and the manga reader remote.",
-          )}
-          value={enabled}
-          onChange={(v) => update({ serveWebUi: v, remoteControlEnabled: v })}
+          label={t("Connect with other devices")}
+          sub={t("Pairing, remote control and playing through another device.")}
+          value={settings.remoteControlEnabled}
+          onChange={(remoteControlEnabled) => update({ remoteControlEnabled })}
         />
 
+        {usesAndroidMpv() && (
+          <ToggleRow
+            label={t("Run in the background")}
+            sub={denied ? t("Allow notifications") : t("Remote access, recording and alerts")}
+            value={settings.androidBackground}
+            onChange={async (v) => {
+              const granted = !v || (await ensureDesktopNotifyPermission());
+              setDenied(!granted);
+              if (granted) update({ androidBackground: v });
+            }}
+          />
+        )}
+        <ToggleRow
+          label={t("Harbor in a browser")}
+          sub={t("Lets any device on your Wi-Fi open this Harbor as a web page.")}
+          value={settings.serveWebUi}
+          onChange={(serveWebUi) => update({ serveWebUi })}
+        />
         {webError && (
           <div
             role="status"
@@ -136,14 +134,14 @@ export function RemotesPanel() {
           </div>
         )}
 
-        {!enabled && (
+        {!settings.serveWebUi && (
           <p className={`max-w-[70ch] ${ROW_DESC}`}>
             {t("Flip the switch above and the addresses and scan codes appear here.")}
           </p>
         )}
       </Section>
 
-      {enabled &&
+      {settings.serveWebUi &&
         cards.map((c) => (
           <RemoteCard
             key={c.path}

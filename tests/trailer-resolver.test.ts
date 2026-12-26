@@ -32,6 +32,8 @@ function resolver(
   addonOnly = false,
   editions: any[] = [],
   searchResults?: (query: string) => any[],
+  details: any = {},
+  inspectedTitle = "Krabby Patties Ranked By Size! | SpongeBob",
 ) {
   const calls: string[] = [];
   const mocks: Record<string, any> = {
@@ -43,7 +45,7 @@ function resolver(
         if (command === "inspect_trailer_video")
           return {
             id: args.videoId,
-            title: "Krabby Patties Ranked By Size! | SpongeBob",
+            title: inspectedTitle,
             channel: "SpongeBob SquarePants Official",
           };
         assert.equal(command, "search_trailer_videos");
@@ -64,7 +66,8 @@ function resolver(
       },
     },
     "@/lib/cinemeta": {
-      meta: async () => ({ trailerStreams: addonIds.map((ytId) => ({ ytId })) }),
+      meta: async () =>
+        details && { ...details, trailerStreams: addonIds.map((ytId) => ({ ytId })) },
       narrowMediaType: (v: string) => v,
     },
     "@/lib/metadata-policy": { readMetadataSettings: () => ({ addonOnlyMetadata: addonOnly }) },
@@ -116,6 +119,38 @@ test("addon-only mode does not query built-in TMDB and concurrent searches coale
   assert.deepEqual(await first, [promo]);
   assert.deepEqual(await second, [promo]);
   assert.deepEqual(r.calls, ["search_trailer_videos"]);
+});
+// What a harbor:// link opens: an id and a type, nothing else.
+const linked = { id: fixture.id, type: fixture.type, name: "" };
+test("a title opened by a link is looked up by the name and year of its details", async () => {
+  const r = resolver([], [], false, [], undefined, fixture);
+  const page = { aliases: ["Bob l'éponge"] };
+  assert.deepEqual(await r.resolve(linked, "key", page), [promo]);
+  assert.deepEqual(r.calls, ["tmdb", "search_trailer_videos"]);
+});
+test("the name from the details also vouches for an addon's trailer", async () => {
+  const official = "SpongeBob SquarePants Official Trailer (1999)";
+  const r = resolver([], [clip], false, [], undefined, fixture, official);
+  assert.deepEqual(await r.resolve(linked, "key"), [clip]);
+  assert.deepEqual(r.calls, ["tmdb", "inspect_trailer_video"]);
+});
+test("a title without a name still gets the trailers TMDB lists for it", async () => {
+  const r = resolver([typed], [], false, [], undefined, null);
+  assert.deepEqual(await r.resolve({ ...linked, id: "tmdb:tv:387" }, "key"), [typed.key]);
+  assert.deepEqual(r.calls, ["tmdb"]);
+});
+test("a title that only its page can name is looked up by the name shown there", async () => {
+  const page = { aliases: ["Bob l'éponge", fixture.name], year: "1999" };
+  for (const details of [null, { name: "" }]) {
+    const r = resolver([], [], false, [], undefined, details);
+    assert.deepEqual(await r.resolve({ ...linked, id: "tmdb:tv:387" }, "key", page), [promo]);
+    assert.deepEqual(r.calls, ["tmdb", "search_trailer_videos"]);
+  }
+});
+test("a title that nobody can name starts no search", async () => {
+  const r = resolver([], [], false, [], () => [], null);
+  assert.deepEqual(await r.resolve(linked, "key"), []);
+  assert.deepEqual(r.calls, ["tmdb"]);
 });
 test("an excluded clip cannot leak back through another source", async () => {
   const r = resolver([], [clip]);

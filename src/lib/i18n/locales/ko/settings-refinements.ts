@@ -1,4 +1,10 @@
 const settingsRefinements: Record<string, string> = {
+  "Answer three questions to turn off the adult content filter.":
+    "성인 콘텐츠 필터를 끄려면 세 가지 질문에 답하세요.",
+  "Hides adult content and prevents adult addons and plugins from running. On by default.":
+    "성인 콘텐츠를 숨기고 성인용 애드온과 플러그인의 실행을 차단합니다. 기본적으로 켜져 있습니다.",
+  "Turn off Hide adult content in Settings to install this addon.":
+    "이 애드온을 설치하려면 설정에서 ‘성인 콘텐츠 숨기기’를 끄세요.",
   "Lock controls": "컨트롤 잠금",
   "Change these in Settings.": "설정에서 변경할 수 있습니다.",
   "Hide shortcut in tooltip": "툴팁에서 단축키 숨기기",
@@ -93,7 +99,6 @@ const settingsRefinements: Record<string, string> = {
   "Browse pages": "페이지 탐색",
   "Browse your anime lists in Harbor and update your episode progress as you watch. Sign in to AniList to connect.":
     "Harbor에서 애니메이션 목록을 탐색하고 시청하면서 에피소드 진행 상황을 업데이트합니다. 연결하려면 AniList에 로그인하세요.",
-  "Browser details": "브라우저 세부 정보",
   "Build a named filter once, then apply it in the source picker to trim a noisy stream list down to exactly what you want.":
     "이름을 지정한 필터를 한 번 만들고 소스 선택기에 적용하여 복잡한 스트림 목록을 원하는 결과로 좁히세요.",
   "Buster Keaton sets off to recover his stolen locomotive.":
@@ -442,8 +447,8 @@ const settingsRefinements: Record<string, string> = {
   "Play a trailer in the featured area after a short pause.":
     "잠시 후 추천 영역에서 예고편을 재생합니다.",
   "Play preview": "미리보기 재생",
-  "Playback and navigation preferences stay as they are.":
-    "재생 및 탐색 환경설정은 그대로 유지됩니다.",
+  "settings.hotkeys.resetEffects":
+    "단축키가 기본값으로 돌아갑니다. 도구 설명이 켜져 있으면 숨긴 단축키가 다시 표시됩니다.",
   "Playback buffering": "재생 버퍼링",
   "Playback controls": "재생 컨트롤",
   "Please check the details you entered and try again.": "입력한 정보를 확인한 후 다시 시도하세요.",
@@ -695,6 +700,9 @@ const settingsRefinements: Record<string, string> = {
   "Unknown sizes still match. Leave blank or enter 0 for any.":
     "크기를 알 수 없는 스트림도 일치합니다. 제한하지 않으려면 비워 두거나 0을 입력하세요.",
   "Unrecognized file.": "인식할 수 없는 파일입니다.",
+  "Translate missing text": "번역이 없는 텍스트 번역",
+  "When TMDB has no translation, machine-translate titles and descriptions into the language above. Harbor sends that text to your AI Search provider, or to Google Translate without a key.":
+    "TMDB에 번역이 없으면 제목과 설명을 위에서 선택한 언어로 기계 번역합니다. Harbor는 해당 텍스트를 AI 검색 제공업체로 보내며, 키가 없으면 Google 번역으로 보냅니다.",
   "Untranslated text stays in English. Choose a language, then select Apply and reload.":
     "번역되지 않은 텍스트는 영어로 표시됩니다. 언어를 선택한 다음 적용 및 새로고침을 선택하세요.",
   "Unwatched episodes": "미시청 에피소드",
@@ -756,8 +764,7 @@ const settingsRefinements: Record<string, string> = {
   "Your session expired. Sign in again.": "세션이 만료되었습니다. 다시 로그인하세요.",
   "Your sign-in, the services that track what you watch, and your relay.":
     "로그인, 시청 기록 서비스, 릴레이 설정입니다.",
-  "Your {n} custom shortcuts will return to their defaults.":
-    "사용자 지정 단축키 {n}개가 기본값으로 돌아갑니다.",
+  "settings.hotkeys.resetCounts": "사용자 지정 단축키 {bindings}개 · 숨긴 단축키 안내 {hints}개",
   code: "코드",
   "each poster": "각 포스터",
   "on hover": "마우스를 올리면",
@@ -834,6 +841,12 @@ const settingsRefinements: Record<string, string> = {
   "These computers paired with this Harbor and can send it titles with Play on.":
     "이 컴퓨터들은 이 Harbor와 페어링되어 Play on으로 작품을 보낼 수 있습니다.",
   "No computer has paired with this Harbor yet.": "아직 이 Harbor와 페어링한 컴퓨터가 없습니다.",
+  "Review theme script": "테마 스크립트 검토",
+  "{name} includes JavaScript.": "{name}에 JavaScript가 포함되어 있습니다.",
+  "Import with script off": "스크립트를 끄고 가져오기",
+  "Import and run script": "가져와서 스크립트 실행",
+  "Harbor blocked this script because the theme contains unsafe code.":
+    "테마에 안전하지 않은 코드가 포함되어 있어 Harbor가 이 스크립트를 차단했습니다.",
   "This theme's script is turned off": "이 테마의 스크립트가 꺼져 있습니다",
   "This theme's script is running": "이 테마의 스크립트가 실행 중입니다",
   "Theme scripts get full access to Harbor and your files. Only run a script from a theme you trust.":
@@ -883,8 +896,8 @@ const settingsRefinements: Record<string, string> = {
   "Open Harbor's error page with a sample error, to check how it looks.":
     "예시 오류로 Harbor 오류 페이지를 열어 모양을 확인합니다.",
   "Jump through video 0-9": "영상 이동 0-9",
-  "Press 0-9 to jump to that tenth of the video (0 is the start, 5 the middle). When changing it, press any digit with the modifier you want, or Delete to turn it off.":
-    "0-9를 누르면 영상의 해당 10분의 1 지점으로 이동합니다(0은 처음, 5는 중간). 바꾸려면 원하는 보조 키와 아무 숫자를 누르고, 끄려면 Delete를 누르세요.",
+  "Press 0-9 to jump to that tenth of the video (0 is the start, 5 the middle). When changing it, press any digit with the modifier you want.":
+    "0-9를 누르면 영상의 해당 10분의 1 지점으로 이동합니다(0은 처음, 5는 중간). 바꾸려면 원하는 보조 키와 아무 숫자를 누르세요.",
   "Write a chat message": "채팅 메시지 쓰기",
   "Open the watch-party chat box (in a Together room).":
     "함께 보기 채팅 상자를 엽니다(Together 방에서).",

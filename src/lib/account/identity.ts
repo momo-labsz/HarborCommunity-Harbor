@@ -57,6 +57,32 @@ export async function setAccountPassword(password: string): Promise<void> {
   applyServerUser(d.user);
 }
 
+export async function signInWithHandoff(token: string, refresh: string | null): Promise<void> {
+  if (!token) throw new Error("Missing Harbor session");
+  const isCurrent = captureSessionScope();
+  const controller = new AbortController();
+  // Finish before the handoff host reports its 20-second timeout.
+  const timer = setTimeout(() => controller.abort(), 15_000);
+  try {
+    const { user } = await getJson<{ user: RawUser }>("/identity/api/me", {
+      bearer: token,
+      signal: controller.signal,
+    });
+    if (!isCurrent() || controller.signal.aborted) throw new Error("Account changed");
+    if (
+      typeof user?.id !== "string" ||
+      !user.id.trim() ||
+      typeof user.username !== "string" ||
+      !user.username.trim()
+    ) {
+      throw new Error("Invalid Harbor account response");
+    }
+    applyAuthResult({ token, refresh, user });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function fetchMe(): Promise<void> {
   const d = await getJson<{ user: RawUser }>("/identity/api/me", { bearer: true }).catch(
     () => null,

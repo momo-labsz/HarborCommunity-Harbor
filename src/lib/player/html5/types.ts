@@ -8,6 +8,11 @@ export type SubTrack = {
   lang?: string;
   title?: string;
   external: boolean;
+  embeddedIndex?: number;
+  bitmap?: boolean;
+  codec?: string;
+  ass?: string;
+  alignment?: { offset: number; ratio: number; audioIndex?: number | null };
   cues: SubCue[] | null;
   loading: boolean;
   loadingPromise?: Promise<boolean>;

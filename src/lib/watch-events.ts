@@ -1,7 +1,7 @@
 import { activeProfileIsPrimary, activeScopedProfileId } from "./active-profile-id";
 import { getRefractKey, refractEnabled } from "./refract/client";
 import type { RefractHint } from "./refract/sync";
-import { durableSetItem, syncDurableStore } from "./durable-store";
+import { durableRemoveItem, durableSetItem, syncDurableStore } from "./durable-store";
 
 const KEY_PREFIX = "harbor.watchevents.v1.";
 const LEGACY_KEY = "harbor.watchevents.v1";
@@ -67,7 +67,7 @@ function migrateLegacy(): void {
     if (!pid) return;
     const perKey = KEY_PREFIX + pid;
     if (!localStorage.getItem(perKey)) localStorage.setItem(perKey, legacy);
-    localStorage.removeItem(LEGACY_KEY);
+    durableRemoveItem(LEGACY_KEY);
     syncDurableStore();
   } catch {
     /* noop */
@@ -118,7 +118,7 @@ export function recordWatchEvent(e: WatchEvent, refract?: RefractHint): void {
   } catch {
     return;
   }
-  subs.forEach((fn) => fn());
+  tell();
   if (refract) recordRefractWatch(e, refract);
 }
 
@@ -127,4 +127,13 @@ export function subscribeWatchEvents(fn: () => void): () => void {
   return () => {
     subs.delete(fn);
   };
+}
+
+function tell(): void {
+  subs.forEach((fn) => fn());
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("harbor:profiles-updated", tell);
+  window.addEventListener("harbor:watched-changed", tell);
 }

@@ -1,18 +1,20 @@
 import type { ReactNode } from "react";
-import { HOTKEY_OFF, effectiveBinding, formatHotkeyBinding, type HotkeyId } from "@/lib/hotkeys";
+import {
+  effectiveBinding,
+  formatHotkeyBinding,
+  isBindingSet,
+  showsHotkeyInTooltip,
+  type HotkeyId,
+} from "@/lib/hotkeys";
+import { isMobilePhoneLayout } from "@/lib/platform";
 import { useSettings } from "@/lib/settings";
 
 function useHotkeyCombos(ids: HotkeyId[], omitHiddenTooltips = false): string[] {
   const { settings } = useSettings();
   return ids.flatMap((id) => {
-    if (
-      omitHiddenTooltips &&
-      (!settings.playerHotkeyTooltipsEnabled || settings.playerHotkeyTooltipHidden?.includes(id))
-    ) {
-      return [];
-    }
+    if (omitHiddenTooltips && !showsHotkeyInTooltip(settings, id)) return [];
     const binding = effectiveBinding(id, settings.hotkeys ?? {});
-    return binding && binding !== HOTKEY_OFF ? [formatHotkeyBinding(id, binding)] : [];
+    return isBindingSet(binding) ? [formatHotkeyBinding(id, binding)] : [];
   });
 }
 
@@ -26,8 +28,9 @@ export function KeyChips({
   keys?: string[];
   tone?: "menu" | "tip";
 }) {
-  const combos = [...useHotkeyCombos(ids), ...keys];
-  if (!combos.length) return null;
+  // A tip is a tooltip, so its keys follow the tooltip settings; menu chips always show.
+  const combos = [...useHotkeyCombos(ids, tone === "tip"), ...keys];
+  if (!combos.length || isMobilePhoneLayout()) return null;
   const chip =
     tone === "tip"
       ? "border-white/15 bg-white/10 text-white/90"

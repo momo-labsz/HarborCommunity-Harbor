@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { hookHarness, flushPromises } from "./helpers/hook-harness.ts";
 import { test } from "node:test";
 import {
   createAnimeCatalogClient,
@@ -268,4 +269,40 @@ test("AniList recognizes actual invalid-token responses without logging out on o
   );
   assert.equal(new AnilistApiError(429, "Too many requests").isAuthenticationError, false);
   assert.equal(new AnilistApiError(500, "Invalid token").isAuthenticationError, false);
+});
+
+test("fresh AniList rows stay settled on mount and reactivation, stale rows still retry", async () => {
+  let time = 0;
+  let calls = 0;
+  const cache = createBrowseCache(
+    async () => {
+      if (++calls === 2) throw new Error("offline");
+      return [meta];
+    },
+    () => time,
+  );
+  const cards = await cache.load("top");
+  const h = hookHarness("src/lib/use-anilist-top.ts", "useAnilistBrowseState", {
+    "@/lib/anilist/browse": {},
+    "@/lib/anilist/browse-cache": { createBrowseCache: () => cache },
+  });
+  assert.equal(h.render("top").loading, false);
+  h.render("top", false);
+  h.render("top");
+  assert.equal(h.render("top").loading, false);
+  assert.equal(calls, 1);
+  h.render("top", false);
+  time = 300_001;
+  h.render("top");
+  assert.equal(h.render("top").loading, true);
+  await flushPromises();
+  const failed = h.render("top");
+  assert.equal(failed.error, true);
+  assert.equal(failed.metas, cards);
+  failed.retry();
+  h.render("top");
+  await flushPromises();
+  assert.equal(h.render("top").error, false);
+  assert.equal(calls, 3);
+  h.unmount();
 });

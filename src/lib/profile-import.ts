@@ -1,4 +1,4 @@
-import { syncDurableStore } from "@/lib/durable-store";
+import { durableSetItem, syncDurableStore } from "@/lib/durable-store";
 import {
   MIRROR_KEY,
   SHARED_KEY,
@@ -45,6 +45,7 @@ const DOMAIN_PREFIXES: Record<Exclude<ImportDomain, "settings" | "addons">, read
     "harbor.localcw.v1.",
     "harbor.playback-history.v1.",
     "harbor.localcw.private.v1.",
+    "harbor.resume.v1.",
     "harbor.resume.private.v1.",
     "harbor.cw.dismissed.private.v1.",
   ],
@@ -99,7 +100,7 @@ function unionKeyedArray(srcKey: string, dstKey: string, keyOf: KeyOf): void {
   const map = new Map<string, unknown>();
   for (const e of readKeyedArray(dstKey, keyOf)) if (!map.has(e.key)) map.set(e.key, e.raw);
   for (const e of readKeyedArray(srcKey, keyOf)) if (!map.has(e.key)) map.set(e.key, e.raw);
-  localStorage.setItem(dstKey, JSON.stringify(Array.from(map.values())));
+  durableSetItem(dstKey, JSON.stringify(Array.from(map.values())));
 }
 
 export type DomainOverlap = {
@@ -295,7 +296,7 @@ export function importDomains(
         for (const prefix of DOMAIN_PREFIXES[domain]) {
           if (choice === "replace") {
             const raw = localStorage.getItem(prefix + fromProfileId);
-            if (raw != null) localStorage.setItem(prefix + toProfileId, raw);
+            if (raw != null) durableSetItem(prefix + toProfileId, raw);
           } else {
             unionKeyedArray(prefix + fromProfileId, prefix + toProfileId, keyOf);
           }
@@ -305,7 +306,7 @@ export function importDomains(
 
       for (const prefix of DOMAIN_PREFIXES[domain]) {
         const raw = localStorage.getItem(prefix + fromProfileId);
-        if (raw != null) localStorage.setItem(prefix + toProfileId, raw);
+        if (raw != null) durableSetItem(prefix + toProfileId, raw);
       }
     }
   } catch (e) {
@@ -326,7 +327,7 @@ function applyAddons(
 
   if (choice === "replace") {
     const keptRaw = picked.map((e) => e.raw);
-    localStorage.setItem(INSTALLED_PREFIX + toProfileId, JSON.stringify(keptRaw));
+    durableSetItem(INSTALLED_PREFIX + toProfileId, JSON.stringify(keptRaw));
     const idToUrl = new Map<string, string>();
     for (const e of sourceEntries) {
       const o = e.raw as { id?: unknown };
@@ -340,7 +341,7 @@ function applyAddons(
   const map = new Map<string, unknown>();
   for (const e of targetEntries) if (!map.has(e.key)) map.set(e.key, e.raw);
   for (const e of picked) if (!map.has(e.key)) map.set(e.key, e.raw);
-  localStorage.setItem(INSTALLED_PREFIX + toProfileId, JSON.stringify(Array.from(map.values())));
+  durableSetItem(INSTALLED_PREFIX + toProfileId, JSON.stringify(Array.from(map.values())));
   const targetIdToUrl = new Map<string, string>();
   for (const e of targetEntries) {
     const o = e.raw as { id?: unknown };
@@ -367,10 +368,7 @@ function applyAddons(
       if (subset && !subset.has(key)) continue;
       if (!disabledMap.has(key)) disabledMap.set(key, entry);
     }
-    localStorage.setItem(
-      DISABLED_PREFIX + toProfileId,
-      JSON.stringify(Array.from(disabledMap.values())),
-    );
+    durableSetItem(DISABLED_PREFIX + toProfileId, JSON.stringify(Array.from(disabledMap.values())));
   }
 }
 
@@ -396,5 +394,5 @@ function replaceDisabled(
     const key = disabledKey(entry, idToUrl);
     return key != null && picked.some((e) => e.key === key);
   });
-  localStorage.setItem(DISABLED_PREFIX + toProfileId, JSON.stringify(keptDisabled));
+  durableSetItem(DISABLED_PREFIX + toProfileId, JSON.stringify(keptDisabled));
 }

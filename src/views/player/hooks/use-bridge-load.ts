@@ -2,6 +2,7 @@ import { markPlaybackTrace } from "@/lib/perf/playback-trace";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { PlayerBridge } from "@/lib/player/bridge";
 import { cloudWriteId } from "@/lib/stremio";
+import { getPlaybackPosition, subscribePlaybackClock } from "@/lib/player/playback-clock";
 import { prefetchResumeStart, resolveStartMs } from "@/lib/player/resume-start";
 import type { PlayerSrc } from "@/lib/view";
 import { videoIdFor } from "./use-stremio-sync";
@@ -15,6 +16,9 @@ import { initialTrackSelector } from "@/lib/player/track-preferences";
 import { isAnimePlayback, watchedThreshold } from "@/lib/watched-threshold";
 
 const RESUME_PROMPT_MIN_SEC = 30;
+
+/** Where each opening was last seen: a place handed over is only where its first load starts. */
+const lastPlace = new WeakMap<PlayerSrc, number>();
 
 export function useBridgeLoad(params: {
   bridgeRef: RefObject<PlayerBridge | null>;
@@ -63,8 +67,22 @@ export function useBridgeLoad(params: {
   const [initialSeek, setInitialSeek] = useState(false);
   const [readyLoadKey, setReadyLoadKey] = useState<string | null>(null);
   const ackRef = useRef<((action: "resume" | "start-over") => void) | null>(null);
+  const srcRef = useRef(src);
+  srcRef.current = src;
   const sourceIdentity = playerLoadIdentity(src, transcodedUrl ?? src.url, season, episode);
   const sourceKey = `${bridgeKey}|${sourceIdentity}`;
+
+  const sourceKeyRef = useRef(sourceKey);
+  sourceKeyRef.current = sourceKey;
+  useEffect(
+    () =>
+      subscribePlaybackClock(() => {
+        const sec = getPlaybackPosition();
+        if (sec > 0 && lastLoadedUrlRef.current === sourceKeyRef.current)
+          lastPlace.set(srcRef.current, sec * 1000);
+      }),
+    [],
+  );
 
   useEffect(() => {
     const sessionId = src.proxySessionId;
@@ -156,7 +174,8 @@ export function useBridgeLoad(params: {
         return;
       }
       if (!isCurrent()) return;
-      const startMs = src.startPositionMs ?? resolved.ms;
+      const startMs =
+        src.startPositionMs == null ? resolved.ms : (lastPlace.get(src) ?? src.startPositionMs);
       const runtimeMin = src.episode?.runtime ?? null;
       const durationMs = runtimeMin && runtimeMin > 0 ? runtimeMin * 60_000 : 0;
       const finishedNearEnd =

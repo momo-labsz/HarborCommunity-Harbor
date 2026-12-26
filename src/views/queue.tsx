@@ -1,3 +1,4 @@
+import { TitleLogo } from "@/components/title-logo";
 import { NavChevron } from "@/components/nav-arrow";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FeedHero } from "@/components/feed-hero";
@@ -386,12 +387,12 @@ function QueueCardTitle({ meta }: { meta: Meta }) {
   const [failed, setFailed] = useState(false);
   if (logo && !failed) {
     return (
-      <img
+      <TitleLogo
         src={logo}
         alt={meta.name}
         draggable={false}
         onError={() => setFailed(true)}
-        className="pointer-events-none absolute bottom-2 start-2.5 end-2.5 max-h-[38px] w-auto max-w-[82%] object-contain object-left-bottom drop-shadow-[0_2px_6px_rgba(0,0,0,0.8)]"
+        className="pointer-events-none absolute bottom-2 start-2.5 end-2.5 max-h-[38px] w-auto max-w-[82%] object-contain object-left-bottom rtl:object-right-bottom drop-shadow-[0_2px_6px_rgba(0,0,0,0.8)]"
       />
     );
   }

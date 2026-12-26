@@ -13,6 +13,9 @@ type Args = {
   manga: { id: string; title: string; cover?: string };
   chapter: MangaChapter;
   label: string;
+  chapterName?: string;
+  visiblePageStart?: number;
+  visiblePageEnd?: number;
   total: number;
   currentPage: number;
   index: number;
@@ -36,6 +39,9 @@ export function useReaderProgress(a: Args): (page: number, lastVisiblePage?: num
     manga,
     chapter,
     label,
+    chapterName,
+    visiblePageStart,
+    visiblePageEnd,
     total,
     currentPage,
     index,
@@ -71,6 +77,10 @@ export function useReaderProgress(a: Args): (page: number, lastVisiblePage?: num
   };
   const idsRef = useRef({ mangaId: manga.id, chapterId: chapter.id });
   idsRef.current = { mangaId: manga.id, chapterId: chapter.id };
+
+  const waiting = useRef<{ pid: string; write: () => void } | null>(null);
+  // Whose reading it is, and the place at which the chapter came to them from somebody else.
+  const reading = useRef<{ pid: string; from: string | null }>({ pid, from: null });
 
   const isCompleteNow = (page?: number, lastVisiblePage?: number) => {
     const s = liveRef.current;
@@ -129,7 +139,9 @@ export function useReaderProgress(a: Args): (page: number, lastVisiblePage?: num
       cover: manga.cover,
       chapter: chapter.chapter,
       chapterLabel: label,
-      page: Math.min(currentPage + 1, total),
+      chapterName,
+      page: Math.min(visiblePageStart ?? currentPage + 1, total),
+      pageEnd: visiblePageEnd != null ? Math.min(visiblePageEnd, total) : undefined,
       totalPages: total,
     });
   }, [
@@ -144,10 +156,20 @@ export function useReaderProgress(a: Args): (page: number, lastVisiblePage?: num
     chapter.id,
     chapter.chapter,
     label,
+    chapterName,
+    visiblePageStart,
+    visiblePageEnd,
     disabled,
   ]);
 
   useEffect(() => {
+    // A page is written down a moment after it is turned. The last one still counts for who read it.
+    if (waiting.current && waiting.current.pid !== pid) waiting.current.write();
+    waiting.current = null;
+    const place = `${chapter.id}|${currentPage}|${readingPosition?.page}|${readingPosition?.fraction}`;
+    if (reading.current.pid !== pid) reading.current = { pid, from: place };
+    if (reading.current.from === place) return;
+    reading.current.from = null;
     if (
       blockedRef.current() ||
       book ||
@@ -166,10 +188,13 @@ export function useReaderProgress(a: Args): (page: number, lastVisiblePage?: num
       cover: manga.cover,
       chapter: chapter.chapter,
       chapterLabel: label,
-      page: Math.min(currentPage + 1, total),
+      chapterName,
+      page: Math.min(visiblePageStart ?? currentPage + 1, total),
+      pageEnd: visiblePageEnd != null ? Math.min(visiblePageEnd, total) : undefined,
       totalPages: total,
     });
-    const t = window.setTimeout(() => {
+    const write = () => {
+      waiting.current = null;
       if (
         blockedRef.current() ||
         idsRef.current.mangaId !== manga.id ||
@@ -198,7 +223,9 @@ export function useReaderProgress(a: Args): (page: number, lastVisiblePage?: num
         fraction: anchor?.fraction,
         updatedAt: Date.now(),
       });
-    }, 700);
+    };
+    waiting.current = { pid, write };
+    const t = window.setTimeout(write, 700);
     return () => window.clearTimeout(t);
   }, [
     currentPage,
@@ -215,6 +242,9 @@ export function useReaderProgress(a: Args): (page: number, lastVisiblePage?: num
     chapter.id,
     chapter.chapter,
     label,
+    chapterName,
+    visiblePageStart,
+    visiblePageEnd,
     settled,
     scrollRef,
     disabled,
@@ -242,7 +272,9 @@ export function useReaderProgress(a: Args): (page: number, lastVisiblePage?: num
       cover: manga.cover,
       chapter: chapter.chapter,
       chapterLabel: label,
-      page,
+      chapterName,
+      page: Math.min(visiblePageStart ?? page, total),
+      pageEnd: visiblePageEnd != null ? Math.min(visiblePageEnd, total) : undefined,
       totalPages: total,
     });
     if (justCompleted || completedStateRef.current) return;

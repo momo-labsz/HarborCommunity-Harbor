@@ -5,6 +5,7 @@ import { useT } from "@/lib/i18n";
 import { effectiveBinding, eventToBinding } from "@/lib/hotkeys";
 import { useSettings } from "@/lib/settings";
 import "./game-detail-media.css";
+import { isPageVisible, onPageVisibleChange } from "@/lib/visibility";
 
 const VOLUME_KEY = "harbor.games.trailer-volume.v1";
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
@@ -137,7 +138,7 @@ export function GameTrailer({
       if (wasPastTop && !away) setManualPlay(false);
       wasPastTop = away;
       setPastTop(away);
-      const show = inView && !document.hidden;
+      const show = inView && isPageVisible();
       setVisible(show);
       if (show) setSeen(true);
     };
@@ -154,11 +155,11 @@ export function GameTrailer({
     update();
     const scrollTarget = scroller ?? document;
     scrollTarget.addEventListener("scroll", update, { passive: true });
-    document.addEventListener("visibilitychange", update);
+    const stopPageVisible = onPageVisibleChange(update);
     return () => {
       observer.disconnect();
       scrollTarget.removeEventListener("scroll", update);
-      document.removeEventListener("visibilitychange", update);
+      stopPageVisible();
     };
   }, []);
   useEffect(() => {

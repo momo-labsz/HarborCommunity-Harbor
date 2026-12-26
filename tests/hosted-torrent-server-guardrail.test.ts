@@ -13,7 +13,7 @@ const resolveSource = readFileSync(
   "utf8",
 );
 const GUARD = "isHostedTorrentServerUrl(stream.url)";
-const URL_BRANCH = 'if (stream.url && stream.url !== "#")';
+const URL_BRANCH = 'if (stream.url && stream.url !== "#"';
 
 test("a torrent url pointed at a hosted streaming server is recognised", () => {
   assert.equal(isHostedTorrentServerUrl(`https://streaming.strem.io/${HASH}/0`), true);

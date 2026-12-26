@@ -1,6 +1,8 @@
 const GLIDE = "harbor-modern-glide";
 /** More rows than this moving at once would be a shake and no longer a glide. */
 const MOST_ROWS = 80;
+/** A row from farther away than this flies past the others; it is simply there instead. */
+const NEAR_PX = 320;
 
 export type RowPlaces = ReadonlyMap<Element, number>;
 
@@ -29,7 +31,7 @@ export function glideFrom(before: RowPlaces, area: Element) {
   for (const row of area.children) {
     const was = before.get(row);
     const way = was === undefined ? 0 : was - place(row);
-    if (Math.abs(way) >= 1) moves.push({ row, way });
+    if (Math.abs(way) >= 1 && Math.abs(way) <= NEAR_PX) moves.push({ row, way });
   }
   if (moves.length > MOST_ROWS) return;
   for (const { row, way } of moves) {

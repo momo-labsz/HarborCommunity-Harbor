@@ -36,7 +36,8 @@ function harness(position: { at: number }, settings: Record<string, unknown>) {
     {
       "react/jsx-runtime": { jsx: (_type: any, props: any) => props },
       "@/lib/player/playback-clock": {
-        usePlaybackPosition: () => position.at,
+        usePlaybackSample: (_active: boolean, select: (pos: number) => number | null) =>
+          select(position.at),
         getPlaybackPosition: () => position.at,
       },
       "@/components/player/skip-pill": { SkipPill() {} },

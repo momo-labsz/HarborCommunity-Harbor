@@ -383,6 +383,7 @@ export function DmLauncher({ playing: playerPlaying = false }: { playing?: boole
             aria-hidden={idle || undefined}
             inert={idle || undefined}
             aria-label={t("Messages")}
+            data-social-panel="messages"
             className="animate-panel-in fixed end-3 z-[220] flex flex-col overflow-hidden rounded-md bg-surface shadow-[0_18px_50px_-14px_rgba(0,0,0,0.65)] ring-1 ring-edge-soft"
             style={{
               display: idle ? "none" : undefined,

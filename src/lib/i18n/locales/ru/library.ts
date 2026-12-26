@@ -5,7 +5,6 @@ const library: Record<string, string> = {
     "Список просмотра – то, что сохранено на потом. История – всё просмотренное. Локальные – файлы на вашем компьютере.",
   "Watchlist only": "Только список просмотра",
   "Watchlist shows only saved titles": "В списке просмотра только сохранённое",
-  "In Watchlist": "В списке просмотра",
   "Add to Watchlist": "Добавить в список просмотра",
   "Add to favorites": "Добавить в избранное",
   "Remove from favorites": "Убрать из избранного",

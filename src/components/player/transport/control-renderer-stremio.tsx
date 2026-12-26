@@ -1,3 +1,4 @@
+import { PictureButton } from "@/components/device-center";
 import {
   Camera,
   ChevronLeft,
@@ -240,7 +241,6 @@ export function RenderedStremioControl({
               <span className="flex min-w-0 items-center gap-2 truncate">
                 {ctx.titleLogo ? (
                   <TitleWordmark
-                    key={ctx.titleLogo}
                     src={ctx.titleLogo}
                     alt={ctx.title}
                     maxHeight={32}
@@ -278,7 +278,6 @@ export function RenderedStremioControl({
         <div className="pointer-events-none min-w-0 truncate text-white/90">
           {ctx.titleLogo ? (
             <TitleWordmark
-              key={ctx.titleLogo}
               src={ctx.titleLogo}
               alt={ctx.title}
               maxHeight={32}
@@ -367,6 +366,8 @@ export function RenderedStremioControl({
     case "volume":
       return (
         <StremioVolume
+          onOpenChange={ctx.setExtraMenuOpen}
+          active={ctx.active}
           snap={ctx.snap}
           onMute={ctx.onMute}
           onVolume={ctx.onVolume}
@@ -471,7 +472,9 @@ export function RenderedStremioControl({
         />
       );
     case "shader-menu":
-      if (ctx.engine === "html5" || !ctx.onAnime4kMode) return null;
+      if (ctx.engine === "html5" && ctx.isLiveChannel) return null;
+      if (ctx.engine === "html5") return <PictureButton onOpenChange={ctx.setAnime4kMenuOpen} />;
+      if (!ctx.onAnime4kMode) return null;
       return (
         <ShaderMenu
           mode={(ctx.anime4kMode as Anime4kChoice) ?? "auto"}

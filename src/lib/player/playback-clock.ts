@@ -139,6 +139,16 @@ export function usePlaybackFlag(predicate: () => boolean): boolean {
   return useSyncExternalStore(subscribePlaybackClock, predicate, predicate);
 }
 
+// Select the value the control displays. Unchanged primitive snapshots
+// let React skip a render without reducing the precision of the clock.
+export function usePlaybackSample<T extends number | boolean | null>(
+  active: boolean,
+  select: (position: number) => T,
+): T {
+  const read = () => select(positionSec);
+  return useSyncExternalStore(active ? subscribePlaybackClock : NEVER, read, read);
+}
+
 export function usePlaybackPositionGated(active: boolean): number {
   return useSyncExternalStore(
     active ? subscribePlaybackClock : NEVER,

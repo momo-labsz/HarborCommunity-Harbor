@@ -45,6 +45,11 @@ function fixture(get = async () => record) {
     "@/lib/providers/tmdb/tmdb-title-fallback": {
       pickTmdbTitle: ({ localized }) => localized,
       tmdbEnglishTitle: () => undefined,
+      tmdbEnglishTranslation: () => undefined,
+    },
+    "@/lib/metadata-ai-translation": {
+      aiPickTmdbTitle: async ({ localized }) => localized,
+      aiTranslateOverview: async (text) => text,
     },
     "@/lib/localized-text": {
       pickLocalizedText: (values, { lang }) =>

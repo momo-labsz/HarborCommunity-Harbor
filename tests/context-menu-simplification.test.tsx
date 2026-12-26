@@ -16,7 +16,7 @@ import * as actionItems from "../src/components/context-menu/action-items.tsx";
 import * as contentActions from "../src/components/context-menu/content-actions.tsx";
 import * as playerSources from "../src/components/context-menu/player-actions.tsx";
 
-function harness() {
+function harness(tmdbKey = "fixture", addonOnlyMetadata = false) {
   const dom = new JSDOM('<div id="root"></div>', {
     url: "https://fixture.invalid",
     pretendToBeVisual: true,
@@ -158,7 +158,7 @@ function harness() {
     },
     "@/lib/settings": {
       useSettings: () => ({
-        settings: { navCustomization: { order: [], hidden: [] } },
+        settings: { tmdbKey, addonOnlyMetadata, navCustomization: { order: [], hidden: [] } },
         update: empty,
       }),
     },
@@ -194,6 +194,7 @@ function harness() {
       usePageContextTarget: ({ includePlayer = false } = {}) =>
         player && !includePlayer ? null : page,
     },
+    "./context-menu/poster-picker": { PosterPicker: () => null },
     "./context-menu/use-manual-download": {
       useManualDownload: () => ({ beginManualDownload: empty, manualDownloadDialog: null }),
     },
@@ -365,6 +366,7 @@ test("rendered movie menu has no toolbar, image/sharing/waiting tools, or orphan
     });
     assert.deepEqual(h.labels(), [
       "View details",
+      "poster.change",
       "Download",
       "Save to library",
       "Add to favorites",
@@ -507,5 +509,28 @@ test("a docked live player keeps page-background navigation without adding it to
     assert.ok(h.labels().includes("Full screen"));
   } finally {
     await h.dispose();
+  }
+});
+
+test("poster action requires usable metadata, stable identity and a card that supports pins", async () => {
+  for (const [key, addon, id, hide] of [
+    ["", false, "tt1", false],
+    ["key", true, "tt1", false],
+    ["key", false, "simkl:123", false],
+    ["key", false, "tt1", true],
+  ] as const) {
+    const h = harness(key, addon);
+    try {
+      await h.render();
+      await h.open({
+        kind: "meta",
+        meta: { id, type: "movie", name: "Movie" },
+        hidePosterPicker: hide,
+      });
+      assert.ok(h.labels().includes("View details"));
+      assert.ok(!h.labels().includes("poster.change"));
+    } finally {
+      await h.dispose();
+    }
   }
 });

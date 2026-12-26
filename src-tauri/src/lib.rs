@@ -27,6 +27,7 @@ mod http_redirect;
 mod ipc_bindings;
 mod local_lib;
 mod log_privacy;
+mod mpv_console;
 mod media_server;
 #[cfg(desktop)]
 mod identity;
@@ -42,6 +43,7 @@ mod proc_guard;
 mod proc_mem;
 mod settings_store;
 mod stream_proxy;
+mod stream_headers;
 mod streams;
 mod stremio_auth;
 mod subtitle_credentials;
@@ -49,19 +51,20 @@ mod temp_prune;
 mod thumb_cache;
 mod torrent_engine;
 mod transcode;
+mod processor;
 mod web_server;
 
 // Desktop-only. Each of these either drives a window, drives a tray or menu,
 // links libmpv, or exists purely to serve one of those. `desktop` is a cfg
 // alias emitted by tauri-build, so on Windows, macOS and Linux the predicate
 // is a compile-time true and the compiler sees exactly the tree it saw before.
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 mod airplay;
-#[cfg(desktop)]
+#[cfg(any(desktop, all(target_os="android",feature="phone")))]
 mod anime4k;
 #[cfg(desktop)]
 mod app_icon;
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 mod asr_model;
 #[cfg(desktop)]
 mod browser;
@@ -72,11 +75,11 @@ mod native_module;
 mod startup_trace;
 #[cfg(desktop)]
 mod captions;
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 mod cast;
-#[cfg(desktop)]
+#[cfg(any(desktop,target_os="android"))]
 mod cast_server;
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 mod cf_relay;
 #[cfg(desktop)]
 mod cf_solver;
@@ -89,13 +92,13 @@ mod discord_rp;
 mod display_fit;
 #[cfg(windows)]
 mod window_placement;
-#[cfg(desktop)]
+#[cfg(any(desktop, all(target_os = "android", feature = "phone")))]
 mod ytdlp_update;
 #[cfg(all(desktop, feature = "music"))]
 mod dj_deck;
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 mod dlna;
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 mod dvr;
 #[cfg(desktop)]
 mod audio_align;
@@ -109,15 +112,14 @@ mod fs_scope;
 mod fullscreen;
 #[cfg(all(desktop, feature = "games"))]
 mod games;
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 mod harbor_lan;
-#[cfg(desktop)]
-mod hdr_overlay;
 mod install_features;
 #[cfg(desktop)]
 mod installer_handoff;
 #[cfg(desktop)]
 mod media_controls;
+#[cfg(desktop)]
 mod modal_overlay;
 #[cfg(desktop)]
 mod monitors;
@@ -132,6 +134,10 @@ mod linux_hdr;
 #[cfg(target_os = "linux")]
 mod mpv_render_linux;
 #[cfg(target_os = "linux")]
+mod system_env;
+#[cfg(target_os = "linux")]
+mod private_temp;
+#[cfg(target_os = "linux")]
 mod linux_hdr_embed;
 
 #[cfg(target_os = "linux")]
@@ -144,26 +150,30 @@ mod mpv_render_mac;
 mod multiview;
 #[cfg(all(desktop, feature = "music"))]
 mod music;
+#[cfg(all(target_os = "android", feature = "phone"))]
+#[path = "music/phone.rs"]
+mod music;
 #[cfg(desktop)]
 mod pip;
 #[cfg(target_os = "macos")]
 mod pip_mac;
+#[cfg(desktop)]
 mod pip_window;
 #[cfg(desktop)]
 mod profile_audio;
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 mod roku;
-#[cfg(desktop)]
+#[cfg(any(desktop, all(target_os="android",feature="phone")))]
 mod shaders;
-#[cfg(desktop)]
+#[cfg(any(desktop, all(target_os="android",feature="phone")))]
 mod song_id;
-#[cfg(desktop)]
+#[cfg(any(desktop, all(target_os="android",feature="phone")))]
 mod song_id_gemini;
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 mod indexed_mkv_subtitles;
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 mod sub_extract;
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 mod subsync;
 #[cfg(desktop)]
 mod svp;
@@ -909,7 +919,7 @@ const REVEAL_FAILSAFE_MS: u64 = 12_000;
 
 #[cfg(desktop)]
 fn install_reveal_failsafe(app: &tauri::AppHandle) {
-    use tauri::Manager;
+    use tauri::{Emitter, Manager};
     let handle = app.clone();
     std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_millis(REVEAL_FAILSAFE_MS));
@@ -923,6 +933,8 @@ fn install_reveal_failsafe(app: &tauri::AppHandle) {
             "[harbor::reveal] page load did not finish in {REVEAL_FAILSAFE_MS}ms, showing window anyway"
         );
         let _ = window.show();
+        startup_trace::mark_window_shown();
+        let _ = window.emit_to("main", "harbor://main-window-shown", ());
         let _ = window.unminimize();
         let _ = window.set_focus();
     });
@@ -1014,9 +1026,13 @@ pub fn run() {
     mobile::run();
 }
 
+/// `make_context` comes from `main.rs` so the interface files are embedded in the small
+/// launcher. Embedded here, a change to any of them recompiled this whole library.
 #[cfg(desktop)]
-pub fn run() {
+pub fn run(make_context: fn() -> tauri::Context<tauri::Wry>) {
     startup_trace::mark_process_start();
+    #[cfg(target_os = "linux")]
+    private_temp::prepare();
     #[cfg(target_os = "linux")]
     linux_gamescope::prepare();
     #[cfg(feature = "music")]
@@ -1035,7 +1051,7 @@ pub fn run() {
     if games::try_run_hydra_import_worker() {
         return;
     }
-    let context = tauri::generate_context!();
+    let context = make_context();
     context_review::prepare(context.config()).expect("unsafe context review configuration");
     if !cfg!(feature = "context-review") {
         let args: Vec<String> = std::env::args().skip(1).collect();
@@ -1120,7 +1136,6 @@ pub fn run() {
                     "main",
                     "harbor-ytmusic-embed",
                     "harbor-tray-menu",
-                    "harbor-hdr-overlay",
                     "harbor-cf-solver",
                 ])
                 .with_state_flags(
@@ -1178,8 +1193,11 @@ pub fn run() {
             if webview.label() == "main"
                 && matches!(payload.event(), tauri::webview::PageLoadEvent::Finished)
             {
+                use tauri::Emitter;
                 let _ = webview.window().show();
                 startup_trace::mark_window_shown();
+                // The launch animation starts from this moment (src/lib/boot-splash/shown.ts).
+                let _ = webview.emit_to("main", "harbor://main-window-shown", ());
             }
         })
         .setup(move |app| {
@@ -1313,22 +1331,6 @@ pub fn run() {
 
             if window.label() != "main" {
                 return;
-            }
-            #[cfg(windows)]
-            if matches!(
-                event,
-                tauri::WindowEvent::Moved(_)
-                    | tauri::WindowEvent::Resized(_)
-                    | tauri::WindowEvent::ScaleFactorChanged { .. }
-            ) && window
-                .app_handle()
-                .get_webview_window(hdr_overlay::HDR_OVERLAY_LABEL)
-                .is_some()
-            {
-                let app = window.app_handle().clone();
-                tauri::async_runtime::spawn(async move {
-                    let _ = hdr_overlay::hdr_overlay_sync(app).await;
-                });
             }
             #[cfg(windows)]
             match event {
@@ -1915,6 +1917,8 @@ pub fn run() {
             save_text_file,
             subsync::moviehash::compute_moviehash,
             subsync::sync_subtitle,
+            subsync::align::subsync_align_builtin,
+            subsync::align::subsync_align_speech,
             subsync::analysis_control::subsync_cancel_session,
             subsync::cache_audio::subsync_prepare_cache_audio,
             subsync::embedded_reference::subsync_embedded_reference,
@@ -1948,6 +1952,15 @@ pub fn run() {
             web_server::web_serve_stop,
             web_server::web_serve_status,
             web_server::remote_ws_broadcast,
+            processor::processor_start,
+            #[cfg(windows)]
+            processor::processor_update,
+            #[cfg(windows)]
+            processor::processor_progress,
+            processor::processor_stop,
+            processor::processor_touch,
+            processor::processor_sync,
+            processor::processor_caption,
             web_server::remote_ws_send,
             web_server::remote_manga_publish_page,
             web_server::remote_manga_release_pages,
@@ -1973,6 +1986,7 @@ pub fn run() {
             fs_scope::fs_scope_allow,
             settings_store::secrets_read,
             settings_store::secrets_write,
+            settings_store::secrets_restore,
             settings_store::user_data_read,
             settings_store::user_data_write,
             media_server::media_server_request,
@@ -2262,8 +2276,6 @@ pub fn run() {
             mpv::mpv_set_geometry,
             mpv::mpv_force_below,
             mpv::mpv_export_log,
-            mpv::mpv_set_hdr_stage,
-            mpv::display_hdr_active,
             mpv::display_hdr_white_level,
             webview_helpers::webview_reapply_transparency,
             mpv::mpv_on_pip_changed,
@@ -2285,13 +2297,6 @@ pub fn run() {
             modal_overlay::modal_overlay_emit_action,
             modal_overlay::modal_overlay_sync,
             modal_overlay::modal_overlay_get_pending,
-            hdr_overlay::hdr_overlay_open,
-            hdr_overlay::hdr_overlay_show,
-            hdr_overlay::hdr_overlay_close,
-            hdr_overlay::hdr_overlay_hide,
-            hdr_overlay::hdr_overlay_sync,
-            hdr_overlay::hdr_overlay_emit_props,
-            hdr_overlay::hdr_overlay_emit_action,
             mpv::mpv_sub_add,
             mpv::mpv_sub_remove,
             mpv::sub_download,
@@ -2311,6 +2316,7 @@ pub fn run() {
             pip_window::pip_window_active,
             fullscreen::window_fullscreen_enter,
             fullscreen::window_fullscreen_exit,
+            fullscreen::window_fullscreen_query,
             browser::browser_open,
             browser::browser_close,
             #[cfg(feature = "music")]
@@ -2385,6 +2391,7 @@ pub fn run() {
             cast::cast_capabilities,
             cast_server::cast_server_status,
             cast_server::cast_server_restart,
+            torrent_engine::paired::paired_engine_ticket,
             torrent_engine::torrent_engine_status,
             torrent_engine::torrent_engine_set_enabled,
             torrent_engine::torrent_engine_add,

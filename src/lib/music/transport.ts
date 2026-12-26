@@ -104,6 +104,11 @@ export function musicWarmTargets(queue: MusicTrack[], index: number, count: numb
   return out;
 }
 
+/** A row picked inside the playing queue: the order keeps going but counts this track as heard. */
+export function musicLeaveTrack(queue: MusicTrack[], index: number): void {
+  queueOrder.leave(queue, index);
+}
+
 export function resetMusicOrder(): void {
   queueOrder.reset();
   priorityNext = null;

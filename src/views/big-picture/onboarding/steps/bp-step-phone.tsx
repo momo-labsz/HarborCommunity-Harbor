@@ -1,5 +1,4 @@
 import { useEffect } from "react";
-import { useSettings } from "@/lib/settings";
 import { HANDOFF_STEPS, type HandoffStepId } from "@/lib/tv-handoff/handoff-protocol";
 import type { BpOnboardStepProps } from "../../bp-onboarding-frame";
 import { useBpT } from "../../bp-i18n";
@@ -15,7 +14,6 @@ import { useBpOnboardFacts } from "../use-bp-onboard-facts";
  */
 export function BpStepPhone({ setSatisfied }: BpOnboardStepProps) {
   const t = useBpT();
-  const { update } = useSettings();
   const facts = useBpOnboardFacts();
   const handoff = useBpHandoff();
 
@@ -67,10 +65,7 @@ export function BpStepPhone({ setSatisfied }: BpOnboardStepProps) {
 
       {handoff.phase === "servingOff" && (
         <BpOnboardAux>
-          <BpDecisionAction
-            label={t("Turn on phone setup")}
-            onSelect={() => update({ serveWebUi: true, remoteControlEnabled: true })}
-          />
+          <BpDecisionAction label={t("Turn on phone setup")} onSelect={handoff.enable} />
         </BpOnboardAux>
       )}
 

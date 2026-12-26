@@ -102,6 +102,34 @@ test("poster friends and DM alert controls are searchable by labels and aliases 
   assert.ok(cards.includes('<Section title={t("Hover preview")}>'));
 });
 
+test("the launch animation switch is found by its words and opens where the launch logo row does", async () => {
+  const options = indexedOptions();
+  const found = options.filter((option) => option.label === "artwork.launchAnimation");
+  assert.equal(found.length, 1);
+  // Both rows sit in StartupArtworkSettings, under the same Section.
+  const launchLogo = options.find((option) => option.label === "artwork.launch");
+  assert.ok(launchLogo);
+  for (const key of ["section", "tab", "anchorTitle"]) {
+    assert.equal(found[0][key], launchLogo[key], key);
+  }
+  const english = (await import("../src/lib/i18n/locales/en/custom-artwork.ts")).default as Record<
+    string,
+    string
+  >;
+  for (const query of ["launch animation", "boot animation", "startup animation", "sail in"]) {
+    assert.equal(
+      matchesSettingsSearch(
+        query,
+        [found[0].label as string, found[0].anchorTitle as string],
+        (value) => english[value] ?? value,
+        found[0].keywords as string[],
+      ),
+      true,
+      query,
+    );
+  }
+});
+
 test("settings search matches translated labels without losing source-language matches", () => {
   const translations = new Map([
     ["Languages", "اللغات"],
@@ -129,4 +157,24 @@ test("settings search indexes open settings under Global", () => {
   const settingsAt = nav.indexOf('label: "Open settings"');
   const scaleAt = nav.indexOf('label: "Increase interface scale"');
   assert.equal(focusAt < settingsAt && settingsAt < scaleAt, true);
+});
+
+test("the player tooltip shortcuts switch is searchable and opens Shortcuts > Player", () => {
+  const option = indexedOptions().find((o) => o.label === "Show player shortcuts in tooltips");
+  assert.ok(option, "no search entry");
+  assert.equal(option.section, "hotkeys");
+  assert.equal(option.tab, "keys");
+  assert.equal(option.anchorTitle, "Player");
+  for (const query of ["tooltip", "shortcut hints", "hide shortcuts", "key hints"]) {
+    assert.equal(
+      matchesSettingsSearch(
+        query,
+        [option.label as string, option.anchorTitle as string],
+        (value) => value,
+        option.keywords as string[],
+      ),
+      true,
+      query,
+    );
+  }
 });

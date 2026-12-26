@@ -1658,6 +1658,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "discord_social_rpc"
+version = "0.2.4"
+dependencies = [
+ "futures-util",
+ "log",
+ "reqwest 0.12.28",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.18",
+ "tokio",
+ "tokio-tungstenite 0.28.0",
+]
+
+[[package]]
 name = "dispatch2"
 version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2725,16 +2739,18 @@ dependencies = [
 
 [[package]]
 name = "harbor"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "anyhow",
  "async-trait",
  "axum",
  "base64 0.22.1",
+ "cc",
  "core-foundation 0.10.1",
  "core-video",
  "crc32fast",
  "discord-rich-presence",
+ "discord_social_rpc",
  "dunce",
  "edge-tts-rust",
  "encoding_rs",
@@ -2751,6 +2767,7 @@ dependencies = [
  "httpdate",
  "if-addrs",
  "image",
+ "jni 0.21.1",
  "leveldb-sys",
  "libc",
  "libmpv2",

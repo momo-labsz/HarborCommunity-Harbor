@@ -44,6 +44,7 @@ export type HandoffClient = {
   subscribe(cb: () => void): () => void;
   claim(): Promise<HandoffClientResult>;
   deliver(payload: HandoffPayload): Promise<HandoffClientResult>;
+  finish(): Promise<HandoffClientResult>;
   abandon(): void;
   /** Tab backgrounded: drop the socket now so resume is never stuck on a zombie. */
   park(): void;
@@ -66,6 +67,7 @@ export function createHandoffClient(token: string, host?: string): HandoffClient
   let ws: WebSocket | null = null;
   let closed = false;
   let parked = false;
+  let claimedOffer: string | null = null;
   let retry = 0;
   let retryTimer: ReturnType<typeof setTimeout> | null = null;
   const waiters = new Map<string, Waiter>();
@@ -113,6 +115,7 @@ export function createHandoffClient(token: string, host?: string): HandoffClient
 
   async function claim(): Promise<HandoffClientResult> {
     const r = await send({ kind: "claim", token });
+    if (r.ok) claimedOffer = state.offer?.offerId ?? null;
     set({ bound: r.ok, lastReject: r.ok ? null : r.reason });
     return r;
   }
@@ -162,6 +165,13 @@ export function createHandoffClient(token: string, host?: string): HandoffClient
           w.resolve(ack.ok ? { ok: true } : { ok: false, reason: ack.reason ?? "noOffer" });
         }
       }
+      // The host broadcasts the replacement offer to existing sockets too.
+      // A new offer never inherits the previous phone's authorization.
+      if (claimedOffer && msg.offer && msg.offer.offerId !== claimedOffer) {
+        settleAll("expired");
+        set({ offer: null, bound: false, lastReject: "expired" });
+        return;
+      }
       set({ offer: msg.offer });
     };
 
@@ -192,6 +202,9 @@ export function createHandoffClient(token: string, host?: string): HandoffClient
 
     /** One silent re-claim covers the reconnect race, where the TV freed the binding. */
     async deliver(payload) {
+      if (state.lastReject === "expired" || state.lastReject === "lockedOut") {
+        return { ok: false, reason: state.lastReject };
+      }
       let r = await send({ kind: "deliver", token, payload });
       if (!r.ok && r.reason === "notBound") {
         const again = await claim();
@@ -201,6 +214,7 @@ export function createHandoffClient(token: string, host?: string): HandoffClient
       return r;
     },
 
+    finish: () => send({ kind: "finish", token }),
     abandon() {
       void send({ kind: "abandon", token });
       set({ bound: false });

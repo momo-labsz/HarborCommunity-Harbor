@@ -4,9 +4,12 @@ import test from "node:test";
 import * as React from "react";
 import * as jsxRuntime from "react/jsx-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
+import { createRoot } from "react-dom/client";
+import { JSDOM } from "jsdom";
 import ts from "typescript";
 import {
   DEFAULT_DEFAULT_CONFIG,
+  phonePlayerLayout,
   DEFAULT_STREMIO_CONFIG,
   CONTROL_META,
 } from "../src/lib/player-chrome.ts";
@@ -18,6 +21,13 @@ import * as jumpMarks from "../src/lib/player/jump-marks.ts";
 function loadExtras(
   settings: Record<string, unknown> = {},
   update: (patch: Record<string, unknown>) => void = () => {},
+  {
+    android = false,
+    overrides = {},
+  }: {
+    android?: boolean;
+    overrides?: Record<string, unknown>;
+  } = {},
 ) {
   const compiled = ts.transpileModule(
     readFileSync("src/components/player/transport/extra-controls.tsx", "utf8"),
@@ -39,13 +49,35 @@ function loadExtras(
         key.replace(/\{(\w+)\}/g, (_m, name) => vars?.[name] ?? ""),
     },
     "@/lib/hotkeys": hotkeys,
+    "@/lib/use-reduced-motion": { useReducedMotion: () => false },
+    "@/lib/platform": { isAndroid: () => android },
     "@/lib/player/overlay-dismiss": { watchOutsideMouseDown: () => () => {} },
+    "../menu-keys": { PlayerMenuKeys: () => null },
     "@/lib/settings": { useSettings: () => ({ settings: { hotkeys: {}, ...settings }, update }) },
     "@/lib/settings/defaults": { DEFAULT: { clipLengthSec: 30 } },
     "@/lib/seek-step": seekStep,
     "./transport-utils": { fmtTime: (s: number) => `${s}s` },
     "@/lib/player/jump-marks": jumpMarks,
-    "@/lib/trickplay": { thumbCacheGet: () => undefined, subscribeThumbnails: () => () => {} },
+    "@/lib/trickplay": {
+      thumbCacheGet: () => undefined,
+      thumbCacheNearest: () => undefined,
+      subscribeThumbnails: () => () => {},
+      trickplayRequestFrames: () => {},
+      trickplayCancelRequests: () => {},
+    },
+    "@/lib/seekr": {
+      EMPTY_WINDOW: { tiles: [], index: 0 },
+      useSeekrState: () => ({ status: "idle", session: 0, error: null }),
+      seekrTileAt: () => null,
+      seekrTilesNear: () => ({ tiles: [], index: 0 }),
+    },
+    "@/components/player/thumb-preview": {
+      BUCKET_SECONDS: 2,
+      CARD_WIDTH: 192,
+      CARD_HEIGHT: 108,
+      NEAREST_WINDOW: 5,
+      SeekrSprite: () => null,
+    },
     "./hotkey-label": {
       withHotkey: (label: string, id: string) => `${label} [${id}]`,
       KeyChips: ({ ids, keys }: { ids?: string[]; keys?: string[] }) =>
@@ -60,6 +92,7 @@ function loadExtras(
   };
   const exports = {} as typeof import("../src/components/player/transport/extra-controls");
   new Function("require", "exports", compiled)((name: string) => {
+    if (name in overrides) return overrides[name];
     assert.ok(name in mocks, `unexpected import ${name}`);
     return mocks[name];
   }, exports);
@@ -72,6 +105,7 @@ const Button = ({ onClick, ariaLabel, disabled, active, children }: any) =>
     {
       "aria-label": ariaLabel,
       disabled,
+      onClick,
       "data-wired": onClick ? "yes" : "no",
       "data-active": active ? "yes" : "no",
     },
@@ -147,67 +181,71 @@ test("the GIF button follows the recorder's state and the clip button opens the 
   assert.match(clip, /Right-click or hold for more options/);
 });
 
-test("the clip button's menu changes the clip length and saves with or without subtitles", async () => {
-  const { JSDOM } = await import("jsdom");
-  const { createRoot } = await import("react-dom/client");
-  const dom = new JSDOM("<div id='root'></div>");
-  const previous = {
-    window: globalThis.window,
-    document: globalThis.document,
-    IS_REACT_ACT_ENVIRONMENT: (globalThis as any).IS_REACT_ACT_ENVIRONMENT,
-  };
-  Object.assign(globalThis, {
-    window: dom.window,
-    document: dom.window.document,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  });
-  const updates: unknown[] = [];
-  const saves: boolean[] = [];
-  const { ExtraControl } = loadExtras({ clipLengthSec: 30 }, (patch) => updates.push(patch));
-  const root = createRoot(dom.window.document.getElementById("root")!);
-  try {
-    await React.act(async () =>
-      root.render(
-        React.createElement(ExtraControl, {
-          id: "clip-record",
-          ctx: {
-            extras: { onClip: () => {}, onClipSave: (subs: boolean) => saves.push(subs) },
-            Button: ({ onClick, ariaLabel, children }: any) =>
-              React.createElement("button", { onClick, "aria-label": ariaLabel }, children),
-            iconSize: 22,
-          },
-        }),
-      ),
-    );
-    const wrap = dom.window.document.querySelector(".relative")!;
-    await React.act(async () => {
-      wrap.dispatchEvent(
-        new dom.window.MouseEvent("contextmenu", { bubbles: true, cancelable: true }),
-      );
+for (const android of [false, true]) {
+  test("clip length and subtitle options on " + (android ? "Android" : "desktop"), async () => {
+    const { JSDOM } = await import("jsdom");
+    const { createRoot } = await import("react-dom/client");
+    const dom = new JSDOM("<div id='root'></div>");
+    const previous = {
+      window: globalThis.window,
+      document: globalThis.document,
+      IS_REACT_ACT_ENVIRONMENT: (globalThis as any).IS_REACT_ACT_ENVIRONMENT,
+    };
+    Object.assign(globalThis, {
+      window: dom.window,
+      document: dom.window.document,
+      IS_REACT_ACT_ENVIRONMENT: true,
     });
-    const byLabel = (label: string) =>
-      dom.window.document.querySelector(`[aria-label="${label}"]`) as HTMLElement;
-    await React.act(async () => byLabel("Longer").click());
-    await React.act(async () => byLabel("Shorter").click());
-    assert.deepEqual(updates, [{ clipLengthSec: 60 }, { clipLengthSec: 20 }]);
-    const items = [...dom.window.document.querySelectorAll('[role="menuitem"]')] as HTMLElement[];
-    assert.deepEqual(
-      items.map((b) => b.textContent),
-      ["With subtitles", "Without subtitles"],
-    );
-    await React.act(async () => items[1].click());
-    assert.deepEqual(saves, [false]);
-    assert.equal(
-      dom.window.document.querySelector('[role="menu"]'),
-      null,
-      "saving closes the menu",
-    );
-  } finally {
-    await React.act(async () => root.unmount());
-    Object.assign(globalThis, previous);
-    dom.window.close();
-  }
-});
+    const updates: unknown[] = [];
+    const saves: boolean[] = [];
+    const { ExtraControl } = loadExtras({ clipLengthSec: 30 }, (patch) => updates.push(patch), {
+      android,
+    });
+    const root = createRoot(dom.window.document.getElementById("root")!);
+    try {
+      await React.act(async () =>
+        root.render(
+          React.createElement(ExtraControl, {
+            id: "clip-record",
+            ctx: {
+              extras: { onClip: () => {}, onClipSave: (subs: boolean) => saves.push(subs) },
+              Button: ({ onClick, ariaLabel, children }: any) =>
+                React.createElement("button", { onClick, "aria-label": ariaLabel }, children),
+              iconSize: 22,
+            },
+          }),
+        ),
+      );
+      const wrap = dom.window.document.querySelector(".relative")!;
+      await React.act(async () => {
+        wrap.dispatchEvent(
+          new dom.window.MouseEvent("contextmenu", { bubbles: true, cancelable: true }),
+        );
+      });
+      const byLabel = (label: string) =>
+        dom.window.document.querySelector(`[aria-label="${label}"]`) as HTMLElement;
+      await React.act(async () => byLabel("Longer").click());
+      await React.act(async () => byLabel("Shorter").click());
+      assert.deepEqual(updates, [{ clipLengthSec: 60 }, { clipLengthSec: 20 }]);
+      const items = [...dom.window.document.querySelectorAll('[role="menuitem"]')] as HTMLElement[];
+      assert.deepEqual(
+        items.map((b) => b.textContent),
+        android ? ["Without subtitles"] : ["With subtitles", "Without subtitles"],
+      );
+      await React.act(async () => items[items.length - 1].click());
+      assert.deepEqual(saves, [false]);
+      assert.equal(
+        dom.window.document.querySelector('[role="menu"]'),
+        null,
+        "saving closes the menu",
+      );
+    } finally {
+      await React.act(async () => root.unmount());
+      Object.assign(globalThis, previous);
+      dom.window.close();
+    }
+  });
+}
 
 test("the jump buttons seek to the start, the end and the 0-9 grid, and stay off live", () => {
   const { ExtraControl } = loadExtras();
@@ -230,6 +268,27 @@ test("the jump buttons seek to the start, the end and the 0-9 grid, and stay off
     assert.equal(render(id, {}), "", `${id} is not shown on a live channel`);
   }
   assert.deepEqual(jumpMarks.jumpTargets(600), [0, 60, 120, 180, 240, 300, 360, 420, 480, 540]);
+});
+
+test("the jump button's tooltip range follows the tooltip settings", () => {
+  const jump = { to: () => {}, durationSec: 600 };
+  const tip = (settings: Record<string, unknown>) => {
+    const { ExtraControl } = loadExtras({ playerHotkeyTooltipsEnabled: true, ...settings });
+    const html = renderToStaticMarkup(
+      React.createElement(ExtraControl, {
+        id: "jump-digits",
+        ctx: { extras: { jump }, Button, iconSize: 22 },
+      }),
+    );
+    return /<i>.*<kbd>/.test(html);
+  };
+  assert.equal(tip({}), true, "shown by default");
+  assert.equal(tip({ playerHotkeyTooltipsEnabled: false }), false, "master switch off");
+  assert.equal(
+    tip({ playerHotkeyTooltipHidden: ["playerJumpDigits"] }),
+    false,
+    "hidden by its eye",
+  );
 });
 
 test("jump marks pin, flash and only notify on a change", async () => {
@@ -322,7 +381,6 @@ test("the new buttons ship hidden in both layouts so no bar changes on update", 
       "jump-start",
       "jump-end",
       "jump-digits",
-      "edit-layout",
     ] as const) {
       const entry = config.controls.find((c) => c.id === id);
       assert.ok(entry, id);
@@ -330,6 +388,15 @@ test("the new buttons ship hidden in both layouts so no bar changes on update", 
     }
   }
   assert.equal(CONTROL_META["reload-source"].label, "Reload source");
+});
+
+test("the default player offers the editor and saved phone positions win over defaults", () => {
+  const base = DEFAULT_DEFAULT_CONFIG;
+  assert.ok(base.controls.some((c) => c.id === "edit-layout" && !c.hidden));
+  const phone = phonePlayerLayout(base);
+  assert.ok(phone.controls.some((c) => c.id === "stats" && c.slot === "top-right" && !c.hidden));
+  const saved = { ...phone, controls: phone.controls.map((c) => ({ ...c, hidden: true })) };
+  assert.equal(phonePlayerLayout(saved), saved);
 });
 
 test("the edit-layout button opens the in-player editor and shows its key", () => {
@@ -348,4 +415,235 @@ test("the edit-layout button opens the in-player editor and shows its key", () =
   assert.equal(render({}), "", "hidden where the editor can't open (Big Picture)");
   assert.match(render({}, true), /aria-label="Edit player layout"/, "still listed in the editor");
   assert.equal(opened, 0);
+});
+
+const cueStamp = (seconds: number) => {
+  const minutes = String(Math.floor(seconds / 60)).padStart(2, "0");
+  const rest = String(seconds % 60).padStart(2, "0");
+  return `00:${minutes}:${rest}.000`;
+};
+
+/** Serves a Seekr lookup and a VTT with one 10s cue per start time. */
+function seekrFetch(cueStarts: number[]): typeof fetch {
+  const vtt = ["WEBVTT", ""];
+  for (const start of cueStarts) {
+    vtt.push(
+      `${cueStamp(start)} --> ${cueStamp(start + 10)}`,
+      `https://sprites.test/cue-${start}.jpg#xywh=0,0,320,180`,
+      "",
+    );
+  }
+  return (async (input: RequestInfo | URL) =>
+    String(input).includes("/sprites?")
+      ? new Response(JSON.stringify({ vtt_url: "https://sprites.test/thumbnails.vtt", scale: 1 }))
+      : new Response(vtt.join("\n"))) as typeof fetch;
+}
+
+async function openJumpGrid(overrides: Record<string, unknown> = {}) {
+  const dom = new JSDOM("<div id='root'></div>");
+  const previous = {
+    window: globalThis.window,
+    document: globalThis.document,
+    IS_REACT_ACT_ENVIRONMENT: (globalThis as any).IS_REACT_ACT_ENVIRONMENT,
+  };
+  Object.assign(globalThis, {
+    window: dom.window,
+    document: dom.window.document,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  });
+  // JumpFrame reads the timer through `window`; route it through the mocked globals.
+  dom.window.setInterval = ((...args: any[]) =>
+    (globalThis.setInterval as any)(...args)) as typeof dom.window.setInterval;
+  dom.window.clearInterval = ((...args: any[]) =>
+    (globalThis.clearInterval as any)(...args)) as typeof dom.window.clearInterval;
+  const { ExtraControl } = loadExtras({}, () => {}, { overrides });
+  const seeks: number[] = [];
+  const root = createRoot(dom.window.document.getElementById("root")!);
+  await React.act(async () =>
+    root.render(
+      React.createElement(ExtraControl, {
+        id: "jump-digits",
+        ctx: {
+          extras: { jump: { to: (sec: number) => seeks.push(sec), durationSec: 600 } },
+          Button,
+          iconSize: 22,
+        },
+      }),
+    ),
+  );
+  const tiles = () =>
+    [...dom.window.document.querySelectorAll('[role="menuitem"]')] as HTMLElement[];
+  const sprite = (index: number) =>
+    tiles()[index]?.querySelector("img")?.getAttribute("src") ?? null;
+  const toggle = () =>
+    React.act(async () =>
+      (
+        dom.window.document.querySelector('[aria-label="Jump through video 0-9"]') as HTMLElement
+      ).click(),
+    );
+  const cleanup = async () => {
+    await React.act(async () => root.unmount());
+    Object.assign(globalThis, previous);
+    dom.window.close();
+  };
+  return { dom, seeks, tiles, sprite, toggle, cleanup };
+}
+
+test("the jump grid opens on its own cue, ticks nearby and drops the hover when closed", async (t) => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const seekr = await import("../src/lib/seekr.ts");
+  const trickplay = await import("../src/lib/trickplay.ts");
+  const thumbPreview = await import("../src/components/player/thumb-preview.tsx");
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = seekrFetch(
+    Array.from({ length: 60 }, (_, index) => index * 10).filter((start) => start !== 60),
+  );
+  let grid: Awaited<ReturnType<typeof openJumpGrid>> | undefined;
+  try {
+    await seekr.seekrStart({ apiKey: "k", metaId: "tmdb:movie:603", durationSec: 600 });
+    grid = await openJumpGrid({
+      "@/lib/seekr": seekr,
+      "@/lib/trickplay": trickplay,
+      "@/components/player/thumb-preview": thumbPreview,
+    });
+    await grid.toggle();
+    assert.match(grid.sprite(1) ?? "", /cue-50\.jpg$/, "a static gap uses its closest cue");
+    assert.match(grid.sprite(3) ?? "", /cue-180\.jpg$/, "180s shows its own sprite");
+    await React.act(async () => {
+      grid!
+        .tiles()[3]
+        .dispatchEvent(new grid!.dom.window.MouseEvent("pointerover", { bubbles: true }));
+    });
+    assert.match(
+      grid.sprite(3) ?? "",
+      /cue-180\.jpg$/,
+      "a hover starts on the target, not on the window's first cue",
+    );
+    await React.act(async () => t.mock.timers.tick(400));
+    assert.match(grid.sprite(3) ?? "", /cue-190\.jpg$/, "then it steps through nearby cues");
+    await grid.toggle();
+    await grid.toggle();
+    assert.match(grid.sprite(3) ?? "", /cue-180\.jpg$/, "reopening starts on the target again");
+    await React.act(async () => t.mock.timers.tick(400));
+    assert.match(grid.sprite(3) ?? "", /cue-180\.jpg$/, "the closed menu forgot its hover");
+  } finally {
+    await grid?.cleanup();
+    seekr.seekrStop();
+    globalThis.fetch = originalFetch;
+    t.mock.timers.reset();
+  }
+});
+
+test("reduced motion keeps a focused jump preview still", async (t) => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const grid = await openJumpGrid({
+    "@/lib/use-reduced-motion": { useReducedMotion: () => true },
+    "@/lib/seekr": {
+      useSeekrState: () => ({ status: "active", session: 1 }),
+      seekrTilesNear: (_time: number, count: number) => ({
+        tiles: [{ url: "first" }, { url: "next" }].slice(0, count),
+        index: 0,
+      }),
+    },
+    "@/components/player/thumb-preview": {
+      SeekrSprite: ({ tile }: { tile: { url: string } }) =>
+        React.createElement("img", { src: tile.url }),
+    },
+  });
+  try {
+    await grid.toggle();
+    await React.act(async () => grid.tiles()[1].focus());
+    await React.act(async () => t.mock.timers.tick(400));
+    assert.equal(grid.sprite(1), "first");
+  } finally {
+    await grid.cleanup();
+  }
+});
+
+test("a source change empties the jump grid instead of keeping the old frames", async () => {
+  const trickplay = await import("../src/lib/trickplay.ts");
+  trickplay.thumbCacheSet(30, "frame-60");
+  trickplay.thumbCacheSet(60, "frame-120");
+  const grid = await openJumpGrid({ "@/lib/trickplay": trickplay });
+  try {
+    await grid.toggle();
+    assert.equal(grid.sprite(1), "frame-60");
+    assert.equal(grid.sprite(2), "frame-120");
+    await React.act(async () => {
+      await trickplay.trickplayStop();
+    });
+    assert.equal(grid.sprite(1), null);
+    assert.equal(grid.sprite(2), null);
+  } finally {
+    await grid.cleanup();
+    await trickplay.trickplayStop();
+  }
+});
+
+test("the jump grid asks the cache for frames when Seekr is inactive", async () => {
+  const requested: number[] = [];
+  let cancelled = 0;
+  const grid = await openJumpGrid({
+    "@/lib/trickplay": {
+      thumbCacheGet: () => undefined,
+      thumbCacheNearest: () => undefined,
+      subscribeThumbnails: () => () => {},
+      trickplayRequestFrames: (times: number[]) => requested.push(...times),
+      trickplayCancelRequests: () => cancelled++,
+    },
+  });
+  try {
+    await grid.toggle();
+    assert.deepEqual(requested, [10, 60, 120, 180, 240, 300, 360, 420, 480, 540]);
+    await React.act(async () => grid.tiles()[0].click());
+    assert.deepEqual(grid.seeks, [0]);
+    assert.equal(cancelled, 1, "closing the grid stops its queued frames");
+  } finally {
+    await grid.cleanup();
+  }
+});
+
+test("the jump grid asks for its own frame even when a nearby one is cached", async () => {
+  const requested: number[] = [];
+  const grid = await openJumpGrid({
+    "@/lib/trickplay": {
+      thumbCacheGet: () => undefined,
+      thumbCacheNearest: () => "frame-0",
+      subscribeThumbnails: () => () => {},
+      trickplayRequestFrames: (times: number[]) => requested.push(...times),
+      trickplayCancelRequests: () => {},
+    },
+  });
+  try {
+    await grid.toggle();
+    assert.equal(grid.sprite(1), "frame-0");
+    assert.deepEqual(requested, [10, 60, 120, 180, 240, 300, 360, 420, 480, 540]);
+  } finally {
+    await grid.cleanup();
+  }
+});
+
+test("the jump grid lets Seekr fill previews while it loads", async () => {
+  const requested: number[] = [];
+  const grid = await openJumpGrid({
+    "@/lib/seekr": {
+      EMPTY_WINDOW: { tiles: [], index: 0 },
+      useSeekrState: () => ({ status: "loading", session: 1, error: null }),
+      seekrTileAt: () => null,
+      seekrTilesNear: () => ({ tiles: [], index: 0 }),
+    },
+    "@/lib/trickplay": {
+      thumbCacheGet: () => undefined,
+      thumbCacheNearest: () => undefined,
+      subscribeThumbnails: () => () => {},
+      trickplayRequestFrames: (times: number[]) => requested.push(...times),
+      trickplayCancelRequests: () => {},
+    },
+  });
+  try {
+    await grid.toggle();
+    assert.deepEqual(requested, []);
+  } finally {
+    await grid.cleanup();
+  }
 });

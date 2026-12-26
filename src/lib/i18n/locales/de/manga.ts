@@ -123,7 +123,7 @@ const manga: Record<string, string> = {
   "Latest chapter": "Neuestes Kapitel",
   "Left to right": "Von links nach rechts",
   Licensed: "Lizenziert",
-  Light: "Leicht",
+  Light: "Hell",
   "Loading chapter...": "Kapitel wird geladen...",
   "Loading chapters...": "Kapitel werden geladen...",
   "Loading plugins...": "Plugins werden geladen...",

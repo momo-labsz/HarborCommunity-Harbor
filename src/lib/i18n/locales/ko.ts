@@ -1,9 +1,27 @@
+import discoverWords from "./ko/discover-words";
+import playerWords from "./ko/player-words";
+import pickerWords from "./ko/picker-words";
+import sourceFailure from "./ko/source-failure";
+import interfaceFill from "./ko/interface-fill";
+import interfaceFill2 from "./ko/interface-fill-2";
+import accountSync from "./ko/account-sync";
+import letterboxd from "./ko/letterboxd";
+import profilePrivacy from "./ko/profile-privacy";
 import readerTools from "./ko/reader-tools";
 import seekSteps from "./ko/seek-steps";
+import searchShortcuts from "./ko/search-shortcuts";
+import torboxLibrary from "./ko/torbox-library";
+import noSources from "./ko/no-sources";
+import libraryDetails from "./ko/library-details";
 import episodeHeatmap from "./ko/episode-heatmap";
+import screensaver from "./ko/screensaver";
 import reviews from "./ko/reviews";
+import personWords from "./ko/person-words";
+import simklRemoval from "./ko/simkl-removal";
+import listRemoval from "./ko/list-removal";
 import playOrders from "./ko/play-orders";
 import pickerModern from "./ko/picker-modern";
+import androidConnect from "./ko/android-connect";
 import hdrAuto from "./ko/hdr-auto";
 import gameRomLibrary from "./ko/game-rom-library";
 import gameNotes from "./ko/game-notes";
@@ -121,6 +139,11 @@ const ko: Record<string, string> = {
     "재생이 시작될 때 연령 등급과 콘텐츠 안내를 표시합니다.",
   ...gameCommunity,
   ...episodeHeatmap,
+  ...searchShortcuts,
+  ...torboxLibrary,
+  ...noSources,
+  ...libraryDetails,
+  ...screensaver,
   ...torrentDialog,
   "nav.games": "게임",
   "games.explore": "둘러보기",
@@ -385,7 +408,11 @@ const ko: Record<string, string> = {
   ...playOrders,
   ...pickerModern,
   ...hdrAuto,
+  ...androidConnect,
   ...reviews,
+  ...personWords,
+  ...simklRemoval,
+  ...listRemoval,
   ...queueBasket,
   ...smartPicture,
   ...liveWeb,
@@ -447,9 +474,22 @@ const ko: Record<string, string> = {
     "Refract가 시청 목록 변경을 확인하지 못했습니다. 다시 시도하세요.",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...themeHarbor,
+  ...discoverWords,
+  ...playerWords,
+  ...pickerWords,
+  ...awardWords,
+  ...sourceFailure,
+  ...profilePrivacy,
+  ...letterboxd,
+  ...accountSync,
+  ...interfaceFill,
+  ...interfaceFill2,
 };
 
 export default ko;
 import videoCast from "./ko/video-cast";
 import castStudio from "./ko/cast-studio";
 import externalAudio from "./ko/external-audio";
+import themeHarbor from "./ko/theme-harbor";
+import awardWords from "./ko/award-words";

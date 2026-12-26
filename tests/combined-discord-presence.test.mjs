@@ -14,9 +14,48 @@ function harness() {
   const { outputText } = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
   });
+  // The card text lives in its own module; it imports types only, so it runs on its own.
+  const phrasesSource = readFileSync(
+    new URL("../src/lib/discord/phrases.ts", import.meta.url),
+    "utf8",
+  );
+  const { outputText: phrasesText } = ts.transpileModule(phrasesSource, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+  });
+  const phrases = {};
+  runInNewContext(phrasesText, {
+    exports: phrases,
+    require(name) {
+      throw Error(name);
+    },
+  });
+  const plainModule = (file) => {
+    const source = readFileSync(new URL(`../src/lib/discord/${file}`, import.meta.url), "utf8");
+    const { outputText } = ts.transpileModule(source, {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+    });
+    const mod = {};
+    runInNewContext(outputText, {
+      exports: mod,
+      require(name) {
+        throw Error(name);
+      },
+    });
+    return mod;
+  };
+  // The mute list and the square poster are plain modules too, so the card can be
+  // loaded without the app.
+  const titleProfiles = plainModule("title-profiles.ts");
+  const squarePoster = plainModule("square-poster.ts");
+  class MockDate extends Date {
+    static now() {
+      return now;
+    }
+  }
   runInNewContext(outputText, {
     exports,
-    Date: { now: () => now },
+    Date: MockDate,
+    Intl,
     window: {
       __TAURI_INTERNALS__: {},
       setTimeout(fn, ms) {
@@ -33,6 +72,9 @@ function harness() {
       if (name === "@/lib/manga/title") return { stripColorTag: (x) => x };
       if (name === "./manga-cover")
         return { mangaDiscordCover: (x) => x, onMangaCoverResolved() {} };
+      if (name === "./phrases") return phrases;
+      if (name === "./title-profiles") return titleProfiles;
+      if (name === "./square-poster") return squarePoster;
       throw Error(name);
     },
   });
@@ -58,6 +100,16 @@ function harness() {
     showPartyJoin: true,
     showMusic: true,
     hideMusicWhenPaused: true,
+    showWebsiteButton: true,
+    linkSite: "imdb",
+    showTitleLink: true,
+    showEpisodeLink: true,
+    showDescription: false,
+    language: "en",
+    profiles: [],
+    useProfiles: false,
+    squarePosters: false,
+    showWishlist: false,
   };
   const song = {
     title: "Blinding Lights",
@@ -96,11 +148,15 @@ test("page and chapter changes preserve music timestamps, even after 60 seconds"
   h.api.setMusicPresence(h.song);
   await h.advance();
   const { startTs, endTs } = h.last();
+  assert.equal(h.last().name, undefined);
   assert.equal(h.last().details, "Berserk | Blinding Lights");
+  assert.equal(h.last().state, undefined);
+  assert.equal(h.last().largeText, "Chapter 42 \u00b7 Page 12/24");
   await h.advance(60000);
   h.api.setReadingPresence({ ...h.manga, page: 13 });
   await h.advance();
-  assert.equal(h.last().state, "Chapter 42, page 13/24 | The Weeknd");
+  assert.equal(h.last().largeText, "Chapter 42 \u00b7 Page 13/24");
+  assert.equal(h.last().details, "Berserk | Blinding Lights");
   assert.equal(h.last().startTs, startTs);
   assert.equal(h.last().endTs, endTs);
   h.api.setReadingPresence({ ...h.manga, chapterLabel: "Chapter 43", page: 1 });
@@ -121,7 +177,7 @@ test("paused music disappears after grace period; resume restores actual progres
   h.api.setMusicPresence({ ...h.song, paused: true, positionSec: 40 });
   await h.advance();
   assert.equal(h.last().details, "Berserk | Blinding Lights");
-  assert.match(h.last().state, /Paused/);
+  assert.equal(h.last().largeText, "Chapter 42 \u00b7 Page 12/24");
   assert.equal(h.last().startTs, undefined);
   h.api.setReadingPresence({ ...h.manga, page: 14 });
   await h.advance();
@@ -145,12 +201,262 @@ test("hide paused off retains combined presence without running timestamps", asy
   h.api.setReadingPresence({ ...h.manga, page: 15 });
   await h.advance();
   assert.equal(h.last().details, "Berserk | Blinding Lights");
-  assert.match(h.last().state, /page 15\/24 \| Paused/);
+  assert.equal(h.last().largeText, "Chapter 42 \u00b7 Page 15/24");
   assert.equal(h.last().startTs, undefined);
   assert.equal(h.last().endTs, undefined);
   h.api.configureDiscord({ ...h.config, hideMusicWhenPaused: false, showWhenPaused: false });
   await h.advance();
   assert.equal(h.last().details, "Berserk");
+});
+
+test("the big cover names the show and year and the small badge names episode score and full air date", async () => {
+  const h = harness();
+  h.api.configureDiscord(h.config);
+  h.api.setPlaybackPresence({
+    title: "How I Met Your Mother",
+    year: 2005,
+    season: 1,
+    episode: 5,
+    episodeTitle: "Okay Awesome",
+    paused: false,
+    positionSec: 0,
+    durationSec: 1200,
+  });
+  await h.advance();
+  assert.equal(h.last().largeText, "How I Met Your Mother (2005)");
+  assert.equal(h.last().smallText, "Season 1, Episode 5");
+
+  h.api.setPlaybackPresence({
+    title: "How I Met Your Mother",
+    year: 2005,
+    season: 1,
+    episode: 5,
+    episodeTitle: "Okay Awesome",
+    siteInfo: {
+      imdb: { rating: 8.6, year: 2005, date: "2005-10-10" },
+      tmdb: { rating: 8.2, year: 2005, date: "2005-10-10" },
+      simkl: { rating: 8.9, year: 2005, date: "2005-10-10" },
+    },
+    paused: false,
+    positionSec: 0,
+    durationSec: 1200,
+  });
+  await h.advance();
+  assert.equal(h.last().smallText, "\u2b50 8.6 \u00b7 Oct 10, 2005");
+  h.api.configureDiscord({ ...h.config, linkSite: "tmdb" });
+  await h.advance();
+  assert.equal(h.last().smallText, "\u2b50 8.2 \u00b7 Oct 10, 2005");
+  h.api.configureDiscord({ ...h.config, linkSite: "simkl" });
+  await h.advance();
+  assert.equal(h.last().smallText, "\u2b50 8.9 \u00b7 Oct 10, 2005");
+});
+
+test("a title profile can hide the card or change its parts", async () => {
+  const h = harness();
+  const playback = {
+    title: "How I Met Your Mother",
+    metaId: "tt0460649",
+    year: 2005,
+    posterUrl: "https://example.org/poster.png",
+    paused: false,
+    positionSec: 0,
+    durationSec: 1200,
+  };
+  const profile = {
+    id: "tt0460649",
+    name: "How I Met Your Mother",
+    hidden: true,
+    showPoster: true,
+    showName: true,
+    showDescription: false,
+    showLinks: true,
+    showTimestamp: true,
+  };
+  h.api.configureDiscord({ ...h.config, useProfiles: true, profiles: [profile] });
+  h.api.setPlaybackPresence(playback);
+  h.api.setBrowsePresence({ details: "Browsing home" });
+  await h.advance();
+  assert.equal(h.lastCommand(), "discord_clear");
+  h.api.configureDiscord({
+    ...h.config,
+    useProfiles: true,
+    profiles: [{ ...profile, hidden: false, showPoster: false }],
+  });
+  await h.advance();
+  assert.equal(h.last().posterUrl, undefined);
+  assert.equal(h.last().details, "How I Met Your Mother");
+  h.api.configureDiscord({
+    ...h.config,
+    useProfiles: true,
+    profiles: [{ ...profile, hidden: false, showName: false }],
+  });
+  await h.advance();
+  assert.equal(h.last().details, "Watching something");
+  // The list is ignored while its setting is off.
+  h.api.configureDiscord({ ...h.config, useProfiles: false, profiles: [profile] });
+  await h.advance();
+  assert.equal(h.last().details, "How I Met Your Mother");
+});
+
+test("a saved profile without the newer fields still applies to its show", async () => {
+  const h = harness();
+  // The exact shape an older settings file holds: no ids, no language, no link site.
+  const profile = {
+    id: "tt9813792",
+    name: "From",
+    type: "series",
+    hidden: false,
+    showPoster: true,
+    showName: true,
+    showDescription: false,
+    showLinks: true,
+    showTimestamp: false,
+  };
+  h.api.configureDiscord({
+    ...h.config,
+    showDescription: true,
+    showTimestamp: true,
+    useProfiles: true,
+    profiles: [profile],
+  });
+  h.api.setPlaybackPresence({
+    title: "From",
+    metaId: "tt9813792",
+    posterUrl: "https://example.org/from.png",
+    season: 1,
+    episode: 3,
+    episodeTitle: "Choosing",
+    episodeDescription: "A long episode description.",
+    paused: false,
+    positionSec: 10,
+    durationSec: 2400,
+  });
+  await h.advance();
+  // The show's own choices win: no progress bar and no episode description.
+  assert.equal(h.last().startTs, undefined);
+  assert.equal(h.last().endTs, undefined);
+  assert.notEqual(h.last().state, "A long episode description.");
+  assert.equal(h.last().details, "Choosing");
+});
+
+test("a title profile matches its other ids and its exact name", async () => {
+  const h = harness();
+  const profile = {
+    id: "kitsu:1",
+    ids: ["kitsu:1", "mal:5114", "anilist:21"],
+    name: "Cowboy Bebop",
+    hidden: true,
+    showPoster: true,
+    showName: true,
+    showDescription: false,
+    showLinks: true,
+    showTimestamp: true,
+  };
+  h.api.configureDiscord({ ...h.config, useProfiles: true, profiles: [profile] });
+  // The IMDb id belongs to the same title, so the profile still applies.
+  h.api.setBrowsePresence({ metaId: "tt0213338", name: "Cowboy Bebop", details: "Browsing" });
+  await h.advance();
+  assert.equal(h.lastCommand(), "discord_clear");
+  // A playback with no id falls back to the name.
+  h.api.setPlaybackPresence({
+    title: "Cowboy Bebop",
+    paused: false,
+    positionSec: 0,
+    durationSec: 1500,
+  });
+  await h.advance();
+  assert.equal(h.lastCommand(), "discord_clear");
+});
+
+test("a profile finds a localized title by the poster it stores", async () => {
+  const h = harness();
+  const profile = {
+    id: "tt9813792",
+    ids: ["tt9813792"],
+    name: "From",
+    poster: "https://images.metahub.space/poster/small/tt9813792/img",
+    hidden: true,
+    showPoster: true,
+    showName: true,
+    showDescription: false,
+    showLinks: true,
+    showTimestamp: true,
+  };
+  h.api.configureDiscord({ ...h.config, useProfiles: true, profiles: [profile] });
+  // Another id and another language: the stored poster still names the entry.
+  h.api.setBrowsePresence({
+    metaId: "tmdb:tv:111012",
+    name: "من",
+    details: "Browsing",
+    largeImage: "https://images.metahub.space/poster/small/tt9813792/img",
+  });
+  await h.advance();
+  assert.equal(h.lastCommand(), "discord_clear");
+});
+
+test("a title profile can set its own link site, language and website button", async () => {
+  const h = harness();
+  const profile = {
+    id: "tt0460649",
+    ids: ["tt0460649"],
+    name: "How I Met Your Mother",
+    hidden: false,
+    showWhenPaused: true,
+    showPoster: true,
+    showName: true,
+    showDescription: false,
+    showLinks: true,
+    showTimestamp: true,
+    showWebsiteButton: false,
+    showWishlist: false,
+    language: "ar",
+    linkSite: "simkl",
+  };
+  h.api.configureDiscord({ ...h.config, useProfiles: true, profiles: [profile] });
+  h.api.setPlaybackPresence({
+    title: "How I Met Your Mother",
+    metaId: "tt0460649",
+    imdbUrl: "https://www.imdb.com/title/tt0460649/",
+    simklUrl: "https://api.simkl.com/redirect?to=simkl&imdb=tt0460649",
+    paused: false,
+    positionSec: 0,
+    durationSec: 1200,
+  });
+  await h.advance();
+  assert.equal(h.last().buttons.length, 1);
+  assert.match(h.last().buttons[0].url, /simkl/);
+  assert.equal(h.last().buttons[0].label, "SIMKL عرض على");
+  // The card text follows the title's own language, so it is not the English label.
+  assert.notEqual(h.last().buttons[0].label, "View on SIMKL");
+});
+
+test("square posters keep the whole image inside a square frame", async () => {
+  const h = harness();
+  h.api.configureDiscord({ ...h.config, squarePosters: true });
+  h.api.setBrowsePresence({
+    name: "Movie",
+    details: "Browsing Movie",
+    largeImage: "https://image.tmdb.org/t/p/w500/abc.jpg",
+  });
+  await h.advance();
+  const url = h.last().posterUrl;
+  assert.match(url, /^https:\/\/wsrv\.nl\/\?url=/);
+  assert.match(url, /w=512&h=512&fit=contain/);
+  assert.equal(url.length <= 256, true);
+  h.api.configureDiscord({ ...h.config, squarePosters: false });
+  await h.advance();
+  assert.equal(h.last().posterUrl, "https://image.tmdb.org/t/p/w500/abc.jpg");
+});
+
+test("wishlist line appears on a browsed title on the watchlist", async () => {
+  const h = harness();
+  h.api.configureDiscord({ ...h.config, showWishlist: true });
+  h.api.setBrowsePresence({ name: "Movie", details: "Browsing Movie", inWishlist: true });
+  await h.advance();
+  assert.match(h.last().state, /On your wishlist/);
+  h.api.configureDiscord({ ...h.config, showWishlist: false });
+  await h.advance();
+  assert.equal(h.last().state, undefined);
 });
 
 test("privacy and video / watch-party precedence remain intact", async () => {
@@ -207,5 +513,147 @@ test("private reader clears RPC immediately and prevents every fallback until ex
   h.api.setReadingPresence({ ...h.manga, page: 15 });
   await h.advance();
   assert.equal(h.last().details, "Berserk");
-  assert.match(h.last().state, /page 15\/24/);
+  assert.match(h.last().state, /Page 15\/24/);
+});
+
+test("a title profile never applies to another title with a similar name", async () => {
+  const h = harness();
+  const profile = {
+    id: "tt1160419",
+    ids: ["tt1160419"],
+    name: "Dune",
+    hidden: true,
+    showPoster: true,
+    showName: true,
+    showDescription: false,
+    showLinks: true,
+    showTimestamp: true,
+  };
+  h.api.configureDiscord({ ...h.config, useProfiles: true, profiles: [profile] });
+  for (const [metaId, name] of [
+    ["tmdb:movie:693134", "Dune: Part Two"],
+    [undefined, "Dune Messiah"],
+    ["tt0087182", "Dune"],
+  ]) {
+    h.api.setBrowsePresence({ metaId, name, details: `Browsing ${metaId} ${name}` });
+    await h.advance();
+    assert.equal(h.lastCommand(), "discord_set_presence", name);
+  }
+});
+
+test("only public artwork goes through the square poster service", async () => {
+  const h = harness();
+  h.api.configureDiscord({ ...h.config, squarePosters: true });
+  for (const largeImage of [
+    "https://api.ratingposterdb.com/my-key/imdb/poster-default/tt1160419.jpg",
+    "https://image.tmdb.org/t/p/w500/abc.jpg?token=secret",
+    "https://posters.example.test/abc.jpg",
+  ]) {
+    h.api.setBrowsePresence({ name: "Movie", details: largeImage, largeImage });
+    await h.advance();
+    assert.equal(h.last().posterUrl, largeImage);
+  }
+});
+
+test("an episode names the show, episode and keeps the cover title and year", async () => {
+  const h = harness();
+  h.api.configureDiscord(h.config);
+  const watching = {
+    title: "Severance",
+    subtitle: "S1 E2 · Half Loop",
+    episodeTitle: "Half Loop",
+    year: "2022",
+    season: 1,
+    episode: 2,
+    paused: false,
+    positionSec: 60,
+    durationSec: 3000,
+  };
+  h.api.setPlaybackPresence(watching);
+  await h.advance();
+  assert.equal(h.last().name, "Severance");
+  assert.equal(h.last().statusDisplayType, "name");
+  assert.equal(h.last().details, "Half Loop");
+  assert.equal(h.last().largeText, "Severance (2022)");
+
+  h.api.setPlaybackPresence({ ...watching, title: "A".repeat(200) });
+  await h.advance(20_000);
+  assert.ok(Array.from(h.last().name).length <= 128);
+  assert.ok(h.last().largeText.startsWith("A".repeat(100)));
+  assert.ok(!h.last().largeText.startsWith("Season "));
+});
+
+test("a playing episode's second button is Get Harbor, and its badge opens the episode", async () => {
+  const h = harness();
+  h.api.configureDiscord(h.config);
+  h.api.setPlaybackPresence({
+    title: "Severance",
+    season: 1,
+    episode: 2,
+    imdbUrl: "https://www.imdb.com/title/tt11280740/",
+    episodeImdbUrl: "https://www.imdb.com/title/tt11650328/",
+    paused: false,
+    positionSec: 60,
+    durationSec: 3000,
+  });
+  await h.advance();
+  const { buttons, smallUrl } = h.last();
+  assert.deepEqual(
+    Array.from(buttons, (button) => [button.label, button.url]),
+    [
+      ["View on IMDb", "https://www.imdb.com/title/tt11280740/"],
+      ["Get Harbor", "https://harborcommunity.site"],
+    ],
+  );
+  assert.equal(smallUrl, "https://www.imdb.com/title/tt11650328/");
+
+  h.api.configureDiscord({ ...h.config, showWebsiteButton: false });
+  await h.advance(20_000);
+  assert.match(h.last().buttons[1].url, /tt11650328/);
+});
+
+test("reading-only shows progress and chapter name; music keeps progress in cover text", async () => {
+  const h = harness();
+  h.api.configureDiscord(h.config);
+  h.api.setReadingPresence({ ...h.manga, chapterName: "The Promise" });
+  await h.advance();
+  assert.equal(h.last().details, "Berserk");
+  assert.equal(h.last().state, "Chapter 42, Page 12/24 | The Promise");
+  assert.equal(h.last().largeText, "Berserk");
+  h.api.setMusicPresence(h.song);
+  await h.advance();
+  assert.equal(h.last().name, undefined);
+  assert.equal(h.last().details, "Berserk | Blinding Lights");
+  assert.equal(h.last().state, "The Promise");
+  assert.equal(h.last().largeText, "Chapter 42 \u00b7 Page 12/24");
+  assert.equal(h.last().smallText, "Blinding Lights | The Weeknd");
+  h.api.setReadingPresence({ ...h.manga, page: 13 });
+  await h.advance();
+  assert.equal(h.last().largeText, "Chapter 42 \u00b7 Page 13/24");
+});
+
+test("a two-page spread reports a page range in Discord", async () => {
+  const h = harness();
+  h.api.configureDiscord(h.config);
+  h.api.setReadingPresence({ ...h.manga, page: 12, pageEnd: 13, chapterName: "The Promise" });
+  await h.advance();
+  assert.equal(h.last().state, "Chapter 42, Pages 12-13/24 | The Promise");
+  assert.equal(h.last().largeText, "Berserk");
+  h.api.setMusicPresence(h.song);
+  await h.advance();
+  assert.equal(h.last().details, "Berserk | Blinding Lights");
+  assert.equal(h.last().state, "The Promise");
+  assert.equal(h.last().largeText, "Chapter 42 \u00b7 Pages 12-13/24");
+  h.api.setReadingPresence({ ...h.manga, page: 14, pageEnd: 14 });
+  await h.advance();
+  assert.equal(h.last().largeText, "Chapter 42 \u00b7 Page 14/24");
+  h.api.setReadingPresence({ ...h.manga, page: 14, pageEnd: 15 });
+  await h.advance();
+  assert.equal(h.last().largeText, "Chapter 42 \u00b7 Pages 14-15/24");
+  h.api.configureDiscord({ ...h.config, hideTitle: true });
+  await h.advance();
+  assert.equal(h.last().state, "Pages 14-15/24");
+  h.api.setMusicPresence(null);
+  await h.advance();
+  assert.equal(h.last().state, "Pages 14-15/24");
 });

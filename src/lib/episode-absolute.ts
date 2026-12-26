@@ -25,6 +25,18 @@ export function absoluteNumberFor(
   return offset == null ? undefined : offset + episode;
 }
 
+/** The episode's number counted across the show's seasons, for files that name no season. */
+export function absoluteNumberInVideos(
+  videos: ReadonlyArray<{ season?: number | null }> | undefined,
+  season: number | null | undefined,
+  episode: number | null | undefined,
+): number | null {
+  if (!videos?.length || season == null || episode == null) return null;
+  const counts = new Map<number, number>();
+  for (const { season: s } of videos) if (s != null) counts.set(s, (counts.get(s) ?? 0) + 1);
+  return absoluteNumberFor(seasonOffsets(counts), season, episode) ?? null;
+}
+
 // The absolute number is only worth a label where it differs from the in-season number.
 export function distinctAbsolute(
   absolute: number | null | undefined,

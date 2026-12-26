@@ -8,15 +8,16 @@ import {
   type ReactNode,
 } from "react";
 import { ExternalLink, Heart, Loader2, MessageCircle, RefreshCw, Users } from "lucide-react";
+import { chosen } from "@/lib/chosen";
 import { HoverTooltip } from "@/components/hover-tooltip";
 import type { Meta } from "@/lib/cinemeta";
-import { useLetterboxd } from "@/lib/stremboxd/provider";
+import { useLetterboxd } from "@/lib/letterboxd/use-letterboxd";
 import {
   fetchLetterboxdFriendsReviews,
   fetchLetterboxdReviewsDirect,
   type LetterboxdReview,
   type LetterboxdReviewSort,
-} from "@/lib/stremboxd/client";
+} from "@/lib/letterboxd/reviews";
 import { openUrl } from "@/lib/window";
 import { LANGUAGES, useT, useUiLanguage } from "@/lib/i18n";
 import { useSettings } from "@/lib/settings";
@@ -122,8 +123,8 @@ function LetterboxdReviewsInner({ meta, imdbId }: { meta: Meta; imdbId: string |
       }
     }
 
-    // Also fetch friends reviews in parallel (if full mode connected)
-    if (current() && lb.isFullConnected && lb.username) {
+    // Also fetch friends reviews in parallel (with a username set)
+    if (current() && lb.username) {
       setLoadingFriends(true);
       setFriendsReviews([]);
       try {
@@ -135,7 +136,7 @@ function LetterboxdReviewsInner({ meta, imdbId }: { meta: Meta; imdbId: string |
         if (current()) setLoadingFriends(false);
       }
     }
-  }, [effectiveImdbId, lb.isFullConnected, lb.username, sort]);
+  }, [effectiveImdbId, lb.username, sort]);
 
   useEffect(() => {
     fetchReviews();
@@ -233,7 +234,7 @@ function LetterboxdReviewsInner({ meta, imdbId }: { meta: Meta; imdbId: string |
               label={t("All")}
               count={reviews.length}
             />
-            {lb.isFullConnected && lb.username && (
+            {lb.username && (
               <FilterBtn
                 active={filter === "friends"}
                 onClick={() => {
@@ -371,7 +372,7 @@ function LetterboxdReviewsInner({ meta, imdbId }: { meta: Meta; imdbId: string |
                   {review.avatar ? (
                     <img
                       src={review.avatar}
-                      alt={review.author}
+                      alt=""
                       className="h-9 w-9 rounded-full object-cover"
                       loading="lazy"
                       referrerPolicy="no-referrer"
@@ -487,6 +488,7 @@ function FilterBtn({
       className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
         active ? "bg-ink text-canvas" : "text-ink-muted hover:bg-raised hover:text-ink"
       }`}
+      {...chosen(active)}
     >
       {icon}
       {label}

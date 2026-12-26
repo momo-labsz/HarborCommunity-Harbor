@@ -52,6 +52,7 @@ function harness() {
       {
         "@/lib/durable-store": {
           durableSetItem: (key: string, value: string) => storage.setItem(key, value),
+          durableRemoveItem: (key: string) => storage.removeItem(key),
           syncDurableStore: () => {},
         },
       },

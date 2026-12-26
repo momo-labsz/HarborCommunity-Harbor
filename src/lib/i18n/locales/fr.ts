@@ -1,9 +1,27 @@
+import discoverWords from "./fr/discover-words";
+import playerWords from "./fr/player-words";
+import pickerWords from "./fr/picker-words";
+import sourceFailure from "./fr/source-failure";
+import interfaceFill from "./fr/interface-fill";
+import interfaceFill2 from "./fr/interface-fill-2";
+import accountSync from "./fr/account-sync";
+import letterboxd from "./fr/letterboxd";
+import profilePrivacy from "./fr/profile-privacy";
 import readerTools from "./fr/reader-tools";
 import seekSteps from "./fr/seek-steps";
+import searchShortcuts from "./fr/search-shortcuts";
+import torboxLibrary from "./fr/torbox-library";
+import noSources from "./fr/no-sources";
+import libraryDetails from "./fr/library-details";
 import episodeHeatmap from "./fr/episode-heatmap";
+import screensaver from "./fr/screensaver";
 import reviews from "./fr/reviews";
+import personWords from "./fr/person-words";
+import simklRemoval from "./fr/simkl-removal";
+import listRemoval from "./fr/list-removal";
 import playOrders from "./fr/play-orders";
 import pickerModern from "./fr/picker-modern";
+import androidConnect from "./fr/android-connect";
 import hdrAuto from "./fr/hdr-auto";
 import gameRomLibrary from "./fr/game-rom-library";
 import gameNotes from "./fr/game-notes";
@@ -139,6 +157,11 @@ const fr: Record<string, string> = {
     "Âge conseillé et avertissements au début de la lecture.",
   ...gameCommunity,
   ...episodeHeatmap,
+  ...searchShortcuts,
+  ...torboxLibrary,
+  ...noSources,
+  ...libraryDetails,
+  ...screensaver,
   ...gamePokemon,
   ...torrentDialog,
   "nav.games": "Jeux",
@@ -425,7 +448,11 @@ const fr: Record<string, string> = {
   ...playOrders,
   ...pickerModern,
   ...hdrAuto,
+  ...androidConnect,
   ...reviews,
+  ...personWords,
+  ...simklRemoval,
+  ...listRemoval,
   ...queueBasket,
   ...smartPicture,
   ...liveWeb,
@@ -488,9 +515,22 @@ const fr: Record<string, string> = {
     "Refract n’a pas pu confirmer la modification de la liste. Réessayez.",
   "Refract HTTP {status}": "Refract HTTP {status}",
   ...readerTools,
+  ...themeHarbor,
+  ...discoverWords,
+  ...playerWords,
+  ...pickerWords,
+  ...awardWords,
+  ...sourceFailure,
+  ...profilePrivacy,
+  ...letterboxd,
+  ...accountSync,
+  ...interfaceFill,
+  ...interfaceFill2,
 };
 
 export default fr;
 import videoCast from "./fr/video-cast";
 import castStudio from "./fr/cast-studio";
 import externalAudio from "./fr/external-audio";
+import themeHarbor from "./fr/theme-harbor";
+import awardWords from "./fr/award-words";

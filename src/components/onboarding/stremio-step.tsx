@@ -2,6 +2,7 @@ import { Check, ChevronLeft, ExternalLink, Loader2 } from "lucide-react";
 import { useState } from "react";
 import stremioLogo from "@/assets/stremio-wordmark.png";
 import { useAuth } from "@/lib/auth";
+import { stremioLoginError } from "@/lib/stremio";
 import { useT } from "@/lib/i18n";
 import { openUrl } from "@/lib/window";
 
@@ -54,7 +55,7 @@ export function StremioStep() {
     try {
       await signIn(email, password);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("Sign-in failed"));
+      setError(stremioLoginError(err, t));
     } finally {
       setBusy(false);
     }

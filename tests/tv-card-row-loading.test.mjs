@@ -32,6 +32,7 @@ function wideCard({ row, meta }) {
       useState: (initial) => [typeof initial === "function" ? initial() : initial, () => {}],
     },
     "react/jsx-runtime": { jsx, jsxs: jsx, Fragment: "fragment" },
+    "@/components/title-logo": { TitleLogo: "img" },
     "./row": { RowCardWidthContext },
     "@/lib/settings": { useSettings: () => ({ settings }) },
     "@/lib/view": { useViewActions: () => ({}) },

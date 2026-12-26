@@ -3,6 +3,7 @@ import type { PlayerSnapshot } from "./bridge";
 /** The completion ratio Harbor uses for watched state and resume ownership. */
 export const PLAYBACK_FINISH_RATIO = 0.85;
 const END_RATIO = PLAYBACK_FINISH_RATIO;
+const UNKNOWN_LENGTH_MIN_SEC = 300;
 
 /** Accepting the real end prompt uses Harbor's completion threshold by default.
  * An explicit per-media watched threshold still takes precedence. */
@@ -50,5 +51,7 @@ export function isPlaybackFinished(
   finishRatio = PLAYBACK_FINISH_RATIO,
 ): boolean {
   if (snap.durationSec > 0 && positionSec / snap.durationSec >= finishRatio) return true;
+  // Without a length, a dropped connection a few minutes in also reports "ended".
+  if (!(snap.durationSec > 0) && positionSec < UNKNOWN_LENGTH_MIN_SEC) return false;
   return isNaturalEnd(snap, positionSec, finishRatio);
 }

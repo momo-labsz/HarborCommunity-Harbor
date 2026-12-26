@@ -115,8 +115,6 @@ const sweep: Record<string, string> = {
   "All categories": "كل الفئات",
   "All details": "كل التفاصيل",
   "All movies": "كل الأفلام",
-  "All of them start on. Take off the ones you do not pay for.":
-    "تبدأ جميعها مفعّلة. ألغِ تحديد ما لا تدفع مقابله.",
   "All selected": "الكل محدد",
   "All set. Everything below came over from your phone.": "تم كل شيء. كل ما في الأسفل جاء من هاتفك.",
   "All shows": "كل المسلسلات",
@@ -811,7 +809,6 @@ const sweep: Record<string, string> = {
     "اتركه فارغًا لاستخدام خادم مجتمع Harbor، أو أدخل عنوان خادم تشغّله بنفسك.",
   "Let the TV keep its own theme": "ترك التلفزيون بسمته الخاصة",
   Letterboxd: "Letterboxd",
-  "Letterboxd connection": "الاتصال بـ Letterboxd",
   "Letterboxd, Trakt, Metacritic, and audience scores.":
     "تقييمات Letterboxd وTrakt وMetacritic والجمهور.",
   "Library, watch progress, and addons are syncing.":
@@ -1862,6 +1859,7 @@ const sweep: Record<string, string> = {
   "{n} channels": "{n} قناة",
   "{n} characters": "{n} شخصية",
   "{n} min left": "بقي {n} دقيقة",
+  "1 more detail": "تفصيل إضافي واحد",
   "{n} more details": "{n} تفاصيل إضافية",
   "{n} ms round trip": "{n} ms ذهابًا وإيابًا",
   "{n} nominations": "{n} ترشيحًا",

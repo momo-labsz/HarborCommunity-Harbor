@@ -316,7 +316,8 @@ export function createThemeDom(html: string) {
       nativeClicks.set(target, handler);
     },
     key: (key: string) => {
-      for (const listener of windowListeners.get("keydown") ?? []) listener({ key });
+      for (const listener of windowListeners.get("keydown") ?? [])
+        listener({ key, preventDefault: () => {} });
       flush();
     },
     tick: () => {

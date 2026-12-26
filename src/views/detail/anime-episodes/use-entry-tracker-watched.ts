@@ -33,6 +33,8 @@ type EntrySets = {
   mal: ReadonlyMap<string, Set<string>>;
 };
 
+const NOTHING: ReadonlyMap<string, Set<string>> = new Map();
+
 /**
  * For a multi-cour provider season, load progress for each *verified* native
  * source entry independently. Never apply the selected hero's first-cour
@@ -120,7 +122,6 @@ export function useEntryTrackerWatched(episodes: KitsuEpisode[]): EntrySets {
 
   // Previously selected seasons must not leak their watched state while
   // the selected season's own entries are still loading.
-  if (groups.length < 2 || snapshot?.key !== key)
-    return { key, anilist: new Map(), mal: new Map() };
+  if (groups.length < 2 || snapshot?.key !== key) return { key, anilist: NOTHING, mal: NOTHING };
   return snapshot;
 }

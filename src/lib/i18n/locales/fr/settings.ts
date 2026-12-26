@@ -64,7 +64,6 @@ const settings: Record<string, string> = {
     "Environ 200 lignes de JavaScript, sans dépendances. Lisez-les avant le déploiement si vous voulez savoir ce qui sera exécuté.",
   "About AniList": "À propos d’AniList",
   "About Simkl": "À propos de Simkl",
-  "About Stremboxd": "À propos de Stremboxd",
   "About Trakt": "À propos de Trakt",
   "About two minutes for the auto-deploy path.":
     "Environ deux minutes avec le déploiement automatique.",
@@ -240,8 +239,6 @@ const settings: Record<string, string> = {
   "box above.": "dans le champ ci-dessus.",
   "Box color": "Couleur de l’encadré",
   "Brighten dark movies": "Éclaircir les films sombres",
-  "Bring your Letterboxd watchlist, diary, liked films and lists into Harbor via the Stremboxd bridge.":
-    "Importez dans Harbor votre liste de films à voir, votre journal, vos films aimés et vos listes Letterboxd via la passerelle Stremboxd.",
   "Brings back the small in-app tips you've dismissed without redoing the welcome flow.":
     "Rétablit les petites astuces dans l’application que vous avez ignorées, sans relancer le parcours de bienvenue.",
   "Browse pull requests": "Parcourir les pull requests",
@@ -270,7 +267,6 @@ const settings: Record<string, string> = {
   "Caps file size. Unknown sizes still pass.":
     "Limite la taille des fichiers. Ceux dont la taille est inconnue sont tout de même acceptés.",
   "Card size": "Taille des cartes",
-  "Catalogs to show": "Catalogues à afficher",
   "Catch stremio:// install links inside Harbor":
     "Ouvrir les liens d’installation stremio:// dans Harbor",
   "Chat ID": "ID de la discussion",
@@ -344,7 +340,6 @@ const settings: Record<string, string> = {
     "Le mode condensé affiche une recommandation, des vignettes de qualité et un panneau. Stremio affiche une liste simple regroupée par extension, sans notation.",
   "Confirm clear": "Confirmer l’effacement",
   "Confirm full reset": "Confirmer la réinitialisation complète",
-  "Connect / Verify": "Connecter / Vérifier",
   "Connect AniList": "Connecter AniList",
   "Connect Discord or Telegram and Harbor posts a message when something you follow is about to drop. Hit Test to send yourself a sample first.":
     "Connectez Discord ou Telegram et Harbor publiera un message lorsqu’un contenu que vous suivez sera sur le point de sortir. Appuyez d’abord sur Tester pour vous envoyer un exemple.",
@@ -385,8 +380,6 @@ const settings: Record<string, string> = {
   "Could not reach the server within 1.5 seconds. Check the address and that the server machine is online.":
     "Impossible de joindre le serveur dans un délai de 1.5 secondes. Vérifiez l’adresse et assurez-vous que la machine hébergeant le serveur est en ligne.",
   "Could not read that file.": "Impossible de lire ce fichier.",
-  "Could not resolve that Letterboxd list URL.":
-    "Impossible de résoudre l’URL de cette liste Letterboxd.",
   "Could not send:": "Impossible d’envoyer :",
   "Couldn't create the profile. {error}": "Impossible de créer le profil. {error}",
   "Couldn't delete the profile. {error}": "Impossible de supprimer le profil. {error}",
@@ -550,7 +543,6 @@ const settings: Record<string, string> = {
     "Vide. Les réglages ci-dessus couvrent les besoins de la plupart des utilisateurs.",
   "Enable all": "Tout activer",
   "Enable Anime4K": "Activer Anime4K",
-  "Enable Letterboxd integration": "Activer l’intégration de Letterboxd",
   "Enable or disable rule": "Activer ou désactiver la règle",
   "Enable rule": "Activer la règle",
   "Enable SVP": "Activer SVP",
@@ -777,7 +769,6 @@ const settings: Record<string, string> = {
   "Hero carousel, Top 10, Trending, In Theaters, per-service rails. Addon catalogs append underneath, deduped.":
     "Carrousel principal, Top 10, Tendances, Au cinéma et rangées par service. Les catalogues des extensions sont ajoutés en dessous, sans doublons.",
   hidden: "masqué",
-  "Hidden catalogs": "Catalogues masqués",
   "Hide adult content": "Masquer le contenu pour adultes",
   "Hide anime": "Masquer les anime",
   "Hide badge": "Masquer le badge",
@@ -969,9 +960,7 @@ const settings: Record<string, string> = {
     "Permettez à vos amis Discord de voir ce que vous regardez, avec l’affiche de la série et une barre de progression en direct. Sur ordinateur uniquement, et seul votre propre client Discord est utilisé (aucune donnée ne transite par un serveur Harbor).",
   "Let your graphics card do the heavy lifting of decoding video. It saves battery and keeps the CPU cool. Auto is right for almost everyone; only switch if playback looks wrong or won't start.":
     "Laissez votre carte graphique se charger du décodage vidéo. Cela économise la batterie et évite de faire chauffer le processeur. Le mode Auto convient à presque tout le monde ; ne le changez que si la lecture présente des problèmes ou ne démarre pas.",
-  "Letterboxd password": "Mot de passe Letterboxd",
   "Letterboxd username": "Nom d’utilisateur Letterboxd",
-  "letterboxd.com/username/list/slug": "letterboxd.com/username/list/slug",
   "Library & metadata": "Bibliothèque et métadonnées",
   "Library is empty. Nothing to repair.": "La bibliothèque est vide. Rien à réparer.",
   "Library, watch progress, and addon collection sync from this account.":
@@ -979,7 +968,6 @@ const settings: Record<string, string> = {
   "Lifts shadows so the pitch-black scenes are actually watchable.":
     "Éclaircit les ombres pour que les scènes plongées dans le noir soient enfin regardables.",
   "Lighter (w300)": "Plus léger (w300)",
-  "Liked Films": "Films aimés",
   "Likely cam": "Version CAM probable",
   "Legacy compatibility option": "Option de compatibilité héritée",
   "Line-free video mode": "Mode vidéo sans lignes",
@@ -1275,7 +1263,6 @@ const settings: Record<string, string> = {
     "PNG, JPG, WebP, GIF, MP4, WebM, MOV. Jusqu’à 6 fichiers de 100 MB chacun.",
   "Point Harbor at a streaming server on another machine, like the Stremio service on a home server. P2P streams download and play from that machine instead of this one.":
     "Connectez Harbor à un serveur de streaming sur une autre machine, comme le service Stremio d’un serveur domestique. Les flux P2P sont téléchargés et lus depuis cette machine plutôt que celle-ci.",
-  "Popular This Week": "Populaires cette semaine",
   "Popular · AIO": "Populaire · AIO",
   "Poster image quality": "Qualité d’image des affiches",
   "Poster size": "Taille des affiches",
@@ -1323,7 +1310,6 @@ const settings: Record<string, string> = {
     "Mise à l’échelle en temps réel par le GPU, qui affine les contours et lisse les dégradés des anime, directement intégrée au lecteur de Harbor. La configuration en un geste ci-dessous récupère les shaders, rien d’autre à installer.",
   "Receive early builds with the newest fixes before they reach the stable release. Betas can be rough around the edges; switch this off to return to stable at the next update.":
     "Recevez en avant-première des versions intégrant les tout derniers correctifs, avant leur arrivée dans la version stable. Les versions bêta peuvent comporter des défauts, désactivez cette option pour revenir à la version stable lors de la prochaine mise à jour.",
-  "Recommended for You": "Recommandé pour vous",
   "Record GIF": "Enregistrer un GIF",
   Recovery: "Récupération",
   "Redeploy instructions": "Instructions de redéploiement",
@@ -1562,7 +1548,6 @@ const settings: Record<string, string> = {
     "Afficher les fils de discussion et les commentaires d’AniList sur les pages de détails des anime.",
   "Show IMDb score on cards": "Afficher la note IMDb sur les fiches",
   "Show MAL score on cards": "Afficher la note MAL sur les fiches",
-  "Show my rating on movie posters": "Afficher ma note sur les affiches de films",
   "Show on Discord": "Afficher sur Discord",
   "Show what you are listening to": "Afficher ce que vous écoutez",
   "Share the track, artist and album art while music plays, with a Listen in Harbor button.":
@@ -1854,7 +1839,6 @@ const settings: Record<string, string> = {
     "Le jeton fonctionne, mais aucun compte n’a été renvoyé. Vérifiez les autorisations du jeton.",
   "Tone-mapping curve": "Courbe de mappage tonal",
   "Top 10 ribbon": "Ruban Top 10",
-  "Top 250": "Top 250",
   "Top bar": "Barre supérieure",
   "Top dock": "Dock supérieur",
   "Top of card": "En haut de la carte",
@@ -1898,7 +1882,6 @@ const settings: Record<string, string> = {
   "tvOS chrome": "interface tvOS",
   "Two paths: Harbor handles the deploy for you, or you do it yourself with wrangler.":
     "Deux possibilités : Harbor gère le déploiement pour vous, ou vous le faites vous-même avec wrangler.",
-  "Two-factor authentication code": "Code d’authentification à deux facteurs",
   "Type what you want in plain language and let a model find it. Bring your own API key.":
     "Décrivez ce que vous voulez en langage naturel et laissez un modèle le trouver. Utilisez votre propre clé API.",
   "Type what you want in plain language and let a model find it. Bring your own OpenRouter key.":
@@ -1955,7 +1938,6 @@ const settings: Record<string, string> = {
     "Vous utilisez AIOStreams ou une autre extension d’agrégation ? Son tri et son filtrage s’effectuent dans l’extension avant même que Harbor ne voie les résultats, puis Harbor applique en plus le filtre des flux et l’ordre des résultats définis ci-dessus. Si les résultats sont moins nombreux que prévu, gardez l’un des deux côtés permissif : assouplissez les filtres internes de l’extension ou réglez le filtre des flux de Harbor sur Équilibré ou Désactivé.",
   "v3 API key": "clé API v3",
   "Verified status": "Statut vérifié",
-  "Verify & connect": "Vérifier et se connecter",
   "Verify it works": "Vérifier que cela fonctionne",
   "View all": "Tout afficher",
   "Vocal clarity": "Clarté des voix",
@@ -2054,6 +2036,8 @@ const settings: Record<string, string> = {
   "Workers Scripts": "Scripts Workers",
   "Working…": "Traitement en cours…",
   "Wrong year": "Année incorrecte",
+  "Your logins for Harbor, Nuvio, trackers, music and media servers, and your API and debrid keys.":
+    "Vos connexions à Harbor, Nuvio, aux services de suivi, à la musique et aux serveurs multimédias, ainsi que vos clés API et debrid.",
   "Xtream credentials were left out of this backup.":
     "Les identifiants Xtream ont été exclus de cette sauvegarde.",
   "You have unsaved changes that will be lost when switching profiles. Continue?":
@@ -2073,7 +2057,6 @@ const settings: Record<string, string> = {
   "Your face in Watch Together rooms, sessions, and chat. Sits on top of your Stremio account.":
     "Votre visage dans les salons, les sessions et le chat de Regarder ensemble. Il se superpose à votre compte Stremio.",
   "YOUR FILTERS": "VOS FILTRES",
-  "Your Letterboxd password": "Votre mot de passe Letterboxd",
   "Your own badges, matched against the stream's name with a pattern. Great for release groups, providers, or anything the built-in badges don't cover. Imported packs land here too.":
     "Vos propres badges, associés au nom du flux à l’aide d’un motif. Idéal pour les groupes de publication, les fournisseurs ou tout ce que les badges intégrés ne couvrent pas. Les packs importés arrivent également ici.",
   "Your relay": "Votre relais",

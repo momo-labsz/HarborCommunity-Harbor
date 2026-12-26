@@ -698,7 +698,7 @@ dependencies = [
 
 [[package]]
 name = "harbor-music-module"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "libmpv2",
  "libmpv2-sys",

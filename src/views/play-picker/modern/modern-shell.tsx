@@ -28,11 +28,13 @@ export function ModernShell({ state, children, ...side }: ModernShellProps) {
   const covered = useTitleBarHeight();
   return (
     <ModernStateProvider state={state}>
-      {/* The page gets no ring from the TV navigation, and focus-visible does not match what a
-          controller has moved to before any key was pressed. */}
+      {/* Scripted controller focus can precede the first key press. Give Blink a
+          local target so switching input only restyles the focused picker button. */}
       <div
         data-look=""
-        className="@container/modern [html[data-input-modality=keys]_&_:focus]:outline-2 [html[data-input-modality=keys]_&_:focus]:outline-offset-2 [html[data-input-modality=keys]_&_:focus]:outline-accent"
+        onFocusCapture={(event) => event.target.setAttribute("data-picker-focus", "")}
+        onBlurCapture={(event) => event.target.removeAttribute("data-picker-focus")}
+        className="@container/modern [html[data-input-modality=keys]_&_button[data-picker-focus]:focus]:outline-2 [html[data-input-modality=keys]_&_button[data-picker-focus]:focus]:outline-offset-2 [html[data-input-modality=keys]_&_button[data-picker-focus]:focus]:outline-accent"
         style={{ "--modern-top": `${covered}px` } as CSSProperties}
       >
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-7 gap-y-8 [@media(max-height:760px)]:gap-y-5 @min-[1084px]/modern:grid-cols-[300px_minmax(0,1fr)] @min-[1200px]/modern:grid-cols-[340px_minmax(0,1fr)] @min-[1200px]/modern:gap-x-9 @min-[1404px]/modern:gap-x-12">

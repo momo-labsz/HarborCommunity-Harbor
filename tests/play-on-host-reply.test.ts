@@ -32,6 +32,7 @@ function rig() {
     store,
     pairing,
     reply: (clientId, ack) => void sent.push({ clientId, ack }),
+    controlAllowed: () => true,
   });
   return { pairing, router, sent };
 }

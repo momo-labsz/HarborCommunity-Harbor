@@ -349,7 +349,6 @@ const catalog11: Record<string, string> = {
   Versions: "Versioni",
   "Versions ({count})": "Versioni ({count})",
   "View {title}": "Visualizza {title}",
-  Viewport: "Area visibile",
   "Voice search": "Ricerca vocale",
   "Wait {seconds}s": "Attendi {seconds} s",
   "Waiting for": "In attesa di",

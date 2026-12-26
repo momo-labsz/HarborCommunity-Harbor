@@ -38,7 +38,6 @@ test("avatar upload preserves legacy URLs, requires save, retains photo on failu
     failure = false,
     pending,
     resolve;
-  const providerWrites = [];
   const writes = [],
     uploads = [],
     saved = [];
@@ -53,12 +52,6 @@ test("avatar upload preserves legacy URLs, requires save, retains photo on failu
         updateProfile: (...args) => writes.push(args),
       }),
     },
-    "@/lib/settings": {
-      useSettings: () => ({
-        settings: { accountProvider: "nuvio" },
-        update: (patch) => writes.push(patch),
-      }),
-    },
     "@/lib/social/avatar": {
       uploadAvatar: async (blob) => {
         uploads.push(blob);
@@ -69,13 +62,6 @@ test("avatar upload preserves legacy URLs, requires save, retains photo on failu
       removeAvatar: async () => ({}),
     },
     "@/lib/social/avatar-image": { fileToAvatarWebp: async () => new Blob(["image"]) },
-    "@/lib/nuvio/nuvio-client": { getNuvioProfileIndexForHarborProfile: () => 1 },
-    "@/lib/nuvio/nuvio-profiles": {
-      updateNuvioProfile: async (...args) => {
-        providerWrites.push(args);
-        return true;
-      },
-    },
     "@/lib/account/avatar-sync": { markAvatarSynced: () => {} },
     "@/lib/theme-auth": {
       currentAuthor: () => ({ avatar: "https://old/avatar.png" }),
@@ -132,7 +118,7 @@ test("avatar upload preserves legacy URLs, requires save, retains photo on failu
     await select();
     await click("Save photo");
     assert.equal(saved[0].avatarUrl, "https://harbor/photo.webp");
-    assert.deepEqual(providerWrites, [[1, { avatarUrl: "https://harbor/photo.webp" }]]);
+    assert.deepEqual(writes, [["a", { avatar: "https://harbor/photo.webp" }]]);
     assert.equal(document.querySelector("img").src, "https://harbor/photo.webp");
     await select();
     pending = new Promise((r) => {

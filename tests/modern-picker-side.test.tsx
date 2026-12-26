@@ -15,6 +15,8 @@ const { ButtonRow } = await import("@/views/play-picker/modern/button-row");
 
 const film = (partial: Partial<Meta> = {}) => ({ ...FILM, ...partial }) as Meta;
 const SHOW = { id: "kitsu:1", type: "series", name: "A Show" } as Meta;
+// The same show opened from Cinemeta: the page's views take it for no anime.
+const BY_IMDB = { id: "tt0000002", type: "series", name: "A Show" } as Meta;
 const EPISODE: PlayEpisode = { season: 1, episode: 4, name: "Rescue", still: "still.jpg" };
 
 const raw = (selector: string) => document.querySelector(selector)?.textContent ?? null;
@@ -517,6 +519,27 @@ test("the sub and dub group follows the setting for that mark, and only anime ha
     } finally {
       await view.unmount();
     }
+  }
+});
+
+test("sources that were read keep their sub and dub group on a page taken for no anime", async () => {
+  const said = ["sub", "dub", "dub", "dual"] as const;
+  // What they say parts from their languages, so the counts show which of the two is asked.
+  const streams = episodeSources().map((stream, at) => ({
+    ...stream,
+    dubSub: said[at],
+    soundLanguages: [],
+  }));
+  const view = await renderModern({ streams, meta: BY_IMDB, episode: EPISODE, isAnime: false });
+  try {
+    const counts = [...document.querySelectorAll('[data-group="dub"] button')].map(
+      (choice) => choice.querySelector("span")?.textContent ?? "",
+    );
+    assert.deepEqual(counts, ["", "1", "2", "1"], "any, subbed, dubbed, dual");
+    await act(() => view.state().setFilter("dub", "dub"));
+    assert.equal(document.querySelectorAll("[data-row]").length, 2);
+  } finally {
+    await view.unmount();
   }
 });
 

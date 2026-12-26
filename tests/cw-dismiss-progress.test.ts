@@ -7,7 +7,11 @@ import test from "node:test";
 import ts from "typescript";
 import { dedupeCwItems } from "../src/lib/cw-dedupe";
 import { flattenCwSourceMembers } from "../src/lib/cw-members.ts";
-import { resolvedEpisodeCoords as realEpisodeCoords, type LibraryItem } from "../src/lib/stremio";
+import {
+  CLOUD_OK,
+  resolvedEpisodeCoords as realEpisodeCoords,
+  type LibraryItem,
+} from "../src/lib/stremio";
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
@@ -97,6 +101,7 @@ function harness(seed?: string, onChange = () => {}, options: { nuvio?: boolean 
       setItemWithRecovery: (k: string, v: string) => data.set(k, v),
     },
     "./stremio": {
+      CLOUD_OK,
       episodeFromVideoId: (id?: string) => {
         const parts = id?.split(":") ?? [];
         if (parts.length < 3) return null;
@@ -106,13 +111,13 @@ function harness(seed?: string, onChange = () => {}, options: { nuvio?: boolean 
       },
     },
     "./stremio-write-queue": {
-      cloudLibraryPut: (...args: unknown[]) => {
+      cloudClearPosition: (...args: unknown[]) => {
         cloudWrites.push(args);
         return Promise.resolve(true);
       },
     },
     "./render-cause": { noteNotify: () => {} },
-    "./nuvio/nuvio-client": { isNuvioSignedIn: () => options.nuvio === true },
+    "./nuvio/nuvio-client": { getNuvioAccountId: () => (options.nuvio ? "account" : null) },
     "./nuvio/nuvio-sync": {
       isNuvioProviderActive: () => options.nuvio === true,
       resolveNuvioProfileIndex: () => 0,
@@ -175,8 +180,23 @@ function item(external?: "trakt" | "simkl" | "publicmetadb"): LibraryItem {
   };
 }
 
+test("typed TMDB dismissals survive activity on the other media type", () => {
+  for (const [watched, hidden] of [
+    ["tmdb:tv:123", "tmdb:movie:123"],
+    ["tmdb:movie:123", "tmdb:tv:123"],
+  ]) {
+    const { api } = harness(JSON.stringify({ [watched]: Date.now(), [hidden]: Date.now() }));
+    assert.equal(api.cwDismissalCoversEvidence(watched, 0), true);
+    api.undismissCw(watched);
+    assert.equal(api.cwDismissalCoversEvidence(watched, 0), false);
+    assert.equal(api.cwDismissalCoversEvidence(hidden, 0), true);
+  }
+});
+
+const freshAt = () => new Date(Date.now() + 60_000).toISOString();
+
 for (const source of [undefined, "trakt", "simkl"] as const) {
-  test(`dismissed ${source ?? "library"} progress stays hidden until it advances`, () => {
+  test(`dismissed ${source ?? "library"} progress stays hidden until newer playback arrives`, () => {
     const h = harness();
     const value = item(source);
     h.api.dismissCw(value, null);
@@ -187,6 +207,14 @@ for (const source of [undefined, "trakt", "simkl"] as const) {
     );
     assert.equal(
       h.api.isCwDismissed({ ...value, state: { ...value.state!, timeOffset: 300 } }),
+      true,
+      "a larger stale ratio without new activity must not lift the dismissal",
+    );
+    assert.equal(
+      h.api.isCwDismissed({
+        ...value,
+        state: { ...value.state!, timeOffset: 300, lastWatched: freshAt() },
+      }),
       false,
     );
   });
@@ -205,8 +233,16 @@ test("a mapped PMDB entry inherits the old TMDB dismissal", () => {
   assert.equal(h.api.isCwDismissed(mapped), true);
   assert.equal(
     h.api.isCwDismissed({ ...mapped, state: { ...mapped.state!, timeOffset: 600 } }),
+    true,
+    "a stale larger ratio does not lift the old dismissal",
+  );
+  assert.equal(
+    h.api.isCwDismissed({
+      ...mapped,
+      state: { ...mapped.state!, timeOffset: 600, lastWatched: freshAt() },
+    }),
     false,
-    "newer progress still lifts the old dismissal",
+    "newer playback lifts the old dismissal",
   );
 });
 
@@ -237,18 +273,33 @@ test("dismissing a mapped entry also covers its alias", () => {
       ...alias,
       state: { ...alias.state!, timeOffset: 300 },
     }),
-    false,
+    true,
+    "stale progress on the alias stays hidden",
   );
   assert.equal(
     restored.api.isCwDismissed({
       ...alias,
       state: { ...alias.state!, episode: 3, video_id: "tmdb:tv:1396:1:3" },
     }),
+    true,
+    "a derived later episode without newer activity stays hidden",
+  );
+  assert.equal(
+    restored.api.isCwDismissed({
+      ...alias,
+      state: {
+        ...alias.state!,
+        episode: 3,
+        video_id: "tmdb:tv:1396:1:3",
+        lastWatched: freshAt(),
+      },
+    }),
     false,
+    "newer playback on a later episode lifts the dismissal",
   );
 });
 
-test("a mapped movie dismissal also lifts when its alias gains progress", () => {
+test("a mapped movie dismissal lifts only when its alias gains newer playback", () => {
   const h = harness();
   const mapped: LibraryItem = {
     ...item("publicmetadb"),
@@ -264,6 +315,13 @@ test("a mapped movie dismissal also lifts when its alias gains progress", () => 
     h.api.isCwDismissed({
       ...alias,
       state: { ...alias.state!, timeOffset: 300 },
+    }),
+    true,
+  );
+  assert.equal(
+    h.api.isCwDismissed({
+      ...alias,
+      state: { ...alias.state!, timeOffset: 300, lastWatched: freshAt() },
     }),
     false,
   );
@@ -285,6 +343,13 @@ test("library maintenance timestamps cannot resurrect unchanged dismissed progre
   assert.equal(h.api.isCwDismissed(refreshed), true);
   assert.equal(
     h.api.isCwDismissed({ ...refreshed, state: { ...value.state!, timeOffset: 300 } }),
+    true,
+  );
+  assert.equal(
+    h.api.isCwDismissed({
+      ...value,
+      state: { ...value.state!, timeOffset: 300, lastWatched: freshAt() },
+    }),
     false,
   );
 });
@@ -391,40 +456,63 @@ test("playback after a far-ahead dismissal still brings the movie back", () => {
   );
 });
 
-test("an older tracker episode cannot undo dismissal, while later episodes and fresh rewatches can", () => {
+test("an older tracker episode cannot undo dismissal; a later episode needs newer playback", () => {
   const h = harness();
   const current = item("simkl");
   h.api.dismissCw(current, null);
   const older = { ...current, state: { ...current.state!, episode: 1, video_id: "tt-test:1:1" } };
   assert.equal(h.api.isCwDismissed(older), true);
   const later = { ...current, state: { ...current.state!, episode: 3, video_id: "tt-test:1:3" } };
-  assert.equal(h.api.isCwDismissed(later), false);
+  assert.equal(h.api.isCwDismissed(later), true);
+  assert.equal(
+    h.api.isCwDismissed({
+      ...later,
+      state: { ...later.state!, lastWatched: freshAt() },
+    }),
+    false,
+  );
   h.setResume(older, 100, Date.now() + 1000);
   assert.equal(h.api.isCwDismissed(older), false);
 });
 
-test("external dismissal clears resume and persists its progress checkpoint", () => {
+test("external dismissal clears resume and persists its dismissal", () => {
   const h = harness();
   const value = item("simkl");
   h.setResume(value, 400, Date.now() - 1000);
   h.api.dismissCw(value, null);
   assert.equal(h.resume.size, 0);
   const saved = h.data.get("harbor.cw.dismissed.v1")!;
-  assert.equal(JSON.parse(saved)[value._id].p, 0.4);
+  const record = JSON.parse(saved)[value._id];
+  assert.ok(typeof record === "number" ? record > 0 : record.t > 0);
   const reloaded = harness(saved);
   assert.equal(reloaded.api.isCwDismissed(value), true);
   assert.equal(
     reloaded.api.isCwDismissed({ ...value, state: { ...value.state!, timeOffset: 600 } }),
+    true,
+    "a stale ratio without new activity stays hidden after reload",
+  );
+  assert.equal(
+    reloaded.api.isCwDismissed({
+      ...value,
+      state: { ...value.state!, timeOffset: 600, lastWatched: freshAt() },
+    }),
     false,
   );
 });
 
-test("a different episode resurfaces and legacy dismissal records remain readable", () => {
+test("legacy dismissal records stay readable and require newer activity to lift", () => {
   const h = harness(JSON.stringify({ "tt-test": { t: Date.now(), v: "tt-test:1:2" } }));
   assert.equal(h.api.isCwDismissed(item()), true);
   const value = item();
   value.state = { ...value.state!, episode: 3, video_id: "tt-test:1:3" };
-  assert.equal(h.api.isCwDismissed(value), false);
+  assert.equal(h.api.isCwDismissed(value), true);
+  assert.equal(
+    h.api.isCwDismissed({
+      ...value,
+      state: { ...value.state!, lastWatched: freshAt() },
+    }),
+    false,
+  );
 });
 
 // Keep the real hook's stored advancement results across renders. Episode fetching
@@ -552,16 +640,21 @@ test("dismissing a deduped anime card hides every source and clears its progress
     "tracker-only groups do not write the Stremio cloud record",
   );
   const records = JSON.parse(h.data.get("harbor.cw.dismissed.v1")!);
-  assert.equal(records["group|simkl|mal%3A101|mal%3A101%3A1%3A2|1|2"].e, 2);
-  assert.equal(records["group|trakt|mal%3A101|mal%3A101%3A1%3A4|1|4"].e, 4);
-  assert.equal(records["group|simkl|mal%3A101|mal%3A101%3A1%3A5|1|5"].e, 5);
+  for (const key of [
+    "group|simkl|mal%3A101|mal%3A101%3A1%3A2|1|2",
+    "group|trakt|mal%3A101|mal%3A101%3A1%3A4|1|4",
+    "group|simkl|mal%3A101|mal%3A101%3A1%3A5|1|5",
+  ]) {
+    const record = records[key];
+    assert.ok(typeof record === "number" ? record > 0 : record?.t > 0, key);
+  }
   assert.equal(
     h.api.isCwDismissed({
       ...displayed,
       state: { ...displayed.state!, episode: 6, video_id: "mal:101:1:6" },
     }),
-    false,
-    "a later episode follows normal resurfacing semantics",
+    true,
+    "a derived later episode without newer activity stays hidden",
   );
   h.setResume(mal, 500, Date.now() + 1000);
   assert.equal(
@@ -595,9 +688,9 @@ test("a grouped dismissal writes the Stremio library checkpoint once for a mixed
 
   assert.equal(h.resume.size, 0);
   assert.equal(h.cloudWrites.length, 1);
-  const [, written] = h.cloudWrites[0] as [string, LibraryItem];
-  assert.equal(written.state?.timeOffset, 0);
-  assert.equal(written.state?.video_id, "tt100:1:3");
+  const [, cleared] = h.cloudWrites[0] as [string, LibraryItem];
+  assert.equal(cleared._id, "tt100");
+  assert.equal(cleared.state?.video_id, "tt100:1:3");
 });
 
 test("a grouped dismissal clears local Continue Watching for local members", () => {
@@ -673,8 +766,21 @@ test("a grouped dismissal keeps an earlier stale checkpoint hidden", () => {
       ...early,
       state: { ...early.state!, video_id: "mal:101:1:6", episode: 6 },
     }),
+    true,
+    "a later episode without newer activity stays hidden",
+  );
+  assert.equal(
+    h.api.isCwDismissed({
+      ...early,
+      state: {
+        ...early.state!,
+        video_id: "mal:101:1:6",
+        episode: 6,
+        lastWatched: freshAt(),
+      },
+    }),
     false,
-    "a later episode still resurfaces",
+    "newer playback on a later episode lifts the dismissal",
   );
 });
 
@@ -755,7 +861,14 @@ for (const kind of ["advanced", "resurfaced"] as const) {
     const newer = { ...visible, state: { ...visible.state!, episode: 4, video_id: "tt-test:1:4" } };
     if (kind === "advanced") advanced.set(newer._id, newer);
     else extra[0] = newer;
-    assert.deepEqual(render(inputs), [newer], "a later episode is not permanently hidden");
+    assert.deepEqual(render(inputs), [], "a derived later episode stays hidden");
+    const watchedNewer = {
+      ...newer,
+      state: { ...newer.state!, lastWatched: freshAt() },
+    };
+    if (kind === "advanced") advanced.set(newer._id, watchedNewer);
+    else extra[0] = watchedNewer;
+    assert.deepEqual(render(inputs), [watchedNewer], "newer playback is not permanently hidden");
   });
 }
 
@@ -859,9 +972,33 @@ test("private-store migration preserves old dismissals only for profiles that ex
   h.setPrivateProfile("alice");
   assert.equal(
     h.api.isCwDismissed(advanced),
-    false,
-    "migration retains episode progress for resurfacing",
+    true,
+    "migrated dismissals also stay ahead of derived later episodes",
   );
+  assert.equal(
+    h.api.isCwDismissed({
+      ...advanced,
+      state: { ...advanced.state!, lastWatched: freshAt() },
+    }),
+    false,
+    "migrated dismissals lift on genuinely newer playback",
+  );
+});
+
+test("each Continue Watching filter reads its own profile and follows checkpoint changes", () => {
+  const h = harness(JSON.stringify({ "tt-test": Date.now() }));
+  h.data.set("harbor.profiles.v1", JSON.stringify({ profiles: [{ id: "alice" }] }));
+  const rows = [item(), { ...item(), _id: "another" }];
+  for (const id of ["alice", "new-profile", "alice"]) {
+    h.setPrivateProfile(id);
+    const filtered = h.api.withoutDismissed(rows);
+    assert.deepEqual(
+      filtered,
+      rows.filter((entry) => !h.api.isCwDismissed(entry)),
+    );
+    assert.equal(filtered.length, id === "alice" ? 1 : 2);
+    assert.equal(rows.length, 2);
+  }
 });
 
 test("migration leaves existing private choices intact, including an empty store", () => {

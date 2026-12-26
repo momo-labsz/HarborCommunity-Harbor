@@ -21,5 +21,7 @@ const musicVideos: Record<string, string> = {
     "YouTube требует проверки в браузере. Попробуйте позже или откройте видео на YouTube.",
   "music.videos.restricted":
     "YouTube ограничивает запросы или требует проверки в браузере. Попробуйте позже.",
+  "music.videos.expand": "Развернуть мини-плеер",
+  "music.videos.collapse": "Свернуть мини-плеер",
 };
 export default musicVideos;

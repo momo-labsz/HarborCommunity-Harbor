@@ -75,6 +75,8 @@ export function Dropdown({
       return true;
     });
     const onDown = (e: Event) => {
+      // The mouse's Back button: the list has to be there still when the press becomes a Back.
+      if ((e as MouseEvent).button === 3) return;
       const t = e.target as Node;
       if (ref.current?.contains(t) || listRef.current?.contains(t)) return;
       close(false);
@@ -313,7 +315,7 @@ export function Dropdown({
                     if (!selectedValues) close(true);
                   }}
                   style={{ animationDelay: `${Math.min(i, 8) * 22}ms` }}
-                  className={`animate-item-in flex w-full items-center justify-between gap-3 rounded-[4px] px-3 text-start outline-none transition-colors ${
+                  className={`harbor-dropdown-option animate-item-in flex w-full items-center justify-between gap-3 rounded-[4px] px-3 text-start outline-none transition-colors ${
                     size === "xs"
                       ? "h-8 text-[12.5px]"
                       : size === "sm"

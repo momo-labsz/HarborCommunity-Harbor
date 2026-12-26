@@ -102,6 +102,39 @@ pub(super) fn mpv_diagnostic(
     ));
 }
 
+fn recent_events() -> Vec<String> {
+    RECENT
+        .get()
+        .and_then(|history| {
+            history
+                .lock()
+                .ok()
+                .map(|h| h.iter().cloned().collect::<Vec<_>>())
+        })
+        .unwrap_or_default()
+}
+
+#[cfg(mobile)]
+#[tauri::command]
+pub fn music_playback_diagnostics(
+    failure: String,
+    connector: Option<String>,
+) -> Result<String, String> {
+    let report = serde_json::json!({
+        "schema": 1,
+        "harborVersion": env!("CARGO_PKG_VERSION"),
+        "platform": std::env::consts::OS,
+        "architecture": std::env::consts::ARCH,
+        "connector": connector.as_deref().map(safe_text),
+        "failure": safe_text(&super::mpv_errors::describe(&failure)),
+        "failureCategory": process_category(&failure),
+        "activeEngine": "mpv",
+        "recentEvents": recent_events(),
+    });
+    serde_json::to_string_pretty(&report).map_err(|e| e.to_string())
+}
+
+#[cfg(desktop)]
 #[tauri::command]
 pub async fn music_playback_diagnostics(
     app: tauri::AppHandle,
@@ -121,15 +154,7 @@ pub async fn music_playback_diagnostics(
         super::ACTIVE_STREAM => "mpv",
         _ => "none",
     };
-    let recent = RECENT
-        .get()
-        .and_then(|history| {
-            history
-                .lock()
-                .ok()
-                .map(|h| h.iter().cloned().collect::<Vec<_>>())
-        })
-        .unwrap_or_default();
+    let recent = recent_events();
     let snapshot = tokio::time::timeout(
         std::time::Duration::from_secs(2),
         super::music_engine_state(state),

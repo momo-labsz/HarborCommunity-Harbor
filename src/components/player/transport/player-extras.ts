@@ -3,6 +3,7 @@ import type { GifState } from "@/views/player/hooks/use-gif-recorder";
 
 export type PlayerExtras = {
   jump?: { to: (sec: number) => void; durationSec: number };
+  androidTools?: { streamUrl: string | null; onConsole?: () => void };
   stats?: { on: boolean; toggle: () => void };
   loop?: {
     a: number | null;

@@ -1,3 +1,4 @@
+import { confirmTrackerRemoval } from "@/lib/tracker-removal";
 import { Check, ChevronDown, Lock, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import anilistLogo from "@/assets/anilist.png";
@@ -9,6 +10,7 @@ import {
   deleteListEntry,
   fetchListEntry,
   saveListEntry,
+  setListEntryCustomList,
   type ListEntryInfo,
 } from "@/lib/anilist/mutations";
 import { useAnilist } from "@/lib/anilist/provider";
@@ -159,6 +161,7 @@ export function AddToAnilistButton({ harborId, title }: { harborId: string; titl
 
   const remove = async () => {
     if (entryId == null || busy) return;
+    if (!(await confirmTrackerRemoval(t, title, "AniList"))) return;
     setActionError(null);
     setBusy(true);
     const prevStatus = status;
@@ -199,16 +202,17 @@ export function AddToAnilistButton({ harborId, title }: { harborId: string; titl
   };
 
   const toggleList = async (name: string) => {
-    const next = entryLists.includes(name)
-      ? entryLists.filter((list) => list !== name)
-      : [...entryLists, name];
-    const prev = entryLists;
+    const isOn = !entryLists.includes(name);
+    const tick = (on: boolean) =>
+      setEntryLists((lists) => (on ? [...lists, name] : lists.filter((list) => list !== name)));
+    setActionError(null);
     setBusy(true);
-    setEntryLists(next);
+    tick(isOn);
     try {
-      await saveListEntry({ mediaId, customLists: next });
+      await setListEntryCustomList(mediaId, name, isOn);
     } catch {
-      setEntryLists(prev);
+      tick(!isOn);
+      setActionError(t("AniList update failed. Try again."));
     } finally {
       setBusy(false);
     }

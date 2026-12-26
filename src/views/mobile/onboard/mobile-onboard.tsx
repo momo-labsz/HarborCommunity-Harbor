@@ -18,7 +18,13 @@ import { useSetupLink } from "./use-setup-link";
 
 type Pending = { code: string; session: HarborSession };
 
-export function MobileOnboard({ onExit }: { onExit: () => void }) {
+export function MobileOnboard({
+  onExit,
+  setupOnly = false,
+}: {
+  onExit: () => void;
+  setupOnly?: boolean;
+}) {
   const token = useMemo(() => setupToken(), []);
 
   // Strips ?setup= as well as closing the page. Without it a reload re-enters
@@ -32,15 +38,23 @@ export function MobileOnboard({ onExit }: { onExit: () => void }) {
   if (!token) {
     return (
       <SetupNoToken
-        chrome={{ status: "unreachable", stepIndex: 0, stepCount: 0, built: 0 }}
+        chrome={{ setupOnly, status: "unreachable", stepIndex: 0, stepCount: 0, built: 0 }}
         onExit={leave}
       />
     );
   }
-  return <OnboardFlow token={token} onExit={leave} />;
+  return <OnboardFlow setupOnly={setupOnly} token={token} onExit={leave} />;
 }
 
-function OnboardFlow({ token, onExit }: { token: string; onExit: () => void }) {
+function OnboardFlow({
+  token,
+  onExit,
+  setupOnly,
+}: {
+  setupOnly: boolean;
+  token: string;
+  onExit: () => void;
+}) {
   const link = useSetupLink(token);
   const [passed, setPassed] = useState<SetupStepId[]>([]);
   const [recovery, setRecovery] = useState<Pending | null>(null);
@@ -66,7 +80,7 @@ function OnboardFlow({ token, onExit }: { token: string; onExit: () => void }) {
   // queue from every offer would advance the phone off the success screen the
   // user is still reading, so the queue is taken once and held.
   const lockedQueue = useRef<SetupStepId[] | null>(null);
-  const pending = link.offer?.pending;
+  const pending = link.armed ? link.offer?.pending : undefined;
   if (!lockedQueue.current && pending) {
     lockedQueue.current = STEP_ORDER.filter((s) => pending.includes(s));
   }
@@ -81,6 +95,7 @@ function OnboardFlow({ token, onExit }: { token: string; onExit: () => void }) {
   // whole one to somebody who set nothing up.
   const landed = queue.filter((s) => link.deliveryOf(s) === "confirmed").length;
   const chrome: SetupChrome = {
+    setupOnly,
     status: link.status,
     idleHost: link.idleHost,
     stepIndex,
@@ -88,20 +103,49 @@ function OnboardFlow({ token, onExit }: { token: string; onExit: () => void }) {
     built: boatBuilt(landed, stepCount),
   };
 
-  const pass = (step: SetupStepId) =>
+  const [finishState, setFinishState] = useState<"idle" | "sending" | "failed" | "done">("idle");
+  const finish = async () => {
+    setFinishState("sending");
+    const result = await link.finish();
+    setFinishState(result.ok ? "done" : "failed");
+  };
+  const pass = (step: SetupStepId) => {
+    if (stepIndex === stepCount - 1) {
+      void finish();
+      return;
+    }
     setPassed((prev) => (prev.includes(step) ? prev : [...prev, step]));
+  };
 
-  const finished = queue.length > 0 && active === null;
-
-  if (link.status === "unreachable" && !link.armed) {
-    return <SetupUnreachable chrome={chrome} onRetry={link.reconnect} onExit={leave} />;
+  if (finishState === "done") {
+    return <SetupDone chrome={chrome} done={link.offer?.done ?? []} onExit={leave} />;
   }
-  // Checked after the finish screen on purpose. A user who completed every step
-  // and then sat still used to watch success flip to "that code has expired".
-  if (link.expired && !finished) return <SetupExpired chrome={chrome} onExit={leave} />;
+  if (link.expired) return <SetupExpired chrome={chrome} onExit={leave} />;
+  if (finishState === "sending") return <SetupConnecting chrome={chrome} />;
+  if (finishState === "failed" || (link.status === "unreachable" && !link.armed)) {
+    return (
+      <SetupUnreachable
+        chrome={chrome}
+        onRetry={
+          finishState === "failed" && link.status === "connected"
+            ? () => void finish()
+            : () => {
+                setFinishState("idle");
+                link.reconnect();
+              }
+        }
+        onExit={leave}
+      />
+    );
+  }
   if (!link.armed) {
-    return link.idleHost ? (
-      <SetupIdleHost chrome={chrome} onRetry={link.reconnect} onExit={leave} />
+    return link.idleHost || link.busyElsewhere ? (
+      <SetupIdleHost
+        busyElsewhere={link.busyElsewhere}
+        chrome={chrome}
+        onRetry={link.reconnect}
+        onExit={leave}
+      />
     ) : (
       <SetupConnecting chrome={chrome} />
     );

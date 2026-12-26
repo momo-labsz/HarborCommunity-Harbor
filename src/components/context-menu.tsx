@@ -1,3 +1,5 @@
+import type { Meta } from "@/lib/cinemeta";
+import { PosterPicker } from "./context-menu/poster-picker";
 import {
   ArrowDown,
   ArrowLeft,
@@ -14,6 +16,7 @@ import {
   Eye,
   EyeOff,
   Heart,
+  Image as PosterIcon,
   Info,
   Navigation,
   Pencil,
@@ -189,6 +192,9 @@ export function ContextMenu() {
       ? current
       : null;
   };
+  const [posterMeta, setPosterMeta] = useState<{ meta: Meta; displayedPoster?: string } | null>(
+    null,
+  );
   const [dropRequest, setDropRequest] = useState<{
     id: string;
     type?: string;
@@ -446,6 +452,9 @@ export function ContextMenu() {
     return () => document.removeEventListener("contextmenu", handler);
   }, [open, closeCurrent, player?.meta, topKind, activeAddon, pageContext, inSession]);
 
+  const posterDialog = posterMeta && (
+    <PosterPicker key={posterMeta.meta.id} {...posterMeta} onClose={() => setPosterMeta(null)} />
+  );
   const dropConfirmDialog = dropRequest ? (
     <DropShowConfirmModal
       title={dropRequest.name}
@@ -462,6 +471,7 @@ export function ContextMenu() {
     return (
       <>
         {manualDownloadDialog}
+        {posterDialog}
         {dropConfirmDialog}
       </>
     );
@@ -537,7 +547,7 @@ export function ContextMenu() {
   }
 
   if (state.target.kind === "meta") {
-    const meta = state.target.meta;
+    const { meta, posterForPicker } = state.target;
     const organizedMedia = meta.type === "movie" || meta.type === "series" || meta.type === "anime";
     const handleDetails = () => {
       if (meta.type === "manga") openManga(meta.id);
@@ -581,6 +591,28 @@ export function ContextMenu() {
           icon={<Info size={14} strokeWidth={2} />}
           label={t("View details")}
           onClick={handleDetails}
+        />,
+      );
+    }
+    // Details replaces unresolved Simkl IDs. Never pin artwork to a temporary key.
+    if (
+      organizedMedia &&
+      !isPlayer &&
+      !episodeScope &&
+      !state.target.hidePosterPicker &&
+      !meta.id.startsWith("simkl:") &&
+      appSettings.tmdbKey?.trim() &&
+      !appSettings.addonOnlyMetadata
+    ) {
+      items.push(
+        <Item
+          key="poster-picker"
+          icon={<PosterIcon size={14} />}
+          label={t("poster.change")}
+          onClick={() => {
+            setPosterMeta({ meta, displayedPoster: posterForPicker });
+            close(false);
+          }}
         />,
       );
     }
@@ -1397,6 +1429,7 @@ export function ContextMenu() {
       <>
         <EmptyMenu session={state.session} close={closeCurrent} completeClose={completeClose} />
         {manualDownloadDialog}
+        {posterDialog}
         {dropConfirmDialog}
       </>
     );
@@ -1404,6 +1437,7 @@ export function ContextMenu() {
   return (
     <>
       {manualDownloadDialog}
+      {posterDialog}
       {dropConfirmDialog}
       <LastPlaybackCommand key={state.session} enabled={isBackground} onClose={close}>
         {(_last, lastRow) => (

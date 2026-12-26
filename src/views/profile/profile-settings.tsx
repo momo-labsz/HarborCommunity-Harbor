@@ -12,6 +12,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { chosen } from "@/lib/chosen";
 import { socialPatch } from "@/lib/social/client";
 import {
   CARD_MAX_BYTES,
@@ -34,6 +35,7 @@ import { useProfiles } from "@/lib/profiles";
 import { isNuvioProviderActive } from "@/lib/active-profile-id";
 import { nameEquals } from "@/lib/account/name-sync";
 import { setPrivate } from "@/lib/social/privacy";
+import { liveSwitchState, useSharesWatchActivity } from "@/lib/social/watch-sharing";
 import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
 import { saveSettings } from "./profile-api";
@@ -327,9 +329,20 @@ export function ProfileSettings({
     private: summary.private ?? false,
     showJoinDate: summary.showJoinDate !== false,
   });
-  const liveWatchingAvailable = form.shareActivity && !form.private;
+  const liveSwitch = liveSwitchState(
+    settings.shareWatchPresence,
+    useSharesWatchActivity(),
+    form.shareActivity ?? false,
+    summary.shareActivity ?? false,
+  );
   const initialForm = useRef(form);
-  const isDirty = JSON.stringify(form) !== JSON.stringify(initialForm.current);
+  // Only these are sent: the profile may have been changed elsewhere since the page was opened.
+  const changed = Object.fromEntries(
+    Object.entries(form).filter(
+      ([key, value]) => value !== initialForm.current[key as keyof ProfileSettingsInput],
+    ),
+  ) as Partial<ProfileSettingsInput>;
+  const isDirty = Object.keys(changed).length > 0;
   const [section, setSection] = useState<SectionId>("general");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -466,10 +479,11 @@ export function ProfileSettings({
       return;
     }
     if (urlBlocked) return setError(t("That custom url is not available."));
+    if (!isDirty) return (after ?? onClose)();
     setSaving(true);
     setError(null);
     try {
-      const next = await saveSettings(form);
+      const next = await saveSettings(changed);
       const trimmed = form.alias.trim();
       if (trimmed && !nameEquals(trimmed, displayName)) setDisplayName(trimmed);
       if (
@@ -551,6 +565,7 @@ export function ProfileSettings({
                 className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors ${
                   on ? "bg-raised text-ink ring-1 ring-edge" : "text-ink-muted hover:bg-elevated/70"
                 }`}
+                {...chosen(on)}
               >
                 <Icon size={15} strokeWidth={1.9} />
                 {t(label)}
@@ -572,6 +587,7 @@ export function ProfileSettings({
                       ? "bg-raised text-ink shadow-[inset_0_0_0_1px_var(--color-edge)]"
                       : "text-ink-muted hover:bg-elevated/70 hover:text-ink"
                   }`}
+                  {...chosen(isActive)}
                 >
                   <span
                     className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors ${
@@ -935,7 +951,7 @@ export function ProfileSettings({
                         className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors ${form.private ? "bg-accent" : "bg-edge"}`}
                       >
                         <span
-                          className={`block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ${form.private ? "translate-x-5" : "translate-x-0"}`}
+                          className={`block h-5 w-5 rounded-full ${form.private ? "bg-on-accent" : "bg-white"} shadow-sm transition-transform duration-200 ${form.private ? "translate-x-5 rtl:-translate-x-5" : "translate-x-0"}`}
                         />
                       </button>
                     </div>
@@ -960,8 +976,12 @@ export function ProfileSettings({
                       >
                         <span
                           className={
-                            "block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 " +
-                            (form.showJoinDate !== false ? "translate-x-5" : "translate-x-0")
+                            "block h-5 w-5 rounded-full " +
+                            (form.showJoinDate !== false ? "bg-on-accent" : "bg-white") +
+                            " shadow-sm transition-transform duration-200 " +
+                            (form.showJoinDate !== false
+                              ? "translate-x-5 rtl:-translate-x-5"
+                              : "translate-x-0")
                           }
                         />
                       </button>
@@ -1020,7 +1040,7 @@ export function ProfileSettings({
                         className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors ${form.shareActivity ? "bg-accent" : "bg-edge"}`}
                       >
                         <span
-                          className={`block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ${form.shareActivity ? "translate-x-5" : "translate-x-0"}`}
+                          className={`block h-5 w-5 rounded-full ${form.shareActivity ? "bg-on-accent" : "bg-white"} shadow-sm transition-transform duration-200 ${form.shareActivity ? "translate-x-5 rtl:-translate-x-5" : "translate-x-0"}`}
                         />
                       </button>
                     </div>
@@ -1035,27 +1055,29 @@ export function ProfileSettings({
                             "Off by default. Show what you are watching right now, or your watch party, on your profile. Applies instantly",
                           )}
                         </div>
-                        {!liveWatchingAvailable && (
+                        {liveSwitch.hint && (
                           <div className="mt-1 text-[12.5px] leading-relaxed text-ink-subtle">
-                            {t("Needs Share watch activity on and a public profile.")}
+                            {liveSwitch.hint === "save"
+                              ? t("Save your profile to apply the Share watch activity change.")
+                              : t("Needs Share watch activity on and a public profile.")}
                           </div>
                         )}
                       </div>
                       <button
                         type="button"
                         role="switch"
-                        aria-checked={settings.shareWatchPresence && liveWatchingAvailable}
-                        aria-disabled={!liveWatchingAvailable}
-                        disabled={!liveWatchingAvailable}
+                        aria-checked={liveSwitch.on}
+                        aria-disabled={!liveSwitch.enabled}
+                        disabled={!liveSwitch.enabled}
                         aria-label={t("Share live watching status")}
                         onClick={() =>
                           updateSettings({ shareWatchPresence: !settings.shareWatchPresence })
                         }
                         style={{ minHeight: 0 }}
-                        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors disabled:opacity-50 ${settings.shareWatchPresence && liveWatchingAvailable ? "bg-accent" : "bg-edge"}`}
+                        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors disabled:opacity-50 ${liveSwitch.on ? "bg-accent" : "bg-edge"}`}
                       >
                         <span
-                          className={`block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ${settings.shareWatchPresence && liveWatchingAvailable ? "translate-x-5" : "translate-x-0"}`}
+                          className={`block h-5 w-5 rounded-full ${liveSwitch.on ? "bg-on-accent" : "bg-white"} shadow-sm transition-transform duration-200 ${liveSwitch.on ? "translate-x-5 rtl:-translate-x-5" : "translate-x-0"}`}
                         />
                       </button>
                     </div>
@@ -1086,7 +1108,7 @@ export function ProfileSettings({
                         className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors ${settings.showSimklCard ? "bg-accent" : "bg-edge"}`}
                       >
                         <span
-                          className={`block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ${settings.showSimklCard ? "translate-x-5" : "translate-x-0"}`}
+                          className={`block h-5 w-5 rounded-full ${settings.showSimklCard ? "bg-on-accent" : "bg-white"} shadow-sm transition-transform duration-200 ${settings.showSimklCard ? "translate-x-5 rtl:-translate-x-5" : "translate-x-0"}`}
                         />
                       </button>
                     </div>
@@ -1097,9 +1119,7 @@ export function ProfileSettings({
                           {t("Show your Letterboxd card")}
                         </div>
                         <div className="mt-0.5 text-[12.5px] leading-relaxed text-ink-subtle">
-                          {t(
-                            "Off by default. Shows your Letterboxd name, lists and film counts on your profile for anyone who visits. Manage the connection itself in Settings, Letterboxd.",
-                          )}
+                          {t("profile.letterboxd.ownerOnly")}
                         </div>
                       </div>
                       <button
@@ -1108,18 +1128,18 @@ export function ProfileSettings({
                         aria-checked={settings.showLetterboxdCard}
                         aria-label={t("Show your Letterboxd card")}
                         onClick={() => {
-                          const next = !settings.showLetterboxdCard;
-                          updateSettings({ showLetterboxdCard: next });
-                          if (!next)
-                            void socialPatch("/social/me/profile", { letterboxd: null }).catch(
-                              () => {},
-                            );
+                          if (settings.showLetterboxdCard) {
+                            void socialPatch("/social/me/profile", {
+                              letterboxd: null,
+                            }).catch(() => {});
+                          }
+                          updateSettings({ showLetterboxdCard: !settings.showLetterboxdCard });
                         }}
                         style={{ minHeight: 0 }}
                         className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors ${settings.showLetterboxdCard ? "bg-accent" : "bg-edge"}`}
                       >
                         <span
-                          className={`block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ${settings.showLetterboxdCard ? "translate-x-5" : "translate-x-0"}`}
+                          className={`block h-5 w-5 rounded-full ${settings.showLetterboxdCard ? "bg-on-accent" : "bg-white"} shadow-sm transition-transform duration-200 ${settings.showLetterboxdCard ? "translate-x-5 rtl:-translate-x-5" : "translate-x-0"}`}
                         />
                       </button>
                     </div>

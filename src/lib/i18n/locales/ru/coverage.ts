@@ -98,8 +98,6 @@ const coverage: Record<string, string> = {
   "Control who can see your friends, activity, and stats.":
     "Управляйте тем, кто видит ваших друзей, активность и статистику.",
   "Could not upload image.": "Не удалось загрузить изображение.",
-  "Couldn't reach Letterboxd. Try refreshing.":
-    "Не удалось связаться с Letterboxd. Попробуйте обновить.",
   Country: "Страна",
   "Cover image": "Обложка",
   Created: "Создано",
@@ -427,7 +425,6 @@ const coverage: Record<string, string> = {
   "You can change your handle": "Вы можете изменить свой никнейм",
   "You will not be able to change it again for 14 days, and your old handle may be taken by someone else.":
     "Вы не сможете изменить его снова в течение 14 дней, а ваш старый никнейм может занять кто-то другой.",
-  "Your Letterboxd watchlist is empty.": "Ваш список к просмотру в Letterboxd пуст.",
   "Your avatar, banner, and how the whole profile is styled.":
     "Ваш аватар, баннер и оформление всего профиля.",
   "Your name and the details shown at the top of your profile.":

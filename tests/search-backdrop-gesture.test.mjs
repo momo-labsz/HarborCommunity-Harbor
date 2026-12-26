@@ -78,6 +78,7 @@ function harness(t, options = {}) {
     });
   }
   const react = {
+    useCallback: (fn) => fn,
     useRef(initial) {
       const index = cursor++;
       return (hooks[index] ??= { current: initial });
@@ -134,6 +135,7 @@ function harness(t, options = {}) {
       }),
     },
     "./use-collection-hits": { useCollectionHits: () => [] },
+    "./use-held-results": { useHeldResults: (results) => results },
     "@/lib/search-top-match": { matchPersonForQuery: () => null },
     "@tauri-apps/api/core": { isTauri: () => options.native !== false },
     "@tauri-apps/api/window": {

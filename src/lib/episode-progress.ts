@@ -1,4 +1,8 @@
-import { manualWatchedState, createManualWatchedReader } from "@/lib/manual-watched";
+import {
+  createManualWatchedReader,
+  lastUnwatchedAt,
+  manualWatchedState,
+} from "@/lib/manual-watched";
 import { lastPlayedEpisode, readResumeEntry, createResumeReader } from "@/lib/resume";
 import { pmdbUsesAbsoluteOrder } from "@/lib/publicmetadb/watched-order";
 import { watchedThresholdForId } from "@/lib/watched-threshold";
@@ -105,10 +109,18 @@ export function getEpisodeProgress(
   const startedAt = entry?.t ?? 0;
 
   const aliasIds = imdbAlias ? [resumeId, imdbAlias] : [resumeId];
+  let unmarkedAt = 0;
+  const readMark = (id: string, s: number, e: number, altIds?: string[]) => {
+    const mark = readManual(id, s, e, altIds);
+    // Marks from before their time was kept cannot be compared, so they go on hiding.
+    if (mark === false)
+      unmarkedAt = Math.max(unmarkedAt, lastUnwatchedAt(id, s, e, altIds) || Infinity);
+    return mark;
+  };
   let manual: boolean | undefined;
   if (animeId) {
     // An entry numbers its own rows from 1, so its marks are read without the show's IMDb id.
-    manual = readManual(resumeId, season, episode);
+    manual = readMark(resumeId, season, episode);
     // Playback stores the provider season with the entry's episode number. Bulk marks store the
     // mapped pair there too, so skip a key that an earlier row of the entry maps onto.
     const mappedOffset = canonE - episode;
@@ -117,14 +129,13 @@ export function getEpisodeProgress(
       canonS !== season &&
       (mappedOffset === 0 || (mappedOffset > 0 && episode <= mappedOffset))
     )
-      manual = readManual(resumeId, canonS, episode);
-    if (manual === undefined && imdbAlias) manual = readManual(imdbAlias, canonS, canonE);
+      manual = readMark(resumeId, canonS, episode);
+    if (manual === undefined && imdbAlias) manual = readMark(imdbAlias, canonS, canonE);
   } else {
-    const manualSelf = readManual(resumeId, season, episode, aliasIds);
-    const manualCanon = canonDiffers ? readManual(resumeId, canonS, canonE, aliasIds) : undefined;
+    const manualSelf = readMark(resumeId, season, episode, aliasIds);
+    const manualCanon = canonDiffers ? readMark(resumeId, canonS, canonE, aliasIds) : undefined;
     manual = manualSelf !== undefined ? manualSelf : manualCanon;
   }
-  if (manual === false) return { ratio: 0, watched: false, startedAt };
 
   const durationMs = runtimeMin && runtimeMin > 0 ? runtimeMin * 60 * 1000 : 0;
   const pct = entry?.pct;
@@ -135,6 +146,9 @@ export function getEpisodeProgress(
     : durationMs > 0 && ms > 0
       ? Math.min(1, ms / durationMs)
       : 0;
+  // The mark hides what was seen before it, not what was seen again since.
+  if (manual === false)
+    return { ratio: startedAt > unmarkedAt ? ratio : 0, watched: false, startedAt };
 
   const traktKey = providerCoordinates && imdbId ? `imdb:${imdbId}:${canonS}:${canonE}` : null;
   const traktDone = traktKey ? traktWatched.has(traktKey) : false;

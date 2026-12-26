@@ -1,3 +1,4 @@
+import { TRAKT_TIMEOUT_MS } from "./client";
 import { TRAKT_API_BASE, TRAKT_CLIENT_ID, TRAKT_DEVICE_TOKEN_PROXY } from "./config";
 import { setSession } from "./session";
 import type { DeviceCode, TraktSession, TraktUserMe } from "./types";
@@ -11,6 +12,7 @@ export async function requestDeviceCode(): Promise<DeviceCode> {
     method: "POST",
     headers: baseHeaders(),
     body: JSON.stringify({ client_id: TRAKT_CLIENT_ID }),
+    signal: AbortSignal.timeout(TRAKT_TIMEOUT_MS),
   });
   if (!res.ok) {
     throw new Error(`Trakt device-code request failed: HTTP ${res.status}`);
@@ -46,6 +48,7 @@ async function pollOnce(deviceCode: string): Promise<PollResult> {
     body: JSON.stringify({
       code: deviceCode,
     }),
+    signal: AbortSignal.timeout(TRAKT_TIMEOUT_MS),
   });
   if (res.status === 200) {
     const data = (await res.json()) as {
@@ -90,10 +93,10 @@ export function pollForToken(
         return;
       }
 
-      const result = await pollOnce(device.deviceCode).catch((e: Error): PollResult => ({
-        kind: "error",
-        message: e.message,
-      }));
+      const result = await pollOnce(device.deviceCode).catch((e: Error): PollResult =>
+        // The code still counts, so a question that got no answer is asked again.
+        e.name === "TimeoutError" ? { kind: "pending" } : { kind: "error", message: e.message },
+      );
       if (cancelled) return;
 
       if (result.kind === "slow_down") {
@@ -122,6 +125,7 @@ export async function fetchUsername(session: TraktSession): Promise<string | nul
       "trakt-api-key": TRAKT_CLIENT_ID,
       Authorization: `Bearer ${session.accessToken}`,
     },
+    signal: AbortSignal.timeout(TRAKT_TIMEOUT_MS),
   });
   if (!res.ok) return null;
   const data = (await res.json()) as TraktUserMe;

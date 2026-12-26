@@ -1,3 +1,4 @@
+import { useT } from "@/lib/i18n";
 import type { Dispatch, SetStateAction } from "react";
 import { ZoomIn, ZoomOut } from "lucide-react";
 import { fitPdfView, zoomPdfView, type PdfViewSettings } from "@/lib/ebook/pdf-view-settings";
@@ -11,6 +12,7 @@ export function PdfViewToolbar({
   onViewChange: Dispatch<SetStateAction<PdfViewSettings>>;
   visible?: boolean;
 }) {
+  const t = useT();
   const { fit, zoom } = view;
   return (
     <div
@@ -20,26 +22,26 @@ export function PdfViewToolbar({
     >
       <button
         type="button"
-        aria-label="Fit PDF page"
+        aria-label={t("Fit PDF page")}
         aria-pressed={fit === "page"}
         onClick={() => onViewChange(fitPdfView("page"))}
         className={`rounded-full px-3 py-1.5 ${fit === "page" ? "bg-white/25" : "hover:bg-white/15"}`}
       >
-        Fit page
+        {t("Fit page")}
       </button>
       <button
         type="button"
-        aria-label="Fit PDF width"
+        aria-label={t("Fit PDF width")}
         aria-pressed={fit === "width"}
         onClick={() => onViewChange(fitPdfView("width"))}
         className={`rounded-full px-3 py-1.5 ${fit === "width" ? "bg-white/25" : "hover:bg-white/15"}`}
       >
-        Fit width
+        {t("Fit width")}
       </button>
       <span className="mx-1 h-4 w-px bg-white/25" aria-hidden="true" />
       <button
         type="button"
-        aria-label="Zoom out PDF"
+        aria-label={t("Zoom out PDF")}
         disabled={zoom <= 0.5}
         onClick={() => onViewChange((value) => zoomPdfView(value, -0.15))}
         className="rounded-full p-1.5 hover:bg-white/15 disabled:opacity-40"
@@ -48,7 +50,7 @@ export function PdfViewToolbar({
       </button>
       <button
         type="button"
-        aria-label="Reset PDF zoom"
+        aria-label={t("Reset PDF zoom")}
         onClick={() => onViewChange((value) => ({ ...value, zoom: 1 }))}
         className="min-w-12 rounded-full px-2 py-1.5 hover:bg-white/15"
       >
@@ -56,7 +58,7 @@ export function PdfViewToolbar({
       </button>
       <button
         type="button"
-        aria-label="Zoom in PDF"
+        aria-label={t("Zoom in PDF")}
         disabled={zoom >= 3}
         onClick={() => onViewChange((value) => zoomPdfView(value, 0.15))}
         className="rounded-full p-1.5 hover:bg-white/15 disabled:opacity-40"

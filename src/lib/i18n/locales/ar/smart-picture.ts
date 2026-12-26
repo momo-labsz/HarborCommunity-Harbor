@@ -55,6 +55,24 @@ const smartPicture: Record<string, string> = {
   "Running lighter": "تعمل بشكل أخف",
   "With the mpv profile Maximum quality, Smart picture uses its own scalers and deband while it runs.":
     "مع ملف إعدادات mpv «أعلى جودة»، تستخدم الصورة الذكية أثناء عملها خوارزميات التحجيم وإزالة التدرّج اللوني الخاصة بها.",
+  "shaders.load.light": "خفيف",
+  "shaders.load.quality": "الجودة",
+  "shaders.load.heavy": "ثقيل",
+  "shaders.strength.light": "خفيفة",
+  "shaders.strength.balanced": "متوازنة",
+  "shaders.strength.max": "قصوى",
+  "shaders.variant.light": "خفيف",
+  "High quality HDR to SDR tone and gamut mapping as a shader pipeline, for PQ (HDR10) sources. Use this instead of Harbor's built-in tone-mapping. Turn off the built-in HDR to SDR conversion first, it cannot run alongside this. Needs the gpu-next renderer, so it is reliable on Windows and unverified on macOS.":
+    "تعيين عالي الجودة لدرجات الألوان والنطاق اللوني من HDR إلى SDR على شكل سلسلة مظللات، لمصادر PQ (HDR10). استخدمه بدلًا من تعيين درجات الألوان المدمج في Harbor. عطّل أولًا تحويل HDR إلى SDR المدمج، فلا يمكن تشغيلهما معًا. يتطلب عارض gpu-next، لذا فهو موثوق على Windows وغير متحقق منه على macOS.",
+  "Not verified on macOS yet. It needs the gpu-next renderer, which is reliable on Windows.":
+    "لم يُتحقق منه على macOS بعد. يتطلب عارض gpu-next، وهو موثوق على Windows.",
+  "Shader files": "ملفات المظلل",
+  "Downloaded and ready to use. Re-download to pick up a newer version from the author.":
+    "تم التنزيل وهو جاهز للاستخدام. أعد التنزيل للحصول على إصدار أحدث من المؤلف.",
+  "Light on the graphics card.": "خفيف على البطاقة الرسومية.",
+  "Moderate load on the graphics card.": "حمل متوسط على البطاقة الرسومية.",
+  "Heavy on the graphics card.": "ثقيل على البطاقة الرسومية.",
+  "Applies to live action when you play it.": "ينطبق على التمثيل الحي عند تشغيله.",
 };
 
 export default smartPicture;

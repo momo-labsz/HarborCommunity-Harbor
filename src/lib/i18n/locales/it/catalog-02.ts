@@ -93,8 +93,6 @@ const catalog02: Record<string, string> = {
   "Bring the Tissues": "Fazzoletti alla mano",
   "Bring trusted source packages aboard through Harbor’s isolated extension worker.":
     "Porta a bordo pacchetti di fonti affidabili tramite il worker isolato per le estensioni di Harbor.",
-  "Bring your Letterboxd watchlist, diary, liked films and lists into Harbor via the Stremboxd bridge.":
-    "Importa in Harbor la lista di visione, il diario, i film che ti piacciono e le liste di Letterboxd tramite il bridge Stremboxd.",
   "Bring your lists with you": "Porta con te le tue liste",
   "Bring your own": "Usa i tuoi",
   "Bring your own avatars into the library.": "Importa i tuoi avatar nella raccolta.",
@@ -269,7 +267,6 @@ const catalog02: Record<string, string> = {
   Catalog: "Catalogo",
   Catalogs: "Cataloghi",
   "Catalogs & metadata": "Cataloghi e metadati",
-  "Catalogs to show": "Cataloghi da mostrare",
   "Catch stremio:// install links inside Harbor":
     "Intercetta in Harbor i link di installazione stremio://",
   Categories: "Categorie",
@@ -353,8 +350,8 @@ const catalog02: Record<string, string> = {
   "Checking with TMDB…": "Verifica con TMDB…",
   "Checking your connection": "Verifica della connessione",
   "Checking {n} items…": "Controllo di {n} elementi…",
-  "Checking {n} items…#few": "Controllo di {n} elementi…#few",
-  "Checking {n} items…#one": "Controllo di {n} elemento…#one",
+  "Checking {n} items…#few": "Controllo di {n} elementi…",
+  "Checking {n} items…#one": "Controllo di {n} elemento…",
   "Checking {total} episodes for sources.": "Verifica delle sorgenti per {total} episodi.",
   "Checking...": "Controllo in corso...",
   "Checking…": "Verifica…",
@@ -667,7 +664,6 @@ const catalog02: Record<string, string> = {
   Conflict: "Conflitto",
   "Congrats! Tap to view your badges.": "Congratulazioni! Tocca per vedere i tuoi badge.",
   Connect: "Collega",
-  "Connect / Verify": "Collega / Verifica",
   "Connect AniList": "Collega AniList",
   "Connect AniList in Harbor on your computer to see your lists here.":
     "Collega AniList in Harbor sul computer per vedere qui le tue liste.",
@@ -908,8 +904,6 @@ const catalog02: Record<string, string> = {
   "Could not remove photo.": "Impossibile rimuovere la foto.",
   "Could not remove your rating": "Impossibile rimuovere la tua valutazione",
   "Could not resolve hostname": "Impossibile risolvere il nome host",
-  "Could not resolve that Letterboxd list URL.":
-    "Impossibile interpretare l'URL della lista Letterboxd.",
   "Could not respond to that invite.": "Impossibile rispondere all'invito.",
   "Could not save changes.": "Impossibile salvare le modifiche.",
   "Could not save that edit.": "Impossibile salvare la modifica.",
@@ -993,8 +987,6 @@ const catalog02: Record<string, string> = {
     "Impossibile raggiungere Harbor. Controlla la connessione",
   "Couldn't reach Harbor. Showing this device only.":
     "Impossibile raggiungere Harbor. Vengono mostrati solo i contenuti di questo dispositivo.",
-  "Couldn't reach Letterboxd. Try refreshing.":
-    "Impossibile raggiungere Letterboxd. Prova ad aggiornare.",
   "Couldn't reach MyAnimeList. Check the connection and reopen Big Picture.":
     "Impossibile raggiungere MyAnimeList. Controlla la connessione e riapri Big Picture.",
   "Couldn't reach MyAnimeList. Try refreshing.":

@@ -2660,9 +2660,6 @@ const settings: Record<string, string> = {
     "يرجى إضافة مفتاح TMDB API الخاص بك في إعدادات المكتبة والبيانات الوصفية لعرض هذه المجموعة.",
   OK: "حسناً",
   "Loading...": "جاري التحميل...",
-  "Bring your Letterboxd watchlist, diary, liked films and lists into Harbor via the Stremboxd bridge.":
-    "قم بجلب قائمة مشاهدتك، ويومياتك، والأفلام التي أعجبتك وقوائمك من ليتربوكسد (Letterboxd) إلى Harbor عبر جسر Stremboxd.",
-  "Enable Letterboxd integration": "تفعيل دمج ليتربوكسد (Letterboxd)",
   "Shows your Letterboxd catalogs on the home page and a Letterboxd panel on film pages.":
     "يعرض كتالوجات ليتربوكسد في الصفحة الرئيسية ولوحة ليتربوكسد في صفحات الأفلام.",
   Mode: "الوضع",
@@ -2673,34 +2670,19 @@ const settings: Record<string, string> = {
   "Full mode signs in with your Letterboxd password to also unlock your diary, friends activity and your personal ratings. Your password is sent only to Stremboxd to obtain a token — Harbor never stores it.":
     "يسجّل الوضع الكامل الدخول بكلمة مرور Letterboxd لفتح يومياتك ونشاط أصدقائك وتقييماتك الشخصية أيضًا. لا تُرسل كلمة مرورك إلا إلى Stremboxd للحصول على رمز، ولا يحفظها Harbor مطلقًا.",
   "Letterboxd username": "اسم مستخدم ليتربوكسد",
-  "Letterboxd password": "كلمة مرور ليتربوكسد",
-  "Your Letterboxd password": "كلمة مرور ليتربوكسد الخاصة بك",
-  "Two-factor authentication code": "رمز المصادقة الثنائية (2FA)",
-  "Connect / Verify": "ربط / تحقق",
-  "Verify & connect": "تحقق وربط",
-  "About Stremboxd": "حول Stremboxd",
   "Connected — {n} catalogs available": "متصل، يتوفر {n} كتالوج",
   "Full mode — diary, friends & ratings enabled":
     "الوضع الكامل، تم تفعيل اليوميات والأصدقاء والتقييمات",
-  "Catalogs to show": "الكتالوجات المراد عرضها",
   "Custom lists": "قوائم مخصصة",
   "Remove list": "إزالة القائمة",
-  "letterboxd.com/username/list/slug": "letterboxd.com/username/list/slug",
-  "Show my rating on movie posters": "إظهار تقييمي على ملصقات الأفلام",
   "Overlays your Letterboxd rating on catalog posters (when available).":
     "يعرض تقييمك في ليتربوكسد على ملصقات الكتالوج (متى توفرت).",
   "Blur reviews by default": "تمويه المراجعات افتراضياً",
   "Reviews on film pages are blurred until you reveal them.":
     "مراجعات صفحات الأفلام مموهة حتى تطلب إظهارها.",
-  "Hidden catalogs": "الكتالوجات المخفية",
   Watchlist: "قائمة المشاهدة",
   Diary: "يوميات",
-  "Liked Films": "أفلام أعجبتني",
   Friends: "الأصدقاء",
-  "Recommended for You": "مقترح لك",
-  "Popular This Week": "الأكثر شعبية هذا الأسبوع",
-  "Top 250": "أفضل 250",
-  "Could not resolve that Letterboxd list URL.": "لا يمكن جلب رابط قائمة ليتربوكسد هذه.",
   "Choose an avatar": "اختر صورة رمزية",
   "{n} avatars across film, TV, and anime.": "{n} صورة رمزية من الأفلام والتلفزيون والأنمي.",
   "Rights and usage": "الحقوق والاستخدام",
@@ -2787,6 +2769,8 @@ const settings: Record<string, string> = {
   "Autoplay trailer on detail pages": "تشغيل المقطع الدعائي تلقائيًا في صفحات التفاصيل",
   "YOUR FILTERS": "مرشّحاتك",
   "Open Harbor's settings outside playback.": "فتح إعدادات Harbor خارج وضع التشغيل.",
+  "Your logins for Harbor, Nuvio, trackers, music and media servers, and your API and debrid keys.":
+    "تسجيلات دخولك إلى Harbor وNuvio وخدمات التتبع والموسيقى وخوادم الوسائط، ومفاتيح API وdebrid الخاصة بك.",
   "Xtream credentials were left out of this backup.":
     "تمّ استبعاد بيانات اعتماد Xtream من هذه النسخة الاحتياطية.",
   "Content advisory style": "نمط تنبيه المحتوى",

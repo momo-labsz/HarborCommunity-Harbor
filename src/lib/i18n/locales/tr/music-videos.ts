@@ -20,5 +20,7 @@ const musicVideos: Record<string, string> = {
     "YouTube tarayıcı doğrulaması gerektiriyor. Daha sonra tekrar deneyin veya videoyu YouTube’da açın.",
   "music.videos.restricted":
     "YouTube istekleri sınırlıyor veya tarayıcı doğrulaması gerektiriyor. Daha sonra tekrar deneyin.",
+  "music.videos.expand": "Mini oynatıcıyı genişlet",
+  "music.videos.collapse": "Mini oynatıcıyı daralt",
 };
 export default musicVideos;

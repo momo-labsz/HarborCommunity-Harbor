@@ -2411,6 +2411,31 @@ mod live_tv_tests {
         proxy.stop_all_hls().await;
     }
 
+    /// Converts `HARBOR_TEST_MEDIA` for the renderer at `HARBOR_TEST_TV_CONTROL` until it plays, then
+    /// stops it. Unlike the round trip it leaves the volume alone.
+    #[tokio::test(flavor = "multi_thread")]
+    #[ignore]
+    async fn live_tv_plays() {
+        let (Ok(control), Ok(media)) = (std::env::var("HARBOR_TEST_TV_CONTROL"), std::env::var("HARBOR_TEST_MEDIA")) else {
+            return;
+        };
+        let proxy = ProxyState::start().await.expect("cast server");
+        let mut reload = reload_for(&media, &host_of(&control), CastOptions::default(), 0, None);
+        prepare_reload(&mut reload).await;
+        let started = std::time::Instant::now();
+        let loaded = start_converted(&proxy, Arc::new(reload), 0.0, false, Some(control.clone()), None).await;
+        eprintln!("[live-tv] load {:?} after {:.1}s", loaded.as_ref().map(|(_, info)| &info.summary), started.elapsed().as_secs_f64());
+        let mut position = 0.0;
+        while loaded.is_ok() && position < 4.0 && started.elapsed().as_secs() < 40 {
+            tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+            let now = dlna::status(control.clone()).await;
+            eprintln!("[live-tv] {:.1}s {now:?}", started.elapsed().as_secs_f64());
+            position = now.map_or(0.0, |s| s.position_sec);
+        }
+        let _ = dlna::stop(control).await;
+        assert!(position >= 4.0, "the renderer never played the stream");
+    }
+
     #[tokio::test(flavor = "multi_thread")]
     #[ignore]
     async fn live_tv_round_trip() {

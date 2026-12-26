@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
+import { playsInHarbor } from "@/lib/player/docked-navigation";
 import { useSettings } from "@/lib/settings";
 import { getThemeById } from "@/lib/theme";
+import { themeCodeForPhone } from "@/lib/theme-phone";
 import { useView } from "@/lib/view";
 import { scanTheme } from "@/lib/theme-scan";
 import { subscribeCustomThemes, type CustomTheme } from "@/lib/custom-themes";
@@ -23,7 +25,7 @@ function runThemeCleanup(key: "__harborCustomCleanup" | "__harborThemeCleanup") 
   w[key] = undefined;
 }
 
-export function CustomCodeMount() {
+export function CustomCodeMount({ phone = false }: { phone?: boolean }) {
   const { settings } = useSettings();
   const { player, topKind } = useView();
   const [themesTick, setThemesTick] = useState(0);
@@ -45,8 +47,8 @@ export function CustomCodeMount() {
       );
       return { css: "", js: "", html: "" };
     }
-    return payload;
-  }, [settings.theme.preset, themesTick]);
+    return phone ? themeCodeForPhone(payload) : payload;
+  }, [settings.theme.preset, themesTick, phone]);
 
   const html = `${settings.customHtml ?? ""}${themeExt?.html ?? ""}`;
   const themeJs = themeExt?.js ?? "";
@@ -121,8 +123,7 @@ export function CustomCodeMount() {
   return (
     <div
       id={OVERLAY_ID}
-      aria-hidden
-      className={`pointer-events-none fixed inset-0 z-[100] ${player ? "hidden" : ""}`}
+      className={`pointer-events-none fixed inset-0 z-[100] ${playsInHarbor(player) ? "hidden" : ""}`}
       dangerouslySetInnerHTML={overlayHtml}
     />
   );

@@ -65,9 +65,10 @@ async function toWebp(src: string, size: number): Promise<Blob | null> {
 }
 
 export async function pushAvatarToEcosystem(value: string | null): Promise<void> {
+  // First: it brings the sign-in up to date when somebody else was just opened.
+  const isCurrent = captureSessionScope();
   const author = currentAuthor();
   if (!author || !authToken()) return;
-  const isCurrent = captureSessionScope();
   const key = value ? hash(value) : "none";
   const prev = readMark(author.id);
   if (prev === key) return;

@@ -4,6 +4,7 @@ import { discoverCastDevices, type CastDeviceInfo } from "@/lib/cast";
 import { updateCastPreferences, useCastPreferences } from "@/lib/cast/cast-preferences";
 import { isRtl, useT, useUiLanguage } from "@/lib/i18n";
 import { CastIcon } from "./cast-icon";
+import { PlayerMenuKeys } from "./menu-keys";
 import { CastSettingsPanel, type CastSettingsPanelProps } from "./cast-settings-panel";
 import { noteOverlayDismiss } from "@/lib/player/overlay-dismiss";
 
@@ -77,12 +78,6 @@ export function CastMenu({
       if (!wrapRef.current?.contains(e.target as Node)) onClose();
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        noteOverlayDismiss();
-        onClose();
-      }
       if (e.key === "Tab") {
         const items = [...(wrapRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])];
         const target = e.shiftKey ? items.at(-1) : items[0];
@@ -122,6 +117,7 @@ export function CastMenu({
   return (
     <div
       ref={wrapRef}
+      data-tv-focus-scope
       dir={dir}
       role="dialog"
       aria-label={t("Cast to TV or speaker")}
@@ -134,6 +130,7 @@ export function CastMenu({
         bottom: anchor ? window.innerHeight - anchor.bottom + 82 : 150,
       }}
     >
+      <PlayerMenuKeys onClose={onClose} />
       <div className="mb-2 flex items-center justify-between">
         <span className="flex items-center gap-2 text-[12.5px] font-semibold text-ink">
           <span className="relative flex h-[13px] w-[13px] items-center justify-center">

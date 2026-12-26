@@ -1,5 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
+import { isWebOsTv } from "@/lib/platform";
 import { withTimeout } from "@/lib/progressive-rows";
+import { searchPreviewAlbums } from "./preview";
 import { readCatalogPlaylistTracks } from "./catalog-playlist";
 import {
   invalidateMusicHealth,
@@ -98,6 +100,10 @@ export async function searchTyped(
 ): Promise<RankedMusicSearchResults> {
   const trimmed = query.trim();
   if (!trimmed) return { tracks: [], albums: [], artists: [], playlists: [] };
+  if (!connector && isWebOsTv()) {
+    const albums = searchPreviewAlbums(trimmed, limit).map(({ item }) => item);
+    return { tracks: [], albums, artists: [], playlists: [] };
+  }
   if (!connector) return searchAcrossMusicSources(trimmed, limit);
   const results = await withTimeout(
     invoke<MusicSearchResults>("music_search_typed", {

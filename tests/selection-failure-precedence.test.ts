@@ -9,6 +9,7 @@ import {
 import type { SelectionContext } from "../src/lib/streams/selection.ts";
 import type { ParsedStream } from "../src/lib/streams/types.ts";
 import type { DebridStore } from "../src/lib/debrid/types.ts";
+import { isDebridFailure } from "../src/views/play-picker/picker-utils.ts";
 
 const diagnostic = (over: Partial<AttemptDiagnostic>): AttemptDiagnostic => ({
   slug: "tb",
@@ -170,7 +171,7 @@ type Harness = {
 };
 
 function harness(
-  fail: { ok: false; code: string; status?: number; raw?: unknown } | null,
+  fail: { ok: false; code: string; status?: number; cause?: string; raw?: unknown } | null,
   opts: { allowP2pFallback?: boolean } = {},
 ): Harness {
   const calls = { args: [] as unknown[][] };
@@ -218,7 +219,7 @@ test("resolveStream keeps diagnostics on a provider failure", async () => {
   assert.equal(diag.code, "not-cached");
   assert.equal(diag.status, 404);
   assert.equal(diag.verified, false);
-  assert.deepEqual(diag.raw, { reason: "cold" });
+  assert.equal("raw" in diag, false, "diagnostics never carry raw provider bodies or URLs");
 });
 
 test("resolveStream reports a link failure after a file was selected", async () => {
@@ -231,6 +232,56 @@ test("resolveStream reports a link failure after a file was selected", async () 
   assert.equal(result.diagnostics[0].stage, "link");
   assert.equal(result.diagnostics[0].verified, true);
   assert.equal(result.diagnostics[0].status, 502);
+});
+
+test("provider response text never reaches diagnostics or the result code", async () => {
+  const secret = "https://hoster.invalid/download?token=SUPERSECRET";
+  const h = harness({
+    ok: false,
+    code: secret,
+    status: 502,
+    cause: `detail: ${secret}`,
+    raw: { detail: secret },
+  });
+  const result = await h.resolve(episodeSelection, {
+    behaviorHints: { filename: "Show.S02E05.mkv" },
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.code, "provider-error");
+  assert.equal(result.diagnostics[0].code, "provider-error");
+  assert.equal(result.diagnostics[0].status, 502);
+  assert.equal(result.diagnostics[0].cause, undefined);
+  assert.ok(!JSON.stringify(result).includes("SUPERSECRET"));
+});
+
+test("dead source codes stay machine codes and do not count as a debrid outage", async () => {
+  for (const code of ["dead", "virus", "MAGNET_INVALID_URI", "http-503"]) {
+    const h = harness({ ok: false, code, status: 503 });
+    const result = await h.resolve(episodeSelection, {
+      behaviorHints: { filename: "Show.S02E05.mkv" },
+    });
+    assert.equal(result.ok, false);
+    assert.equal(result.code, code);
+    assert.equal(result.diagnostics[0].code, code);
+    assert.equal(isDebridFailure(code, result.tried), false, `${code} is a source failure`);
+  }
+});
+
+test("a link-failure cause keeps a known machine code and drops provider text", async () => {
+  const secret = "https://hoster.invalid/download?token=SUPERSECRET";
+  const h = harness({
+    ok: false,
+    code: "link-failure",
+    status: 502,
+    cause: secret,
+    raw: { detail: secret },
+  });
+  const result = await h.resolve(episodeSelection, {
+    behaviorHints: { filename: "Show.S02E05.mkv" },
+  });
+  assert.equal(result.code, "link-failure");
+  assert.equal(result.diagnostics[0].cause, undefined);
+  assert.ok(!JSON.stringify(result).includes("SUPERSECRET"));
 });
 
 test("resolveStream reports exact-file-unavailable for a file-scope selection failure", async () => {
@@ -502,4 +553,124 @@ test("an actionable provider code is returned instead of provider-failure", asyn
   });
   assert.equal(result.ok, false);
   assert.equal(result.code, "unauthorized");
+});
+
+test("opaque provider tokens are not trusted codes", async () => {
+  for (const token of ["SUPERSECRET", "0123456789abcdef0123456789abcdef"]) {
+    const h = harness({ ok: false, code: token, status: 500, cause: token });
+    const result = await h.resolve(episodeSelection, {
+      behaviorHints: { filename: "Show.S02E05.mkv" },
+    });
+    assert.equal(result.ok, false);
+    assert.equal(result.code, "provider-error");
+    assert.equal(result.diagnostics[0].code, "provider-error");
+    assert.equal(result.diagnostics[0].cause, undefined);
+    assert.ok(!JSON.stringify(result).includes(token));
+  }
+});
+
+test("stalled and mixed source failures do not count as a debrid outage", async () => {
+  const stalled = harness({ ok: false, code: "stalled", status: 0 });
+  const single = await stalled.resolve(episodeSelection, {
+    behaviorHints: { filename: "Show.S02E05.mkv" },
+  });
+  assert.equal(single.code, "stalled");
+  assert.equal(isDebridFailure(single.code, single.tried), false);
+
+  const debrids = [
+    {
+      slug: "tb",
+      name: "TorBox",
+      playableUrl: async () => ({ ok: false, code: "dead", status: 0 }),
+    },
+    {
+      slug: "rd",
+      name: "Real-Debrid",
+      playableUrl: async () => ({ ok: false, code: "http-503", status: 503 }),
+    },
+  ] as unknown as DebridStore[];
+  const mixed = await resolveStream(
+    { infoHash: "ABC", cached: { tb: true, rd: true } } as ParsedStream,
+    debrids,
+    new AbortController().signal,
+    true,
+    false,
+    { season: 2, episode: 5 },
+    false,
+    false,
+    episodeSelection,
+  );
+  assert.equal(mixed.ok, false);
+  assert.equal(mixed.code, "provider-error");
+  assert.equal(isDebridFailure(mixed.code, mixed.tried), false);
+});
+
+test("prefixed opaque status tokens are rejected as code and cause", async () => {
+  const h = harness({
+    ok: false,
+    code: "status-SUPERSECRET",
+    status: 0,
+    cause: "status-SUPERSECRET",
+  });
+  const result = await h.resolve(episodeSelection, {
+    behaviorHints: { filename: "Show.S02E05.mkv" },
+  });
+  assert.equal(result.code, "provider-error");
+  assert.equal(result.diagnostics[0].code, "provider-error");
+  assert.equal(result.diagnostics[0].cause, undefined);
+  assert.ok(!JSON.stringify(result).includes("SUPERSECRET"));
+
+  const link = harness({
+    ok: false,
+    code: "link-failure",
+    status: 0,
+    cause: "status-SUPERSECRET",
+  });
+  const linked = await link.resolve(episodeSelection, {
+    behaviorHints: { filename: "Show.S02E05.mkv" },
+  });
+  assert.equal(linked.code, "link-failure");
+  assert.equal(linked.diagnostics[0].cause, undefined);
+  assert.ok(!JSON.stringify(linked).includes("SUPERSECRET"));
+});
+
+test("mixed source failures with uncached or stalled stay source failures; timeout stays an outage", async () => {
+  const mixed = async (firstCode: string, secondCode: string) => {
+    const debrids = [
+      {
+        slug: "tb",
+        name: "TorBox",
+        playableUrl: async () => ({ ok: false, code: firstCode, status: 0 }),
+      },
+      {
+        slug: "rd",
+        name: "Real-Debrid",
+        playableUrl: async () => ({ ok: false, code: secondCode, status: 0 }),
+      },
+    ] as unknown as DebridStore[];
+    return resolveStream(
+      { infoHash: "ABC", cached: { tb: true, rd: true } } as ParsedStream,
+      debrids,
+      new AbortController().signal,
+      true,
+      false,
+      { season: 2, episode: 5 },
+      false,
+      false,
+      episodeSelection,
+    );
+  };
+  for (const [firstCode, secondCode] of [
+    ["dead", "not-cached"],
+    ["dead", "stalled"],
+  ]) {
+    const result = await mixed(firstCode, secondCode);
+    assert.equal(result.ok, false);
+    assert.equal(result.code, "provider-error");
+    assert.equal(isDebridFailure(result.code, result.tried), false);
+  }
+  const timeout = await mixed("dead", "timeout");
+  assert.equal(timeout.ok, false);
+  assert.equal(timeout.code, "provider-failure");
+  assert.equal(isDebridFailure(timeout.code, timeout.tried), true);
 });

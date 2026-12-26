@@ -93,6 +93,23 @@ export function hookHarness(
               : { season, episode, episodeEnd: episode },
           verifiedPlaybackFileName: (via: string, filename?: string | null) =>
             via === "direct" || via === "youtube" ? undefined : (filename ?? undefined),
+          restoredSelectionCoversEpisode: (selection: any, hint: any) => {
+            if (!hint || hint.season == null || hint.episode == null) return true;
+            if (selection?.mediaKind !== "series") return true;
+            const expected = selection.expected;
+            if (expected) {
+              const last = expected.episodeEnd ?? expected.episode;
+              return (
+                expected.season === hint.season &&
+                hint.episode >= expected.episode &&
+                hint.episode <= last
+              );
+            }
+            const name = selection.file?.torrentPath ?? selection.file?.name ?? "";
+            if (!name) return false;
+            const match = /S(\d{1,3})[ ._-]*E(\d{1,4})/i.exec(name);
+            return !!match && Number(match[1]) === hint.season && Number(match[2]) === hint.episode;
+          },
         };
       if (name === "@/lib/streams/selection") {
         const mediaKindForMetaType = (type: any) =>
@@ -110,6 +127,27 @@ export function hookHarness(
             const mediaKind = mediaKindForMetaType(type);
             return mediaKind ? build(mediaKind, stream, hint, opts) : undefined;
           },
+          selectionForRestoredStream: (
+            saved: any,
+            stream: any,
+            fallback: any,
+            episode?: { season?: number | null; episode?: number | null },
+          ) => {
+            const savedHash = saved?.file?.infoHash?.trim().toLowerCase();
+            const streamHash = stream?.infoHash?.trim().toLowerCase();
+            if (!saved || !savedHash || !streamHash || savedHash !== streamHash) return fallback;
+            const expected = saved.expected;
+            if (expected && episode?.season != null && episode?.episode != null) {
+              const last = expected.episodeEnd ?? expected.episode;
+              if (
+                expected.season !== episode.season ||
+                episode.episode < expected.episode ||
+                episode.episode > last
+              )
+                return fallback;
+            }
+            return saved;
+          },
         };
       }
       throw new Error(`Unexpected dependency ${name}`);
@@ -118,10 +156,10 @@ export function hookHarness(
     ...Object.values(globals),
   );
   return {
-    render(args?: any) {
+    render(...args: any[]) {
       ri = si = mi = ei = 0;
       pending = [];
-      const result = api[exportName](args);
+      const result = api[exportName](...args);
       pending.sort((a, b) => Number(!!b.layout) - Number(!!a.layout));
       for (const { i } of pending) effects[i]?.cleanup?.();
       for (const { i, run, deps, layout } of pending) effects[i] = { deps, cleanup: run(), layout };
@@ -131,6 +169,8 @@ export function hookHarness(
       for (const layout of [true, false]) {
         for (const effect of effects) if (!!effect?.layout === layout) effect?.cleanup?.();
       }
+      // The next render mounts it anew.
+      refs.length = states.length = memos.length = effects.length = 0;
     },
   };
 }

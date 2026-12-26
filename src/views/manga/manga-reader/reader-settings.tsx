@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Check, Maximize, Minus, Moon, Plus, RotateCcw } from "lucide-react";
 import type { ReactNode } from "react";
 import { useT } from "@/lib/i18n";
+import { READER_PAPER_LABEL } from "@/lib/reader-paper";
 import { useSettings } from "@/lib/settings";
 import { mangaUpscaleStatus } from "@/lib/manga/upscale";
 import { bestModelStatus } from "@/lib/manga/upscale/best";
@@ -51,9 +52,9 @@ const DIRECTIONS: Array<{ v: boolean; label: string; icon: string }> = [
 ];
 
 const BGS: Array<{ v: ReaderPrefs["bg"]; label: string; color: string }> = [
-  { v: "dark", label: "Dark", color: "#0b0b0d" },
-  { v: "gray", label: "Dim", color: "#404040" },
-  { v: "light", label: "Light", color: "#f5f5f5" },
+  { v: "dark", label: READER_PAPER_LABEL.dark, color: "#0b0b0d" },
+  { v: "gray", label: READER_PAPER_LABEL.dim, color: "#404040" },
+  { v: "light", label: READER_PAPER_LABEL.light, color: "#f5f5f5" },
 ];
 
 export function ReaderSettings({
@@ -241,7 +242,7 @@ export function ReaderSettings({
                 type="button"
                 onClick={() => onChange({ bg: b.v })}
                 aria-label={t(b.label)}
-                className={`flex w-24 flex-col items-center gap-2 rounded-2xl border p-3 transition duration-150 active:scale-[0.96] ${prefs.bg === b.v ? "border-accent bg-accent/10" : "border-edge-soft bg-elevated/40 hover:border-edge hover:bg-elevated"}`}
+                className={`flex min-w-0 flex-1 flex-col items-center gap-2 rounded-2xl border p-3 transition duration-150 active:scale-[0.96] sm:w-24 sm:flex-none ${prefs.bg === b.v ? "border-accent bg-accent/10" : "border-edge-soft bg-elevated/40 hover:border-edge hover:bg-elevated"}`}
               >
                 <span
                   className="grid h-12 w-12 place-items-center rounded-full ring-1 ring-black/20"
@@ -400,7 +401,7 @@ export function ReaderSettings({
 }
 
 function CardRow({ children }: { children: ReactNode }) {
-  return <div className="flex items-stretch gap-3">{children}</div>;
+  return <div className="grid grid-cols-3 gap-2 sm:flex sm:items-stretch sm:gap-3">{children}</div>;
 }
 
 function IconCard({
@@ -421,7 +422,7 @@ function IconCard({
       type="button"
       onClick={onClick}
       aria-pressed={selected}
-      className={`relative flex w-[104px] flex-col items-center gap-2 rounded-2xl border p-3 transition duration-150 active:scale-[0.96] ${selected ? "border-accent bg-accent/10" : "border-edge-soft bg-elevated/40 hover:border-edge hover:bg-elevated"}`}
+      className={`relative flex min-w-0 flex-col items-center gap-2 rounded-2xl border p-3 transition duration-150 active:scale-[0.96] sm:w-[104px] ${selected ? "border-accent bg-accent/10" : "border-edge-soft bg-elevated/40 hover:border-edge hover:bg-elevated"}`}
     >
       <span
         className={`absolute start-2.5 top-2.5 grid h-[18px] w-[18px] place-items-center rounded-md border transition ${selected ? "border-accent bg-accent" : "border-edge"}`}

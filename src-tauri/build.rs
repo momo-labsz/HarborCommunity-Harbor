@@ -8,9 +8,28 @@ fn main() {
     // (e.g. Linux -> Windows would take the Linux branch and fail to find libmpv).
     // `CARGO_CFG_TARGET_OS` is the platform we're actually building for.
     let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
+    // Android 15+ supports devices with 16 KiB memory pages. NDK r27
+    // defaults to 4 KiB ELF LOAD alignment unless explicitly requested.
+    // Apply this to the final shared library without rebuilding every crate.
+    if target_os == "android" {
+        println!("cargo:rustc-link-arg-cdylib=-Wl,-z,max-page-size=16384");
+    }
 
     if target_os == "windows" {
         let libmpv = manifest.join("libmpv");
+        println!("cargo:rerun-if-changed=src/processor/render.cpp");
+        println!("cargo:rerun-if-changed=vendor/nv-codec-headers/nvEncodeAPI.h");
+        cc::Build::new()
+            .cpp(true)
+            .std("c++17")
+            .flag_if_supported("/EHsc")
+            .include(libmpv.join("include"))
+            .include("vendor/nv-codec-headers")
+            .file("src/processor/render.cpp")
+            .compile("processor_render");
+        for lib in ["d3d11", "dxgi", "d3dcompiler"] {
+            println!("cargo:rustc-link-lib={lib}");
+        }
         let import_lib = libmpv.join("mpv.lib");
         let runtime_dll = libmpv.join("libmpv-2.dll");
         // Track these unconditionally. `rerun-if-changed` used to be emitted only

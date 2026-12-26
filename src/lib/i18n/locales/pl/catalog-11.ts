@@ -626,7 +626,9 @@ const catalog11: Record<string, string> = {
   "Share diagnostics": "Udostępnij dane diagnostyczne",
   "Share list": "Udostępnij listę",
   "Needs Share watch activity on and a public profile.":
-    "Wymaga włączonego udostępniania aktywności oglądania i publicznego profilu.",
+    "Wymaga włączonej opcji „Udostępniaj aktywność oglądania” i publicznego profilu.",
+  "Save your profile to apply the Share watch activity change.":
+    "Zapisz profil, aby zastosować zmianę opcji „Udostępniaj aktywność oglądania”.",
   "Share live watching status": "Udostępniaj bieżący stan oglądania",
   "Share profile": "Udostępnij profil",
   "Share something with {group}": "Udostępnij coś w grupie {group}",

@@ -305,8 +305,7 @@ const misc: Record<string, string> = {
   "No program info": "Aucune information sur le programme",
   "No source returned a stream": "Aucune source n’a renvoyé de flux",
   "No streaming sources yet": "Aucune source de streaming pour le moment",
-  "No telemetry, no servers, no bundled keys.":
-    "Aucune télémétrie, aucun serveur, aucune clé intégrée.",
+  "You choose your sources. No bundled keys.": "Vous choisissez vos sources. Aucune clé intégrée.",
   "No threads for this title yet.": "Aucune discussion sur ce titre pour le moment.",
   "No velocity data yet": "Aucune donnée de vitesse pour le moment",
   "None yet": "Rien pour le moment",

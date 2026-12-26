@@ -464,14 +464,15 @@ async fn shift_subtitle(input: &Path, seek_start: f64, delay: f64, dir: &Path) -
     let (ext, codec) = if ass { ("ass", "ass") } else { ("srt", "srt") };
     let out = dir.join(format!("{}.{ext}", Uuid::new_v4()));
     let mut args: Vec<std::ffi::OsString> = Vec::new();
-    if delay.abs() > 0.0005 {
-        args.extend(["-itsoffset".into(), format!("{delay:.3}").into()]);
+    let shift = delay - seek_start;
+    if shift.abs() > 0.0005 {
+        args.extend(["-itsoffset".into(), format!("{shift:.3}").into()]);
     }
     args.extend(["-i".into(), input.into()]);
-    // An input -ss on a subtitle file snaps back to the cue before the target and delays every line; seek the output.
+    // An input -ss snaps back to the cue before the target, and FFmpeg 9 re-bases an output -ss with
+    // -output_ts_offset onto the first cue. Move the timestamps, then cut what is before zero.
     if seek_start > 0.0 {
-        args.extend(["-ss".into(), format!("{seek_start:.3}").into()]);
-        args.extend(["-output_ts_offset".into(), format!("-{seek_start:.3}").into()]);
+        args.extend(["-ss".into(), "0".into()]);
     }
     args.extend(["-c:s".into(), codec.into()]);
     run_ffmpeg(args, out, SUBTITLE_JOB_TIMEOUT).await

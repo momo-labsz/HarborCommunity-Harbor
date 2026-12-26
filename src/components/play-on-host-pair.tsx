@@ -85,7 +85,7 @@ function HostPairPanel({
             <KeyRound size={19} strokeWidth={1.9} />
           </span>
           <div className="min-w-0 flex-1">
-            <h2 className="truncate text-[15px] font-semibold text-ink">
+            <h2 className="line-clamp-2 text-[15px] font-semibold leading-snug text-ink [overflow-wrap:anywhere]">
               {t("Pair {name} with this Harbor?", { name })}
             </h2>
             <p className="truncate text-[12.5px] text-ink-subtle">
@@ -103,7 +103,7 @@ function HostPairPanel({
         </header>
         <div className="flex flex-col gap-3.5 px-5 py-5">
           <p className="text-[13px] leading-relaxed text-ink-muted">
-            {t("Type this code on that computer. Only pair computers you trust.")}
+            {pending.streamingOnly ? t("devices.streamScope") : t("devices.fullScope")}
           </p>
           <p
             className="select-all rounded-xl border border-edge bg-canvas/60 py-3 text-center font-mono text-[26px] font-semibold tracking-[0.25em] text-ink"

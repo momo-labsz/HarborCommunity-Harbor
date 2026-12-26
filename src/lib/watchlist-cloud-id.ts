@@ -10,7 +10,7 @@ export async function watchlistImdbId(id: string, hint?: string | null): Promise
   if (ANIME_CLOUD_ID.test(id)) return null;
   if (!id.startsWith("tmdb:")) return null;
   const cached = tmdbImdbCached(id);
-  if (cached !== undefined) return cached;
+  if (cached) return cached;
   const key = getTmdbKey();
   if (!key) return null;
   return tmdbImdbId(key, id).catch(() => null);

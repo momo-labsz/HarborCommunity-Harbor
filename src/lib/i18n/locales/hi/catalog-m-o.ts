@@ -758,7 +758,7 @@ const catalogMO: Record<string, string> = {
     "कोई सबटाइटल नहीं मिला। ऊपर कोई दूसरा शीर्षक आज़माएँ या सीज़न और एपिसोड बदलें।",
   "No such captain": "ऐसा कोई कैप्टन नहीं",
   "No tabs selected": "कोई टैब चुना नहीं गया",
-  "No telemetry, no servers, no bundled keys.": "न टेलीमेट्री, न सर्वर, न ही साथ में दी गई कुंजियाँ।",
+  "You choose your sources. No bundled keys.": "अपने स्रोत आप चुनते हैं। साथ में कोई कुंजी नहीं दी गई।",
   "No themes match your filter.": "आपके फ़िल्टर से कोई थीम मेल नहीं खाती।",
   "No themes match your search.": "आपकी खोज से मेल खाती कोई थीम नहीं है।",
   "No themes to share yet": "अभी शेयर करने के लिए कोई थीम नहीं है",
@@ -832,7 +832,6 @@ const catalogMO: Record<string, string> = {
   "Not out yet": "अभी रिलीज़ नहीं हुआ",
   "Not provided": "दिया नहीं गया",
   "Not quit without long notice": "लंबा नोटिस दिए बिना नौकरी न छोड़ें",
-  "Not rated": "रेटिंग नहीं दी गई",
   "Not right?": "सही नहीं है?",
   "Not running": "चल नहीं रहा है",
   "Not set": "सेट नहीं है",
@@ -908,9 +907,9 @@ const catalogMO: Record<string, string> = {
   "Nothing to send. All {n} watchlist items are anime, which Trakt can't track.":
     "भेजने के लिए कुछ नहीं है। वॉचलिस्ट के सभी {n} आइटम ऐनिमे हैं, जिन्हें Trakt ट्रैक नहीं कर सकता।",
   "Nothing to send. All {n} watchlist items are anime, which Trakt can't track.#few":
-    "भेजने के लिए कुछ नहीं है। वॉचलिस्ट के सभी {n} आइटम ऐनिमे हैं, जिन्हें Trakt ट्रैक नहीं कर सकता।#few",
+    "भेजने के लिए कुछ नहीं है। वॉचलिस्ट के सभी {n} आइटम ऐनिमे हैं, जिन्हें Trakt ट्रैक नहीं कर सकता।",
   "Nothing to send. All {n} watchlist items are anime, which Trakt can't track.#one":
-    "भेजने के लिए कुछ नहीं है। वॉचलिस्ट का {n} आइटम ऐनिमे है, जिसे Trakt ट्रैक नहीं कर सकता।#one",
+    "भेजने के लिए कुछ नहीं है। वॉचलिस्ट का {n} आइटम ऐनिमे है, जिसे Trakt ट्रैक नहीं कर सकता।",
   "Nothing to set up": "सेट अप करने के लिए कुछ नहीं है",
   "Nothing to show for this person.": "इस व्यक्ति के लिए दिखाने को कुछ नहीं है।",
   "Nothing to show here right now.": "अभी यहाँ दिखाने के लिए कुछ नहीं है।",
@@ -971,8 +970,8 @@ const catalogMO: Record<string, string> = {
     "डिफ़ॉल्ट रूप से बंद। विज़िटर को देखने दें कि आप क्या देखते रहे हैं",
   "Off by default. Show what you are watching right now, or your watch party, on your profile. Applies instantly":
     "डिफ़ॉल्ट रूप से बंद। आप अभी जो देख रहे हैं या अपनी वॉच पार्टी को अपनी प्रोफ़ाइल पर दिखाएँ। तुरंत लागू होता है",
-  "Off by default. Shows your Letterboxd name, lists and film counts on your profile for anyone who visits. Manage the connection itself in Settings, Letterboxd.":
-    "डिफ़ॉल्ट रूप से बंद। चालू करने पर आपके प्रोफ़ाइल पर आने वाला कोई भी व्यक्ति आपका Letterboxd नाम, सूचियाँ और फ़िल्मों की गिनती देख सकता है। कनेक्शन को सेटिंग्स में Letterboxd के तहत प्रबंधित करें।",
+  "Off by default. Shows your Letterboxd name, lists and film counts on your profile. Only you can see them. Manage the connection itself in Settings, Letterboxd.":
+    "डिफ़ॉल्ट रूप से बंद। चालू करने पर आपके प्रोफ़ाइल पर आपका Letterboxd नाम, सूचियाँ और फ़िल्मों की गिनती दिखती है। इन्हें सिर्फ़ आप देख सकते हैं। कनेक्शन को सेटिंग्स में Letterboxd के तहत प्रबंधित करें।",
   "Off by default. Shows your Simkl avatar, name and watch stats on your profile for anyone who visits. Manage the connection itself in Settings, Simkl.":
     "डिफ़ॉल्ट रूप से बंद। चालू करने पर आपके प्रोफ़ाइल पर आने वाला कोई भी व्यक्ति आपका Simkl अवतार, नाम और देखने के आँकड़े देख सकता है। कनेक्शन को सेटिंग्स में Simkl के तहत प्रबंधित करें।",
   "Off keeps your font, background, and canvas as a private preview.":
@@ -994,7 +993,6 @@ const catalogMO: Record<string, string> = {
     "Cloudflare में {b1} पर क्लिक करें, फिर {b2} ढूँढें और {b3} पर क्लिक करें।",
   "On Edge": "Edge पर",
   "On Hold": "होल्ड पर",
-  "On Letterboxd": "Letterboxd पर",
   "On Shelf": "शेल्फ़ पर",
   "On Simkl": "Simkl पर",
   "On Stremio-Addons": "Stremio-Addons पर",
@@ -1175,7 +1173,6 @@ const catalogMO: Record<string, string> = {
   "Open manga details": "मंगा की जानकारी खोलें",
   "Open on AniList": "AniList पर खोलें",
   "Open on IMDb": "IMDb पर खोलें",
-  "Open on Letterboxd": "Letterboxd पर खोलें",
   "Open on Trakt": "Trakt पर खोलें",
   "Open on computer": "कंप्यूटर पर खोलें",
   "Open or close the episode panel.": "एपिसोड पैनल खोलें या बंद करें।",

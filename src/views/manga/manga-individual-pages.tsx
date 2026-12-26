@@ -13,6 +13,8 @@ import {
   CopyMinus,
 } from "lucide-react";
 import { useT } from "@/lib/i18n";
+import { advanceFocus, getFocusable, moveFocus } from "@/lib/keyboard-navigation";
+import { TvMenuKeys } from "@/components/tv-modal-close";
 import { emitListToast } from "@/components/lists/list-toast";
 import {
   cleanUpOriginalPages,
@@ -40,7 +42,7 @@ import {
 
 type CleanupTarget = { group: IndividualPageGroup; pages: IndividualPage[] };
 
-function CleanupConfirmation({
+export function CleanupConfirmation({
   targets,
   onClose,
   onComplete,
@@ -59,7 +61,9 @@ function CleanupConfirmation({
   return (
     <dialog
       ref={ref}
-      data-harbor-context-layer
+      role="dialog"
+      aria-modal="true"
+      data-tv-focus-scope
       aria-label={t("Clean up originals")}
       onCancel={(e) => {
         e.preventDefault();
@@ -67,6 +71,7 @@ function CleanupConfirmation({
       }}
       className="fixed inset-0 m-auto w-[min(440px,calc(100vw-2rem))] rounded-2xl border border-edge-soft bg-canvas p-5 text-ink shadow-2xl backdrop:bg-black/65"
     >
+      <TvMenuKeys onClose={() => !busy && onClose()} />
       <h2 className="text-lg font-semibold">{t("Clean up originals")}</h2>
       <p className="mt-2 text-sm text-ink-muted">
         {t(
@@ -115,10 +120,17 @@ function CleanupConfirmation({
   );
 }
 
+const ARROWS: Record<string, "left" | "right" | "up" | "down" | undefined> = {
+  ArrowLeft: "left",
+  ArrowRight: "right",
+  ArrowUp: "up",
+  ArrowDown: "down",
+};
+
 type Selection = { group: IndividualPageGroup; page: IndividualPage };
 const iconButton =
   "grid h-9 w-9 place-items-center rounded-lg text-ink-muted hover:bg-elevated hover:text-ink disabled:opacity-40";
-function Preview({
+export function Preview({
   selection,
   onClose,
   onDelete,
@@ -142,6 +154,13 @@ function Preview({
   }, []);
   const canNavigate = selection.group.pages.length > 1 && !busy && !confirm;
   const index = selection.group.pages.findIndex((page) => page.path === selection.page.path);
+  const back = () => {
+    if (busy) return;
+    if (confirm) setConfirm(false);
+    else onClose();
+  };
+  const backRef = useRef(back);
+  backRef.current = back;
   useEffect(() => {
     imageScroll.current?.scrollTo({ top: 0, left: 0 });
   }, [selection.page.path]);
@@ -158,7 +177,8 @@ function Preview({
         event.isComposing
       )
         return;
-      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      const dir = ARROWS[event.key];
+      if (!dir && event.key !== "Escape") return;
       // A nested selector owns its own keyboard interaction.
       if (
         dialog.querySelector("[data-dropdown-menu]") ||
@@ -174,7 +194,17 @@ function Preview({
         return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      if (canNavigate) onNavigate(event.key === "ArrowLeft" ? -1 : 1);
+      if (!dir) backRef.current();
+      else if (canNavigate && dir === "left") onNavigate(-1);
+      else if (canNavigate && dir === "right") onNavigate(1);
+      else if (!canNavigate) moveFocus(dir, false);
+      else {
+        // Left and right turn the page, so up and down go along the row of buttons.
+        const buttons = getFocusable(dialog);
+        const at = buttons.indexOf(document.activeElement as HTMLElement);
+        const next = buttons[Math.max(0, at + (dir === "down" ? 1 : -1))];
+        if (next) advanceFocus(next);
+      }
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
@@ -182,10 +212,13 @@ function Preview({
   return (
     <dialog
       ref={ref}
+      role="dialog"
+      aria-modal="true"
+      data-tv-focus-scope
       data-harbor-image-viewer
       onCancel={(e) => {
         e.preventDefault();
-        if (!busy) onClose();
+        back();
       }}
       onClick={(e) => {
         if (e.target === e.currentTarget && !busy) onClose();
@@ -193,6 +226,7 @@ function Preview({
       aria-label={t("Page preview")}
       className="fixed inset-0 m-auto max-h-[92vh] w-[min(900px,calc(100vw-2rem))] max-w-none overflow-hidden rounded-2xl border border-edge-soft bg-canvas p-0 text-ink shadow-2xl backdrop:bg-black/75"
     >
+      <TvMenuKeys onClose={back} />
       <div className="flex max-h-[92vh] flex-col">
         <div className="flex shrink-0 items-center gap-3 border-b border-edge-soft px-4 py-3">
           <div className="min-w-0 flex-1">
@@ -261,7 +295,11 @@ function Preview({
           </button>
         </div>
         {confirm && (
-          <div className="flex flex-wrap items-center gap-3 border-b border-edge-soft bg-danger/5 px-4 py-3">
+          <div
+            data-tv-focus-scope
+            className="flex flex-wrap items-center gap-3 border-b border-edge-soft bg-danger/5 px-4 py-3"
+          >
+            <TvMenuKeys onClose={back} />
             <span className="min-w-0 flex-1 text-sm">
               {t("Delete this saved page from your computer?")}
             </span>

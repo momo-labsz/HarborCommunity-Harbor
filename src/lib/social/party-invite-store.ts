@@ -66,8 +66,10 @@ export function refreshPartyInvites(): Promise<void> {
   }
   if (inFlight) return inFlight;
   setState({ authed: true, loading: true });
-  inFlight = listPartyInvites()
+  // What comes late for the account before is left out.
+  const task: Promise<void> = listPartyInvites()
     .then((data: PartyInviteList) => {
+      if (inFlight !== task) return;
       setState({
         pending: data.pending ?? [],
         recent: data.recent ?? [],
@@ -76,15 +78,17 @@ export function refreshPartyInvites(): Promise<void> {
       });
     })
     .catch((err: unknown) => {
+      if (inFlight !== task) return;
       setState({
         loading: false,
         error: err instanceof Error ? err.message : "Could not load invitations.",
       });
     })
     .finally(() => {
-      inFlight = null;
+      if (inFlight === task) inFlight = null;
     });
-  return inFlight;
+  inFlight = task;
+  return task;
 }
 
 /** Opens the invitations panel. Nothing else in the app needs to know how it is shown. */
@@ -139,11 +143,13 @@ export function startPartyInvitePolling(): () => void {
   return stopPolling;
 }
 
+let account = currentAuthor()?.id;
 subscribeAuthor(() => {
-  setState({
-    authed: !!currentAuthor(),
-    pending: currentAuthor() ? state.pending : [],
-    recent: currentAuthor() ? state.recent : [],
-  });
-  if (currentAuthor()) void refreshPartyInvites();
+  const now = currentAuthor()?.id;
+  if (now !== account) {
+    inFlight = null;
+    setState({ authed: !!now, pending: [], recent: [], loading: false, error: null });
+  }
+  account = now;
+  if (now) void refreshPartyInvites();
 });

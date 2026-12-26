@@ -61,6 +61,7 @@ async function withPosters(run) {
       idbCacheGet: async () => null,
       idbCacheDelete: async () => {},
     },
+    "@/lib/platform": { isWebOsTv: () => false, isTvBuild: () => false },
     "@/lib/settings": { useSettings: () => ({ settings }) },
     "@/lib/img-size": imgSize,
     "@/lib/visibility": {

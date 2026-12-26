@@ -6,10 +6,13 @@ import "./christmas-entry.css";
 export function ChristmasInvitation({
   onOpen,
   onDismiss,
+  onPrepare,
   collapsed = false,
 }: {
   onOpen: () => void;
   onDismiss: () => void;
+  /** Called when the pointer or focus reaches the invitation, before any click. */
+  onPrepare?: () => void;
   collapsed?: boolean;
 }) {
   const t = useT();
@@ -21,6 +24,8 @@ export function ChristmasInvitation({
         data-christmas-invitation="collapsed"
         className="christmas-invitation-chip"
         onClick={onOpen}
+        onPointerEnter={onPrepare}
+        onFocus={onPrepare}
         title={t("christmas.enter")}
       >
         <ChristmasTree className="christmas-invitation-chip-art" />
@@ -34,6 +39,8 @@ export function ChristmasInvitation({
         data-christmas-invitation
         className="christmas-invitation"
         onClick={onOpen}
+        onPointerEnter={onPrepare}
+        onFocus={onPrepare}
       >
         <span className="christmas-invitation-landscape" aria-hidden="true">
           <ChristmasHills />

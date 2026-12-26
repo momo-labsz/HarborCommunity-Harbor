@@ -1,6 +1,8 @@
+import { isAndroid } from "@/lib/platform";
 import type { PlayerSrc } from "@/lib/view";
 
 export function safeName(s: string): string {
+  // oxlint-disable-next-line no-control-regex -- Windows forbids ASCII control characters in filenames.
   return s.replace(/[<>:"/\\|?*\x00-\x1F]/g, "_").slice(0, 80) || "Harbor";
 }
 
@@ -38,6 +40,7 @@ export function captureBaseTitle(src: PlayerSrc): string {
 /** Pictures/Harbor, or `custom` when the user chose a folder for this kind of capture. */
 export async function captureDir(custom?: string): Promise<string | null> {
   if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return null;
+  if (isAndroid()) return null;
   if (custom?.trim()) return custom.trim();
   try {
     const pathMod = await import("@tauri-apps/api/path");
@@ -49,7 +52,8 @@ export async function captureDir(custom?: string): Promise<string | null> {
 }
 
 /** Short name for a toast: "Pictures/Harbor" for the default folder, else the folder's last part. */
-export function captureDirLabel(dir: string | null, custom?: string): string {
+export function captureDirLabel(dir: string | null, custom?: string, video = false): string {
+  if (isAndroid()) return video ? "Movies/Harbor" : "Pictures/Harbor";
   if (!dir) return "downloads";
   if (!custom?.trim()) return "Pictures/Harbor";
   return (

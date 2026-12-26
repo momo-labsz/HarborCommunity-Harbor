@@ -12,6 +12,8 @@ import { useSettings } from "./settings";
 
 const TMDB = "https://api.themoviedb.org/3";
 const STALE_MS = 6 * 60 * 60 * 1000;
+const RETRY_AFTER_MS = 60 * 1000;
+const RETRY_AT_MOST_MS = 30 * 60 * 1000;
 const PAGES = 5;
 const TOP = 100;
 
@@ -39,6 +41,8 @@ type RankMaps = {
   producers: PersonEntry[];
   writers: PersonEntry[];
   loadedAt: number;
+  /** How many pages in a row came, from the first one on. */
+  pages: number;
 };
 
 let cache: RankMaps | null = null;
@@ -68,7 +72,10 @@ async function fetchPopular(key: string): Promise<RankMaps | null> {
     ),
   );
 
-  const all = pages.filter(Boolean).flatMap((p: any) => (p?.results ?? []) as any[]);
+  // A rank is a place in the whole list, so what comes after a missing page has none.
+  const missing = pages.findIndex((p) => !p);
+  const answered = missing < 0 ? PAGES : missing;
+  const all = pages.slice(0, answered).flatMap((p: any) => (p.results ?? []) as any[]);
 
   const buckets: Record<string, PersonEntry[]> = {
     Acting: [],
@@ -106,14 +113,15 @@ async function fetchPopular(key: string): Promise<RankMaps | null> {
     producers: buckets.Production,
     writers: buckets.Writing,
     loadedAt: Date.now(),
+    pages: answered,
   };
 }
 
 async function loadRankings(key: string): Promise<RankMaps | null> {
-  if (cache && Date.now() - cache.loadedAt < STALE_MS) return cache;
+  if (cache?.pages === PAGES && Date.now() - cache.loadedAt < STALE_MS) return cache;
   if (inflight) return inflight;
   inflight = fetchPopular(key).then((r) => {
-    if (r) cache = r;
+    if (r && (!cache || r.pages === PAGES || r.pages > cache.pages)) cache = r;
     inflight = null;
     return r;
   });
@@ -134,26 +142,39 @@ const Ctx = createContext<RankingsValue>({
 
 export function RankingsProvider({ children }: { children: ReactNode }) {
   const { settings } = useSettings();
-  const [ready, setReady] = useState(!!cache);
+  const [loaded, setLoaded] = useState(cache);
+  const ready = !!loaded;
 
   useEffect(() => {
     if (!settings.tmdbKey) return;
     let cancelled = false;
-    loadRankings(settings.tmdbKey).then(() => {
-      if (!cancelled) setReady(true);
-    });
+    let timer: number | undefined;
+    // The provider is mounted for as long as Harbor runs, so nothing else would ask again.
+    const load = (retryAfter: number) =>
+      loadRankings(settings.tmdbKey).then((result) => {
+        if (cancelled) return;
+        setLoaded(cache);
+        if (result?.pages === PAGES) return;
+        const next = Math.min(retryAfter * 2, RETRY_AT_MOST_MS);
+        timer = window.setTimeout(() => void load(next), retryAfter);
+      });
+    void load(RETRY_AFTER_MS);
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
     };
   }, [settings.tmdbKey]);
 
-  const list = useCallback((dept: string): PersonEntry[] => {
-    if (!cache) return [];
-    if (dept === "Directing") return cache.directors;
-    if (dept === "Production") return cache.producers;
-    if (dept === "Writing") return cache.writers;
-    return cache.actors;
-  }, []);
+  const list = useCallback(
+    (dept: string): PersonEntry[] => {
+      if (!loaded) return [];
+      if (dept === "Directing") return loaded.directors;
+      if (dept === "Production") return loaded.producers;
+      if (dept === "Writing") return loaded.writers;
+      return loaded.actors;
+    },
+    [loaded],
+  );
 
   const rank = useCallback(
     (id: number, dept = "Acting"): number | undefined => list(dept).find((p) => p.id === id)?.rank,

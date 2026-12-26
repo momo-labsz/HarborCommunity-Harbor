@@ -3,6 +3,7 @@ import {
   scrollToHeatmapEpisode,
   type HeatmapJump,
 } from "./episode-heatmap-jump";
+import { runtimeMinutes } from "./episode-heatmap-utils";
 import { getViewedSeason, setViewedSeason } from "@/lib/season-view-pref";
 import type { Season } from "@/lib/providers/tmdb";
 import { EpisodeReleaseCountdown } from "@/components/episode-release-countdown";
@@ -20,6 +21,7 @@ import {
 } from "@/lib/manual-watched";
 import { isNuvioProviderActive } from "@/lib/active-profile-id";
 import { Poster } from "@/components/poster";
+import { setShownSeason } from "@/lib/season-poster-registry";
 import { useSettings } from "@/lib/settings";
 import {
   episodeSpoilerMasks,
@@ -30,9 +32,16 @@ import {
 } from "@/lib/spoilers";
 import { useLocalAwareSeriesPlay } from "@/lib/local-library/use-series-play";
 import { useT } from "@/lib/i18n";
+import { useView } from "@/lib/view";
 import { EpisodeDownloadButton } from "./episode-download-button";
+import { EpisodeDetailsButton } from "./episode-details-button";
 import { EpisodeReviewsButton } from "./episode-reviews-dialog";
-import { resumeDefaultSeason } from "@/lib/episode-progress";
+import {
+  createEpisodeProgressSnapshot,
+  getEpisodeProgress,
+  resumeDefaultSeason,
+} from "@/lib/episode-progress";
+import { readResumeEntry } from "@/lib/resume";
 import { absoluteNumberFor, distinctAbsolute, seasonOffsets } from "@/lib/episode-absolute";
 import { DragStrip } from "@/components/drag-strip";
 import { EpisodeGrid } from "./episode-grid";
@@ -56,10 +65,14 @@ import {
   type CinemetaVideo,
 } from "./episode-groups";
 
+const NO_WATCHED: Set<string> = new Set();
+
 type Translator = (key: string, vars?: Record<string, string | number>) => string;
 
 export function CinemetaEpisodes({
   meta,
+  pageActive,
+  runtime,
   videos,
   stremioWatched,
   resumeSeason,
@@ -72,10 +85,15 @@ export function CinemetaEpisodes({
   seasons,
   seasonOverviewsBySource,
   onSeasonSynopsisSource,
+  onSeasonPosters,
   synopsisOrder: synopsisOrderProp,
   scrollRef,
 }: {
   meta: Meta;
+  /** Whether the page lies in front; it stays standing behind the player. */
+  pageActive?: boolean;
+  /** The show's own episode length as the page shows it. */
+  runtime?: string | number | null;
   videos: NonNullable<Meta["videos"]>;
   stremioWatched?: Set<string>;
   resumeSeason?: number;
@@ -92,6 +110,7 @@ export function CinemetaEpisodes({
     { sourceName?: string; overviews: Record<number, string> }
   >;
   onSeasonSynopsisSource?: (source: string | undefined) => void;
+  onSeasonPosters?: (posters: Record<number, string> | undefined) => void;
   synopsisOrder?: string[];
   scrollRef: React.RefObject<HTMLElement | null>;
 }) {
@@ -162,6 +181,15 @@ export function CinemetaEpisodes({
 
     return watched;
   }, [meta.id, imdbId, stremioWatched, mwVersion, resumeSeason, resumeEpisode, videos]);
+  // The marks alone, without the episodes ticked for coming before the last one played: a half
+  // watched episode among those is still a resume.
+  const markedWatched = useMemo(() => {
+    const marked = new Set(stremioWatched ?? []);
+    const manual = manualEpisodeKeys(meta.id, [imdbId]);
+    for (const key of manual.watched) marked.add(key);
+    for (const key of manual.unwatched) marked.delete(key);
+    return marked;
+  }, [meta.id, imdbId, stremioWatched, mwVersion]);
   const seasonStats = useMemo(
     () =>
       grouped.map((group) => ({
@@ -192,6 +220,9 @@ export function CinemetaEpisodes({
       getViewedSeason(meta.id, seasonStats) ??
       resumeDefaultSeason(meta.id, seasonStats, combinedWatched, resumeSeason),
   );
+  useEffect(() => {
+    setShownSeason(meta.id, active);
+  }, [meta.id, active]);
   const userPickedRef = useRef(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const handledHeatmapJump = useRef(heatmapJump?.nonce ?? 0);
@@ -222,6 +253,10 @@ export function CinemetaEpisodes({
   const watchedAt = (season: number, number: number): boolean => {
     const st = manualWatchedState(meta.id, season, number);
     return st === true || (st === undefined && combinedWatched.has(`${season}:${number}`));
+  };
+  const markedAt = (season: number, number: number): boolean => {
+    const st = manualWatchedState(meta.id, season, number);
+    return st === true || (st === undefined && markedWatched.has(`${season}:${number}`));
   };
 
   const autoScrollTarget = useMemo<AutoScrollTarget>(() => {
@@ -312,11 +347,31 @@ export function CinemetaEpisodes({
     });
   }, [grouped, seasons, seasonPosters, t]);
 
-  const progressFor = (g: GridEpisode): Progress => ({
-    ratio: 0,
-    watched: watchedAt(g.season, g.number),
-    startedAt: 0,
-  });
+  // Addons rarely give an episode its own length, so the show's stands in.
+  const showRuntime = runtimeMinutes(runtime ?? meta.runtime);
+  // Saving a position sends no signal, so the way back from the player reads them again.
+  const local = useMemo(createEpisodeProgressSnapshot, [mwVersion, pageActive]);
+  const progressOf = (season: number, number: number, runtime?: number | null): Progress => {
+    const { ratio, startedAt } = getEpisodeProgress(
+      meta.id,
+      season,
+      number,
+      runtime || showRuntime,
+      imdbId ?? null,
+      NO_WATCHED,
+      combinedWatched,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      local,
+    );
+    return { ratio, watched: watchedAt(season, number), startedAt };
+  };
+  const progressFor = (g: GridEpisode) => progressOf(g.season, g.number, g.runtime);
 
   // The grid and the strip read the same model; only the list walks the raw videos, because it
   // shows a description the card layouts would clip away.
@@ -359,7 +414,8 @@ export function CinemetaEpisodes({
               },
               opts: {
                 autoPlay: settings.instantPlay || settings.seasonSourceLock,
-                resume: opts?.resume,
+                resume:
+                  opts?.resume || startedEpisode(meta.id, season, number, markedAt(season, number)),
               },
             }),
         };
@@ -374,6 +430,7 @@ export function CinemetaEpisodes({
       settings.instantPlay,
       settings.seasonSourceLock,
       offsets,
+      markedWatched,
     ],
   );
 
@@ -426,9 +483,14 @@ export function CinemetaEpisodes({
           background={seasonBackdrops?.[active] ?? meta.background}
           activeKey={String(active)}
           onSelect={(key) => selectSeason(Number(key))}
+          onSeasonPosters={onSeasonPosters}
         />
       )}
-      <div data-scroll-anchor="detail-episodes" className="flex items-end justify-between gap-6">
+      <div
+        data-scroll-anchor="detail-episodes"
+        data-episodes-toolbar
+        className="flex items-end justify-between gap-6"
+      >
         <h3 className="text-[22px] font-medium tracking-tight text-ink">{t("Episodes")}</h3>
         <div className="flex items-center gap-3">
           {grouped.length > 1 && (
@@ -498,6 +560,8 @@ export function CinemetaEpisodes({
                   reviewsImdbId={reviewsImdbId}
                   flatIndex={ep.season == null ? i + 1 : undefined}
                   watched={watchedAt(season, epNumber)}
+                  ratio={progressOf(season, epNumber, ep.runtime).ratio}
+                  markedWatched={markedAt(season, epNumber)}
                   spoiler={spoilerFor(gridEpisodes[i])}
                   onContextMenu={openWatchedMenu}
                 />
@@ -533,6 +597,8 @@ export function CinemetaEpisodeRow({
   absoluteNumber,
   reviewsImdbId,
   watched = false,
+  ratio = 0,
+  markedWatched = watched,
   spoiler,
   onContextMenu,
 }: {
@@ -543,12 +609,17 @@ export function CinemetaEpisodeRow({
   absoluteNumber?: number;
   reviewsImdbId?: string | null;
   watched?: boolean;
+  /** How much of the episode was seen, 0 to 1. */
+  ratio?: number;
+  /** Watched by a mark, not only for coming before the last episode played. */
+  markedWatched?: boolean;
   spoiler: SpoilerMask;
   onContextMenu?: (e: React.MouseEvent, season: number, episode: number, watched: boolean) => void;
 }) {
   const t = useT();
   const playLocalAware = useLocalAwareSeriesPlay();
   const { settings } = useSettings();
+  const { openEpisodeDetail } = useView();
   const aired = ep.released ?? ep.firstAired ?? null;
   const epNumber = ep.episode ?? ep.number ?? flatIndex ?? 1;
   const season = ep.season ?? 0;
@@ -569,6 +640,7 @@ export function CinemetaEpisodeRow({
       data-heatmap-season={season}
       data-heatmap-episode={epNumber}
       data-no-card-ring
+      data-episode-list-row
       onContextMenu={onContextMenu ? (e) => onContextMenu(e, season, epNumber, watched) : undefined}
       className="group flex items-center gap-4 rounded-lg px-4 py-5 transition-colors hover:bg-elevated/30"
     >
@@ -577,21 +649,31 @@ export function CinemetaEpisodeRow({
           playLocalAware({
             meta,
             episode: playEpisode,
-            opts: { autoPlay: settings.instantPlay || settings.seasonSourceLock },
+            opts: {
+              autoPlay: settings.instantPlay || settings.seasonSourceLock,
+              resume: startedEpisode(meta.id, season, epNumber, markedWatched),
+            },
           })
         }
         className="flex min-w-0 flex-1 gap-6 text-start"
       >
-        <div className="relative w-[200px] shrink-0 overflow-hidden rounded-lg">
+        <div
+          data-episode-list-still
+          className="relative w-[200px] shrink-0 overflow-hidden rounded-lg"
+        >
           <div className={spoiler.thumb ? SPOILER_THUMB_CLASS : undefined}>
             <Poster
               src={ep.thumbnail}
               seed={ep.id ?? `${meta.id}-${ep.season}-${epNumber}`}
+              episodeNumber={epNumber}
               ratio="landscape"
               lazy
             />
           </div>
-          <div className="absolute inset-0 flex items-center justify-center bg-canvas/40 opacity-0 transition-opacity group-hover:opacity-100">
+          <div
+            data-episode-list-play
+            className="absolute inset-0 flex items-center justify-center bg-canvas/40 opacity-0 transition-opacity group-hover:opacity-100"
+          >
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-ink text-canvas">
               <Play size={18} fill="currentColor" />
             </div>
@@ -610,6 +692,15 @@ export function CinemetaEpisodeRow({
             <span className="absolute end-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-accent text-canvas shadow-[0_2px_8px_rgba(0,0,0,0.4)]">
               <Check size={13} strokeWidth={3} />
             </span>
+          )}
+          {!watched && ratio > 0.01 && (
+            <div className="absolute inset-x-0 bottom-0 h-[3px] bg-black/55">
+              <div
+                data-episode-progress
+                className="h-full bg-accent"
+                style={{ width: `${Math.max(2, ratio * 100)}%` }}
+              />
+            </div>
           )}
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -645,6 +736,14 @@ export function CinemetaEpisodeRow({
           season={season}
           episode={epNumber}
           episodeTitle={ep.name || ep.title || undefined}
+        />
+      )}
+      {ep.season != null && (
+        <EpisodeDetailsButton
+          mobileOnly
+          onClick={() =>
+            openEpisodeDetail(meta.id, season, epNumber, meta, { meta, episode: playEpisode })
+          }
         />
       )}
       <EpisodeDownloadButton meta={meta} episode={playEpisode} />
@@ -737,12 +836,18 @@ function SeasonDropdown({
       {menu &&
         createPortal(
           <div
+            data-back-layer
             ref={menuRef}
             onMouseDown={(e) => e.stopPropagation()}
-            style={{ right: menu.right, top: menu.top, bottom: menu.bottom }}
-            className="animate-fade-in fixed z-[200] w-72 overflow-hidden rounded-lg border border-edge bg-elevated py-1.5 shadow-[0_18px_44px_-12px_rgba(0,0,0,0.6)]"
+            style={{
+              right: `min(${menu.right}px, calc(100vw - 18rem - 16px))`,
+              top: menu.top,
+              bottom: menu.bottom,
+              maxHeight: menu.maxH,
+            }}
+            className="animate-fade-in fixed z-[200] flex w-72 flex-col overflow-hidden rounded-lg border border-edge bg-elevated py-1.5 shadow-[0_18px_44px_-12px_rgba(0,0,0,0.6)]"
           >
-            <div className="overflow-y-auto" style={{ maxHeight: menu.maxH }}>
+            <div className="min-h-0 overflow-y-auto">
               {seasons.map((s) => {
                 const isActive = s === active;
                 const item = items.find((entry) => entry.key === String(s));
@@ -777,6 +882,12 @@ function SeasonDropdown({
         )}
     </>
   );
+}
+
+// A saved position on an episode not marked watched makes a click a resume. The TMDB and anime
+// lists pass the same flag; without it the season lock counts the start against the kept source.
+function startedEpisode(metaId: string, season: number, episode: number, watched: boolean) {
+  return !watched && readResumeEntry(metaId, season, episode) != null;
 }
 
 function seasonLabel(t: Translator, n: number): string {

@@ -190,7 +190,7 @@ async function fixture() {
       resumeChapters: async (id: string) => [{ id: `${id.split("::")[0]}::first`, chapter: "1" }],
     },
     "./manga/chapter-identity": chapterIdentity,
-    "./view": { useView: () => ({ openManga: (id: string) => opened.push(id) }) },
+    "./view": { useViewActions: () => ({ openManga: (id: string) => opened.push(id) }) },
   });
   const cards = [
     { id: "alpha::one", title: "Shared title" },
@@ -523,6 +523,9 @@ test("existing chapter downloader keeps provider headers, rejects unsupported pa
     written: string[] = [];
   const api = load("src/lib/manga-downloads.ts", {
     react: React,
+    "@/lib/durable-store": {
+      durableSetItem: (key: string, value: string) => localStorage.setItem(key, value),
+    },
     "@/lib/manga/api": { chapterPages: async () => urls },
     "./manga/upscale/download-policy": {
       getDownloadUpscalePolicy: () => ({ enabled: false, quality: "fast", autoDownload: true }),

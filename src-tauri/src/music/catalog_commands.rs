@@ -19,7 +19,10 @@ pub async fn music_home_rows(
 ) -> Result<Vec<MusicCatalogRow>, String> {
     // A tab signed into since the last load changes what the YouTube shelf contributes; rebuild
     // instead of serving rows that were cached from the anonymous view.
+    #[cfg(desktop)]
     let restored = super::connectors::youtube_music::auth::ensure(&app, false).await;
+    #[cfg(mobile)]
+    let restored = false;
     if restored {
         rows::invalidate(&state.db, Some("youtube"))?;
     }
@@ -388,13 +391,20 @@ pub async fn music_connections(
     app: tauri::AppHandle,
     state: tauri::State<'_, MusicState>,
 ) -> Result<Vec<MusicConnection>, String> {
+    // Load the saved server sessions without fetching their catalogs.
+    #[cfg(mobile)]
+    for connector in state.registry.all() {
+        connector.restore_phone_session(&app).await;
+    }
     // Picks up a YouTube Music tab the listener signed into since the last check, so the row
     // reports the account without a second sign-in.
+    #[cfg(desktop)]
     if super::connectors::youtube_music::auth::ensure(&app, true).await {
         // The Home cache still holds the anonymous shelves; the next Home load must rebuild them.
         rows::invalidate(&state.db, Some("youtube"))?;
     }
     // Avoid exposing librespot's immutable account ID in the Connections list.
+    #[cfg(desktop)]
     state.spotify.refresh_profile_display_name().await;
     Ok(state.registry.connections())
 }
@@ -451,6 +461,7 @@ fn remember(state: &MusicState, tracks: Vec<MusicTrack>) -> Result<Vec<MusicTrac
     Ok(tracks)
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 pub fn music_local_collection(
     state: tauri::State<'_, MusicState>,

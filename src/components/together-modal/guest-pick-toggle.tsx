@@ -17,9 +17,10 @@ function RoomSettingToggle(props: {
   const Icon = props.icon;
   return (
     <button
+      role="switch"
+      aria-checked={on}
       onClick={() => update({ [props.setting]: !on })}
       className="flex h-12 items-center justify-between gap-2 rounded-lg border border-edge px-3 text-[12.5px] text-ink-muted transition-colors hover:bg-elevated hover:text-ink"
-      aria-pressed={on}
     >
       <span className="flex min-w-0 items-center gap-2">
         <Icon size={13} strokeWidth={1.9} className="shrink-0" />
@@ -35,7 +36,7 @@ function RoomSettingToggle(props: {
         }`}
       >
         <span
-          className={`block h-4 w-4 rounded-full bg-white shadow-sm ${
+          className={`block h-4 w-4 rounded-full ${on ? "bg-on-accent" : "bg-white"} shadow-sm ${
             on ? "translate-x-4 rtl:-translate-x-4" : "translate-x-0"
           } ${knob}`}
         />
@@ -122,7 +123,7 @@ export function DropPolicySelect(props: { supported: boolean }) {
             onClick={() => update({ togetherDropPolicy: policy })}
             className={`h-7 rounded-md px-1 text-[11.5px] transition-colors ${
               current === policy
-                ? "bg-accent text-white"
+                ? "bg-accent text-on-accent"
                 : "bg-white/[0.06] hover:bg-white/[0.10] hover:text-ink disabled:opacity-50 disabled:hover:bg-white/[0.06]"
             }`}
           >

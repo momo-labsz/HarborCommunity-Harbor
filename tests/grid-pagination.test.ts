@@ -25,7 +25,7 @@ function fixture(grid: any) {
     callback: (entries: any[]) => void;
     constructor(callback: (entries: any[]) => void) {
       this.callback = callback;
-      observer = this;
+      observer = { callback, isActive: () => this.active };
     }
     observe() {}
     disconnect() {
@@ -59,6 +59,8 @@ function fixture(grid: any) {
     },
     "react/jsx-runtime": { jsx, jsxs: jsx, Fragment: "fragment" },
     "lucide-react": { ArrowLeft: "arrow" },
+    "@/components/catalog/poster-grid-scene": { StandardPosterGrid: "poster-grid" },
+    "./home/scene-home": { sceneHomeEnabled: () => false },
     "@/components/back-to-top": { BackToTop: "back-top" },
     "@/components/pick-card": { PickCard: "card" },
     "@/components/row": { TV_CARD_MIN: 250 },
@@ -105,9 +107,9 @@ function fixture(grid: any) {
   return {
     render,
     cards,
-    active: () => observer?.active ?? false,
+    active: () => observer?.isActive() ?? false,
     intersect: () => {
-      if (observer?.active) observer.callback([{ isIntersecting: true }]);
+      if (observer?.isActive()) observer.callback([{ isIntersecting: true }]);
     },
     async next() {
       this.intersect();
@@ -229,7 +231,7 @@ for (const path of [
   "src/views/home/customizable-rows.tsx",
   "src/components/catalog/catalog-rows.tsx",
 ]) {
-  test(`${path}: both title and View all treat row items as preview seeds`, () => {
+  test(`${path}: both title and View all treat row items as preview seeds`, async () => {
     const source = ts.createSourceFile(
       path,
       readFileSync(path, "utf8"),
@@ -244,9 +246,12 @@ for (const path of [
       ts.forEachChild(node, visit);
     };
     visit(source);
-    assert.equal(calls.length, 2);
+    const paged = calls.filter((call) => call.arguments[0].getText(source).includes("row.fetcher"));
+    const staticCalls = calls.filter((call) => !paged.includes(call));
+    assert.equal(paged.length, 2);
+    assert.equal(staticCalls.length, path.includes("customizable-rows") ? 1 : 0);
     const row = { metas: [meta(1)], fetcher: async () => [], page: 3 };
-    for (const call of calls) {
+    for (const call of paged) {
       const code = ts.transpileModule(
         `const spec = ${call.arguments[0].getText(source)};`,
         {},
@@ -255,6 +260,15 @@ for (const path of [
       assert.equal(spec.initialPage, 0);
       assert.equal(spec.initial, row.metas);
       assert.equal(spec.fetcher, row.fetcher);
+    }
+    for (const call of staticCalls) {
+      const code = ts.transpileModule(
+        `const spec = ${call.arguments[0].getText(source)};`,
+        {},
+      ).outputText;
+      const spec = new Function("metas", "title", `${code};return spec;`)(row.metas, "Fixture row");
+      assert.equal(spec.initial, row.metas);
+      assert.deepEqual(await spec.fetcher(0), []);
     }
   });
 }

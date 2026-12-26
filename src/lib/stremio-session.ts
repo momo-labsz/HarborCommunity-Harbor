@@ -33,6 +33,29 @@ function rosterProfileIds(): string[] {
   }
 }
 
+/** An older Harbor made up an id when Stremio did not say who had signed in. */
+export const isMadeUpAccount = (id: string) => id.startsWith("stremio:");
+
+/** Every sign-in on this PC, and whose account it is. */
+export function stremioSignIns(): { profileId: string; authKey: string; user?: string }[] {
+  return rosterProfileIds().flatMap((profileId) => {
+    try {
+      const session = JSON.parse(localStorage.getItem(stremioSessionKey(profileId)) ?? "null");
+      const { authKey, user } = session ?? {};
+      return authKey ? [{ profileId, authKey, user: user?._id }] : [];
+    } catch {
+      return [];
+    }
+  });
+}
+
+/** Everybody on this PC who has this sign-in. */
+export function stremioProfilesOf(authKey: string): string[] {
+  return stremioSignIns()
+    .filter((one) => one.authKey === authKey)
+    .map((one) => one.profileId);
+}
+
 /** Writes or removes a profile's Stremio session and its secrets.json mirror; throws like localStorage.setItem. */
 export function writeStremioSession(profileId: string, raw: string | null): void {
   const key = stremioSessionKey(profileId);

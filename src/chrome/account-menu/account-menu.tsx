@@ -1,6 +1,8 @@
+import { useLayoutEffect, useState, type CSSProperties } from "react";
 import { DmUnreadBadge } from "@/components/dm/dm-unread-badge";
 import { HarborAccountDialog } from "@/views/account/harbor-account-dialog";
 import { ParentalPinModal } from "@/components/parental-pin-modal";
+import { TvModalClose } from "@/components/tv-modal-close";
 import { useT } from "@/lib/i18n";
 import { useSettings } from "@/lib/settings";
 import { isNuvioProviderActive } from "@/lib/nuvio/nuvio-client";
@@ -23,6 +25,7 @@ export function AccountMenu({
   onOpenSettings,
   settingsActive = false,
   triggerClassName,
+  harborMenu = false,
 }: {
   trigger?: TriggerKind;
   placement?: "up" | "down";
@@ -32,6 +35,8 @@ export function AccountMenu({
   onOpenSettings?: () => void;
   settingsActive?: boolean;
   triggerClassName?: string;
+  /** It sits in Harbor's hidden side menu, which has to stay while the status list is open. */
+  harborMenu?: boolean;
 }) {
   const t = useT();
   const { settings } = useSettings();
@@ -45,6 +50,7 @@ export function AccountMenu({
     menuOpen,
     setMenuOpen,
     statusOpen,
+    setStatusOpen,
     toggleStatus,
     pickStatus,
     pendingSwitch,
@@ -56,9 +62,6 @@ export function AccountMenu({
     settings.accountProvider === "nuvio" ||
     (typeof isNuvioProviderActive === "function" ? isNuvioProviderActive() : false);
   const kid = !!activeProfile?.kid;
-  const harborAvatar = settings.harborAvatar?.startsWith("/kids/avatars/")
-    ? null
-    : settings.harborAvatar;
   const isPlaceholder =
     typeof isPlaceholderName === "function" ? isPlaceholderName(activeProfile?.name) : false;
   const dmUnreadCount = useDmUnreadBadgeCount();
@@ -76,7 +79,22 @@ export function AccountMenu({
   const showStatus = !!author && !kid;
   const dmUnread = author ? dmUnreadCount : 0;
 
-  const vpos = placement === "up" ? "bottom-full mb-1.5" : "top-full mt-2";
+  const [room, setRoom] = useState(0);
+  const anyOpen = menuOpen || statusOpen;
+  useLayoutEffect(() => {
+    if (!anyOpen) return;
+    const measure = () => {
+      const row = ref.current?.getBoundingClientRect();
+      // 16: 8 between the row and its menu, 8 between the menu and the edge of the window.
+      if (row) setRoom((placement === "up" ? row.top : window.innerHeight - row.bottom) - 16);
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [anyOpen, placement, ref]);
+
+  const side = placement === "up" ? "bottom-full mb-1.5" : "top-full mt-2";
+  const vpos = `${side} max-h-(--menu-room) overflow-y-auto`;
   const hpos =
     trigger === "row" && !collapsed && align === "stretch"
       ? "start-2 end-2 lg:start-4 lg:end-4"
@@ -87,16 +105,18 @@ export function AccountMenu({
           : align === "start"
             ? "start-0 w-64"
             : "start-0 end-0";
-  const positionClass = `${vpos} ${hpos}`;
+  /** Back in Harbor's hidden menu: what is open here goes first, and a focus in it returns. */
+  const closeOnBack = () => {
+    setMenuOpen(false);
+    setStatusOpen(false);
+    if (ref.current?.contains(document.activeElement))
+      ref.current.querySelector<HTMLElement>("[aria-haspopup='menu']")?.focus();
+  };
+  const positionClass = `absolute ${vpos} ${hpos}`;
 
   const avatar = (size: "md" | "lg") => (
     <span className="relative inline-flex shrink-0">
-      <ProfileAvatar
-        profile={activeProfile}
-        user={isNuvio ? null : user}
-        fallbackAvatar={isNuvio ? null : harborAvatar}
-        size={size}
-      />
+      <ProfileAvatar profile={activeProfile} user={isNuvio ? null : user} size={size} />
       {showStatus && (
         <span className="pointer-events-auto">
           <StatusDot
@@ -119,7 +139,12 @@ export function AccountMenu({
   );
 
   return (
-    <div ref={ref} className="relative">
+    <div
+      ref={ref}
+      data-harbor-menu-hold={harborMenu && statusOpen ? "" : undefined}
+      style={{ "--menu-room": `${room}px` } as CSSProperties}
+      className="relative"
+    >
       {trigger === "row" ? (
         <div
           className={`relative ${
@@ -135,7 +160,9 @@ export function AccountMenu({
             aria-expanded={menuOpen}
             className="absolute inset-0 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
           />
-          <span className="pointer-events-none relative shrink-0">{avatar("lg")}</span>
+          <span className="pointer-events-none relative shrink-0">
+            {avatar(harborMenu ? "md" : "lg")}
+          </span>
           <div
             data-harbor-sidebar-label
             aria-hidden={collapsed || undefined}
@@ -204,6 +231,7 @@ export function AccountMenu({
           placement={placement}
           align={align}
           onPick={pickStatus}
+          onClose={toggleStatus}
         />
       )}
 
@@ -216,6 +244,10 @@ export function AccountMenu({
           onOpenSettings={onOpenSettings}
           settingsActive={settingsActive}
         />
+      )}
+
+      {harborMenu && (menuOpen || statusOpen) && (
+        <TvModalClose onClose={closeOnBack} label={t("Close menu")} />
       )}
 
       {ctrl.authOpen && (

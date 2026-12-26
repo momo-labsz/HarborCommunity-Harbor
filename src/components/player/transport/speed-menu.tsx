@@ -7,11 +7,12 @@ import {
 } from "@/views/player/hooks/use-sleep-timer";
 import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
+import { PlayerMenuKeys } from "../menu-keys";
 import { useMenuSide } from "../menu-side";
 import { Tooltip } from "./tooltip";
 import { KeyChips } from "./hotkey-label";
 import type { HotkeyId } from "@/lib/hotkeys";
-import { watchOutsideMouseDown } from "@/lib/player/overlay-dismiss";
+import { watchMenuDismiss } from "@/lib/player/overlay-dismiss";
 import { PLAYBACK_RATE_MAX, stepPlaybackRate } from "@/lib/seek-step";
 
 const CURATED_SPEEDS = [0.75, 1, 1.25, 1.5, 2];
@@ -77,10 +78,7 @@ export function SpeedMenu({
   }, [open]);
   useEffect(() => {
     if (!open) return;
-    const close = (e: MouseEvent) => {
-      if (!wrap.current?.contains(e.target as Node)) setOpen(false);
-    };
-    return watchOutsideMouseDown(close);
+    return watchMenuDismiss(wrap, () => setOpen(false));
   }, [open]);
 
   const speedList = useMemo(() => {
@@ -196,9 +194,14 @@ export function SpeedMenu({
         </button>
       </Tooltip>
       {open && (
-        <div className="fixed end-14 bottom-[150px] w-[400px] max-w-[calc(100vw-72px)] max-h-[calc(100vh-174px)] overflow-y-auto rounded-md bg-elevated shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)] animate-menu-pop">
+        <div
+          data-back-layer
+          data-tv-focus-scope
+          className="fixed end-14 bottom-[150px] w-[400px] max-w-[calc(100vw-72px)] max-h-[calc(100vh-174px)] overflow-y-auto rounded-md bg-elevated shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)] animate-menu-pop"
+        >
+          <PlayerMenuKeys onClose={() => setOpen(false)} />
           <div className={`grid ${sleep ? "grid-cols-2" : "grid-cols-1"}`}>
-            <Section title={t("Playback speed")} hotkeys={["playerSpeedDown", "playerSpeedUp"]}>
+            <Section title={t("Speed")} hotkeys={["playerSpeedDown", "playerSpeedUp"]}>
               {speedList.map((s) => {
                 const isDefault = Math.abs(s.value - (settings.defaultPlaybackSpeed ?? 1)) < 0.01;
                 return (
@@ -307,8 +310,8 @@ function Section({
 }) {
   return (
     <div className={`p-2 ${leftBorder ? "border-s border-edge-soft" : ""}`}>
-      <div className="flex items-center justify-between gap-3 px-3 pb-1.5 pt-1">
-        <span className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-ink-subtle">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 pb-1.5 pt-1">
+        <span className="whitespace-nowrap text-[10.5px] font-semibold uppercase tracking-[0.18em] text-ink-subtle">
           {title}
         </span>
         {hotkeys && <KeyChips ids={hotkeys} />}
@@ -342,6 +345,7 @@ function Row({
   return (
     <div className="group relative flex items-center">
       <button
+        data-tv-initial-focus={selected || undefined}
         onClick={onClick}
         className={`flex h-10 w-full items-center justify-between rounded-lg px-3 text-start text-[14px] transition-colors ${
           selected
@@ -372,7 +376,7 @@ function Row({
           }}
           aria-label={makeDefaultLabel}
           title={makeDefaultLabel}
-          className="absolute end-2 grid h-7 w-7 place-items-center rounded-md text-ink-subtle/50 opacity-70 transition-colors hover:bg-canvas/55 hover:text-ink group-hover:opacity-100"
+          className="absolute end-2 grid h-7 w-7 place-items-center rounded-md text-ink-muted transition-colors hover:bg-canvas/55 hover:text-ink"
         >
           <Pin size={14} strokeWidth={2.2} className="rotate-45" />
         </button>

@@ -21,5 +21,7 @@ const musicVideos: Record<string, string> = {
     "YouTube에서 브라우저 인증을 요구합니다. 나중에 다시 시도하거나 YouTube에서 동영상을 여세요.",
   "music.videos.restricted":
     "YouTube에서 요청을 제한하거나 브라우저 인증을 요구합니다. 나중에 다시 시도하세요.",
+  "music.videos.expand": "미니 플레이어 펼치기",
+  "music.videos.collapse": "미니 플레이어 접기",
 };
 export default musicVideos;

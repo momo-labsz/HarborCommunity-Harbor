@@ -141,11 +141,30 @@ test("more than eighty rows do not glide", () =>
       );
       const view = await renderModern({ streams });
       try {
-        await sortBySize();
+        await view.rerender({ streams: [source("A.Film.2020.1080p-NEW.mkv"), ...streams] });
         assert.equal(glides().length, expected, `${count} rows`);
       } finally {
         await view.unmount();
       }
+    }
+  }));
+
+test("a row from far away is simply there, and only the near ones glide", () =>
+  withLayout(false, async ({ glides }) => {
+    const streams = Array.from({ length: 20 }, (_, i) =>
+      source(`A.Film.2020.1080p-G${i}.mkv`, { size: (i + 1) * 1e9 }),
+    );
+    const view = await renderModern({ streams });
+    try {
+      await sortBySize();
+      assert.deepEqual(
+        glides()
+          .map(({ row }) => row)
+          .sort(),
+        ["G10", "G11", "G8", "G9"],
+      );
+    } finally {
+      await view.unmount();
     }
   }));
 

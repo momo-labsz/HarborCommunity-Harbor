@@ -5,7 +5,7 @@ import test from "node:test";
 import ts from "typescript";
 
 const require = createRequire(import.meta.url);
-function searchHarness() {
+function searchHarness(mobile = false) {
   const refs = [],
     states = [],
     deps = [];
@@ -22,6 +22,7 @@ function searchHarness() {
   const TopMatch = () => null;
   const mocks = {
     react: {
+      useCallback: (fn) => fn,
       lazy: () => () => null,
       useEffect: () => {},
       useLayoutEffect: (run, next) => {
@@ -55,15 +56,18 @@ function searchHarness() {
         },
       }),
     },
+    "@/lib/platform": { isMobilePhoneLayout: () => mobile },
     "@/lib/view": { useView: () => ({ topPath: state.topPath }) },
     "./top-match": { TopMatch },
     "@/lib/i18n": { useT: () => (text) => text },
+    "@/lib/scene/scene-page": { useFrozenBackdrop() {} },
     "@/lib/settings": { useSettings: () => ({ settings: { aiSearchKey: "", aiGroqKey: "" } }) },
     "@/lib/profiles": { useProfiles: () => ({ activeProfile: { id: state.profile } }) },
     "@/lib/use-exit-presence": { useExitPresence: () => state },
     "@/lib/use-window-fullscreen": { useWindowFullscreen: () => false },
     "@/lib/games/steam-store-search": { steamStoreQuery: () => null },
     "./use-collection-hits": { useCollectionHits: () => [], collectionForTitle: () => null },
+    "./use-held-results": { useHeldResults: (results) => results },
     "@/lib/search-top-match": { matchPersonForQuery: () => null },
     "@/lib/search-display-state": {
       getSearchDisplayState: () =>
@@ -103,9 +107,13 @@ function searchHarness() {
     },
   }).outputText;
   const exports = {};
-  new Function("require", "exports", "document", code)((name) => mocks[name] ?? {}, exports, {
-    body: {},
-  });
+  new Function("require", "exports", "document", "window", "HTMLElement", code)(
+    (name) => mocks[name] ?? {},
+    exports,
+    { body: { style: {} }, activeElement: null },
+    { setTimeout: () => 1, clearTimeout: () => {} },
+    class HTMLElement {},
+  );
   function find(node, predicate) {
     if (!node || typeof node !== "object") return null;
     if (predicate(node)) return node;
@@ -158,6 +166,19 @@ test("search restores its scroll after the panel unmounts on close or title navi
     h.state.open = h.state.mounted = true;
     assert.equal(h.render().element.scrollTop, 1400, reason);
   }
+});
+
+test("typing at the top of search does not force a layout through scrollTop", () => {
+  const h = searchHarness();
+  const panel = h.render();
+  Object.defineProperty(panel.element, "scrollTop", {
+    get: () => assert.fail("unexpected scroll read"),
+    set: () => {
+      assert.fail("unexpected scroll write");
+    },
+  });
+  h.state.query = "another title";
+  h.render();
 });
 
 test("a new query or profile cannot inherit another search position", () => {

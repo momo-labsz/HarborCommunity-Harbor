@@ -2,6 +2,7 @@ import { Loader2, X, ListX } from "lucide-react";
 import { useRef, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { useMangaContext } from "@/lib/use-manga-context";
+import { horizontalScrollState } from "@/lib/horizontal-scroll";
 import { Poster } from "@/components/poster";
 import { RailChevron } from "@/components/nav-arrow";
 import { useProfiles } from "@/lib/profiles";
@@ -25,8 +26,12 @@ export function MangaContinue({
   const pid = activeId ?? "default";
   const scrollRef = useRef<HTMLDivElement>(null);
   if (!items.length) return null;
-  const scrollBy = (dir: number) =>
-    scrollRef.current?.scrollBy({ left: dir * 340, behavior: "smooth" });
+  const scrollBy = (dir: number) => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const { rtl } = horizontalScrollState(el);
+    el.scrollBy({ left: (rtl ? -dir : dir) * 340, behavior: "smooth" });
+  };
   return (
     <section className="group/continue mb-9 flex flex-col gap-3.5">
       <h2 className="text-[22px] font-medium tracking-tight text-ink">{t("Continue reading")}</h2>

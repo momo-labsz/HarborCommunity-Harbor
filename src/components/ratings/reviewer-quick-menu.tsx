@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Heart, Loader2, MessageSquare, Search, Star, UserCheck, UserPlus, X } from "lucide-react";
+import { Facts } from "@/components/facts";
 import { ModalShell, useEscape, useModalExit } from "@/components/modal-shell";
 import { useT } from "@/lib/i18n";
 import {
@@ -166,37 +167,38 @@ function ReviewerReviewRow({
               {review.score}/10
             </span>
           </div>
-          <div className="mt-1.5 flex flex-wrap items-center gap-2.5 text-[13px] text-ink-subtle">
+          <Facts gap={6} className="mt-1.5 gap-y-1 text-[13px] text-ink-subtle">
             <span>{timeAgo(review.updatedAt || review.createdAt)}</span>
-            <span aria-hidden>·</span>
-            <button
-              type="button"
-              aria-pressed={liked}
-              aria-label={liked ? t("Unlike this review") : t("Like this review")}
-              disabled={liking}
-              onClick={toggleLike}
-              className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 transition-colors ${liked ? "text-accent" : "text-ink-subtle hover:text-ink"}`}
-            >
-              <Heart size={14} className={liked ? "fill-current" : undefined} /> {like.count}
-            </button>
-            <button
-              type="button"
-              aria-expanded={threadOpen}
-              aria-label={t("Comments")}
-              className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-ink-subtle transition-colors hover:text-ink"
-              onClick={toggleComments}
-              disabled={openingThread}
-            >
-              <MessageSquare size={14} /> {commentCount}
-            </button>
-            {likeError && (
-              <span role="status">
-                {likeError === "auth"
-                  ? t("Sign in to like reviews.")
-                  : t("Could not update this like.")}
-              </span>
-            )}
-          </div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                aria-pressed={liked}
+                aria-label={liked ? t("Unlike this review") : t("Like this review")}
+                disabled={liking}
+                onClick={toggleLike}
+                className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 transition-colors ${liked ? "text-accent" : "text-ink-subtle hover:text-ink"}`}
+              >
+                <Heart size={14} className={liked ? "fill-current" : undefined} /> {like.count}
+              </button>
+              <button
+                type="button"
+                aria-expanded={threadOpen}
+                aria-label={t("Comments")}
+                className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-ink-subtle transition-colors hover:text-ink"
+                onClick={toggleComments}
+                disabled={openingThread}
+              >
+                <MessageSquare size={14} /> {commentCount}
+              </button>
+              {likeError && (
+                <span role="status">
+                  {likeError === "auth"
+                    ? t("Sign in to like reviews.")
+                    : t("Could not update this like.")}
+                </span>
+              )}
+            </div>
+          </Facts>
           {text && (
             <div className="mt-2">
               <ReviewSpoiler hidden={hidden} onReveal={() => setRevealed(true)}>

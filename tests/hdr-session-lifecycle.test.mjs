@@ -57,7 +57,7 @@ test("HDR the user turned on in Windows is not switched off when a session ends"
   );
   assert.match(
     native,
-    /if let Some\(status\) = status \{\s*hdr_script_seen\s*\.store\(true, std::sync::atomic::Ordering::Relaxed\);/,
+    /if matches!\(change, PropertyData::Str\(value\) if !value\.is_empty\(\)\) \{\s*hdr_script_seen\s*\.store\(true, std::sync::atomic::Ordering::Relaxed\);/,
   );
   assert.match(
     start,

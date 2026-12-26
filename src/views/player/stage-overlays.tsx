@@ -1,3 +1,4 @@
+import { usesAndroidMpv } from "@/lib/platform";
 import { memo } from "react";
 import { Anime4kIndicator } from "@/components/player/anime4k-indicator";
 import { SvpIndicator } from "@/components/player/svp-indicator";
@@ -101,6 +102,7 @@ export const StageOverlays = memo(function StageOverlays({
   const topVolumeShowing =
     ((showVolumeIndicator || showActionIndicator) && volumeHudPosition === "top") ||
     (showSpeedIndicator && speedHudPosition === "top");
+  const phone = usesAndroidMpv();
   const primarySubtitleVisible =
     !subAssNative && snap.subtitleTracks.some((track) => track.selected);
   return (
@@ -113,11 +115,14 @@ export const StageOverlays = memo(function StageOverlays({
             startSec={primarySubtitleVisible ? snap.subStartSec : 0}
             scale={pipMode ? 0.45 : 1}
             secondaryText={snap.secondarySubText}
+            videoAspect={
+              phone && snap.videoHeight > 0 ? snap.videoWidth / snap.videoHeight : undefined
+            }
           />
         )}
       {!pipMode &&
         showStats &&
-        (mpvDetailedStats && engine === "mpv" ? (
+        (!phone && mpvDetailedStats && engine === "mpv" ? (
           <KeybindStatsOverlay
             snap={snap}
             engine={engine}
@@ -127,7 +132,7 @@ export const StageOverlays = memo(function StageOverlays({
             onClose={onCloseStats}
           />
         ) : (
-          <StatsOverlay snap={snap} engine={engine} />
+          <StatsOverlay snap={snap} engine={engine} phone={phone} onClose={onCloseStats} />
         ))}
       {showShortcuts && !pipMode && <ShortcutsOverlay onClose={onCloseShortcuts} />}
       {showConsole && !pipMode && engine === "mpv" && (

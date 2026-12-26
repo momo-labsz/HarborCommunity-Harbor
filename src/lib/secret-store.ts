@@ -6,8 +6,33 @@ import { SETTINGS_SECRETS_PREFIX } from "./settings/secret-fields";
 export const IPTV_CREDENTIALS_KEY = "harbor.iptv.credentials.v1";
 // Mirror of each harbor.auth.<profile> Stremio session, kept by stremio-session.ts; never exported in backups.
 export const STREMIO_SESSION_SECRET_PREFIX = "harbor.stremio.session.v1";
+// The PINs of two Nuvio profiles that are changing places, until they have; never exported in backups.
+export const NUVIO_EXCHANGE_PINS_PREFIX = "harbor.nuvio.exchange.pins.v1";
+// What somebody typed in for a stream plugin, by plugin and field.
+export const PLUGIN_SECRET_PREFIX = "harbor.plugin.secret.v1";
+
+// Their names end in no profile, or in more than one: a restore leaves them as they are.
+const NAMED_FOR_GOOD = [
+  "harbor.lastfm.v1",
+  "harbor.sports.api-sports.v1",
+  "harbor.media-server.token.v1",
+  PLUGIN_SECRET_PREFIX,
+  IPTV_CREDENTIALS_KEY,
+  // They follow the blob's scope (shared or per profile), which the backup retargets itself.
+  SETTINGS_SECRETS_PREFIX,
+];
+// Read by readSharedSecret, which looks at the bare name first.
+const SHARED_SESSIONS = [
+  "harbor.trakt.session.v1",
+  "harbor.simkl.session.v1",
+  "harbor.refract.key.v1",
+];
+// API keys as the Harbor account last held them, by synced document; never exported in backups.
+export const SYNC_BASE_KEYS_PREFIX = "harbor.sync-base-keys.v1";
 
 const SECRET_PREFIXES = [
+  NUVIO_EXCHANGE_PINS_PREFIX,
+  SYNC_BASE_KEYS_PREFIX,
   STREMIO_SESSION_SECRET_PREFIX,
   "harbor.lastfm.v1",
   "harbor.sports.api-sports.v1",
@@ -17,11 +42,38 @@ const SECRET_PREFIXES = [
   "harbor.anilist.session.v1",
   "harbor.media-server.token.v1",
   "harbor.plex-auth.device.v1",
+  "harbor.device.pairing-key.v1",
   "harbor.publicmetadb.session.v1",
   "harbor.refract.key.v1",
+  PLUGIN_SECRET_PREFIX,
   IPTV_CREDENTIALS_KEY,
   SETTINGS_SECRETS_PREFIX,
 ];
+
+// Sign-ins that only the native side changes: the page knows them as they were when it started, and
+// what it writes for them does not count (NATIVE_SECRETS in settings_store.rs).
+const MUSIC_SIGN_IN_PREFIXES = ["harbor.spotify.", "harbor.subsonic."];
+
+export function isMusicSignInKey(key: string): boolean {
+  return MUSIC_SIGN_IN_PREFIXES.some((prefix) => key.startsWith(prefix));
+}
+
+const musicSignInsOf = (items: Record<string, string>) =>
+  Object.fromEntries(Object.entries(items).filter(([key]) => isMusicSignInKey(key)));
+
+/** The music sign-ins as they are now, for a backup. */
+export async function readMusicSignIns(): Promise<Record<string, string>> {
+  if (!rustAvailable) return {};
+  const raw = await invoke<string | null>("secrets_read");
+  return musicSignInsOf(raw ? (JSON.parse(raw) as Record<string, string>) : {});
+}
+
+/** Hands the music sign-ins of a backup to the native side, which keeps one that is there now. */
+export async function restoreMusicSignIns(items: Record<string, string>): Promise<void> {
+  const signIns = musicSignInsOf(items);
+  if (!rustAvailable || Object.keys(signIns).length === 0) return;
+  await invoke("secrets_restore", { items: signIns });
+}
 
 let store: Record<string, string> = {};
 let rustAvailable = false;
@@ -93,12 +145,19 @@ export function isSecretKey(key: string): boolean {
   return SECRET_PREFIXES.some((p) => key === p || key.startsWith(`${p}.`));
 }
 
-/** Rewrites a session key so it targets a specific profile, used when restoring a backup. */
-export function secretKeyForProfile(key: string, profileId: string): string {
-  // Settings secrets follow the blob's scope (shared or per profile), which the backup retargets itself.
-  if (key.startsWith(`${SETTINGS_SECRETS_PREFIX}.`) || key === IPTV_CREDENTIALS_KEY) return key;
+/** Rewrites a session key so it targets a specific profile, used when restoring a backup. The one of
+ *  a profile that `isHere` stays with it. */
+export function secretKeyForProfile(
+  key: string,
+  profileId: string,
+  isHere: (id: string) => boolean = () => false,
+): string {
+  if (SHARED_SESSIONS.includes(key)) return key;
+  if (NAMED_FOR_GOOD.some((name) => key === name || key.startsWith(`${name}.`))) return key;
   for (const prefix of SECRET_PREFIXES) {
-    if (key === prefix || key.startsWith(`${prefix}.`)) return `${prefix}.${profileId}`;
+    if (key === prefix) return `${prefix}.${profileId}`;
+    if (!key.startsWith(`${prefix}.`)) continue;
+    return isHere(key.slice(prefix.length + 1)) ? key : `${prefix}.${profileId}`;
   }
   return key;
 }
@@ -225,6 +284,24 @@ export function subscribeSecretsSettled(fn: () => void): () => void {
   return () => settledListeners.delete(fn);
 }
 
+/** The entries of a set (settings keys by name, television logins by list), or null when it is none. */
+function setOf(key: string, value: string): Record<string, unknown> | null {
+  if (key !== IPTV_CREDENTIALS_KEY && !key.startsWith(`${SETTINGS_SECRETS_PREFIX}.`)) return null;
+  try {
+    const set: unknown = JSON.parse(value);
+    return set && typeof set === "object" && !Array.isArray(set) ? { ...set } : {};
+  } catch {
+    return {};
+  }
+}
+
+/** What counts of a value in secrets.json and a newer one beside it. A set may hold less than the
+ *  file: a run that could not read the file knew only what was typed in then. */
+function newerOf(key: string, inFile: string | undefined, beside: string): string {
+  const added = inFile == null ? null : setOf(key, beside);
+  return added ? JSON.stringify({ ...setOf(key, inFile ?? ""), ...added }) : beside;
+}
+
 export async function loadSecrets(): Promise<void> {
   if (loaded) return;
   loaded = true;
@@ -245,9 +322,14 @@ export async function loadSecrets(): Promise<void> {
   try {
     for (let i = localStorage.length - 1; i >= 0; i -= 1) {
       const key = localStorage.key(i);
+      // Left by a restore of an older version, in a place where nothing reads them.
+      if (key && isMusicSignInKey(key)) localStorage.removeItem(key);
       if (!key || !isSecretKey(key)) continue;
-      const val = localStorage.getItem(key);
-      if (val != null && store[key] == null) {
+      const beside = localStorage.getItem(key);
+      const val = beside == null ? null : newerOf(key, store[key], beside);
+      // setSecret clears this copy when secrets.json takes the value, so one that is still here is
+      // newer: from an older version, or from a run in which the file could not be read.
+      if (val != null && store[key] !== val) {
         store[key] = val;
         dirtyVersion += 1;
         migrated = true;

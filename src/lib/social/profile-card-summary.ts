@@ -1,7 +1,11 @@
 import { useEffect, useState, useSyncExternalStore, type RefObject } from "react";
 import { captureSessionScope, currentAuthor, subscribeAuthor } from "@/lib/theme-auth";
 import { observeWithin } from "@/lib/visibility";
-import { reportOwnProfile } from "./own-profile-sink";
+import {
+  ownProfileReadStart,
+  ownProfileWriteStart,
+  reportOwnProfileWrite,
+} from "./own-profile-sink";
 import { fetchSummary } from "@/views/profile/profile-api";
 import type { ProfileSummary } from "@/views/profile/profile-types";
 
@@ -19,10 +23,17 @@ const subscribe = (listener: () => void) => {
   };
 };
 
-export function publishProfileCardSummary(summary: ProfileSummary): void {
-  reportOwnProfile(summary);
+function cacheSummary(summary: ProfileSummary): void {
   cache.set(keyFor(summary.handle), { summary, at: Date.now() });
   for (const listener of listeners) listener();
+}
+
+/** For replies to the user's own profile writes, which supersede any profile read still in flight. */
+export function publishProfileCardSummary(
+  summary: ProfileSummary,
+  started = ownProfileWriteStart(),
+): void {
+  if (reportOwnProfileWrite(summary, started)) cacheSummary(summary);
 }
 
 export function updateProfileCardFriendStatus(
@@ -30,7 +41,7 @@ export function updateProfileCardFriendStatus(
   friendStatus: ProfileSummary["friendStatus"],
 ): void {
   const entry = cache.get(keyFor(handle));
-  if (entry) publishProfileCardSummary({ ...entry.summary, friendStatus });
+  if (entry) cacheSummary({ ...entry.summary, friendStatus });
 }
 
 /** Visible discovery cards and hover previews share one bounded profile-summary loader. */
@@ -46,9 +57,13 @@ export function loadProfileCardSummary(handle: string): Promise<ProfileSummary> 
     else active++;
     try {
       if (!isCurrent()) throw new Error("Account changed");
+      const generation = ownProfileReadStart();
       const summary = await fetchSummary(handle);
       if (!isCurrent()) throw new Error("Account changed");
-      publishProfileCardSummary(summary);
+      if (summary.isOwner && generation !== ownProfileReadStart()) {
+        return cache.get(key)?.summary ?? summary;
+      }
+      cacheSummary(summary);
       return summary;
     } finally {
       const next = waiters.shift();

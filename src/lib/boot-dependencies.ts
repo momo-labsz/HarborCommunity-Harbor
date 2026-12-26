@@ -7,7 +7,8 @@ export type BootDependency =
   | "locale"
   | "music"
   | "awards"
-  | "user-data";
+  | "user-data"
+  | "last-film";
 
 export type BootDependencyState = "ok" | "timed-out" | "failed" | "fallback";
 

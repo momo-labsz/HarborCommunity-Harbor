@@ -9,6 +9,7 @@ import { createRoot } from "react-dom/client";
 import "./_localstorage-stub.ts";
 import * as christmas from "../src/lib/christmas.ts";
 import * as christmasSeason from "../src/lib/christmas-season.ts";
+import * as christmasFestival from "../src/lib/christmas-festival.ts";
 import * as christmasMusic from "../src/lib/christmas-music.ts";
 import * as sourceConsent from "../src/lib/music/source-consent.ts";
 import * as spooktoberSeason from "../src/lib/spooktober-season.ts";
@@ -133,17 +134,22 @@ const pages = new WeakMap();
 const image = load("christmas/christmas-image.tsx", {});
 
 const { ChristmasAdvent } = load("christmas/christmas-advent.tsx", {
+  "@/lib/settings": { useSettings: () => ({ settings: { rowTitleScale: 1.25 } }) },
   "@/lib/christmas": christmas,
   "@/lib/i18n": i18n,
-  "@/lib/settings": { useSettings: () => ({ settings: { rowTitleScale: 1 } }) },
   "./christmas-image": image,
 });
 
-async function advent(t, date, onOpen = () => {}) {
-  const page = await mount(t, React.createElement(ChristmasAdvent, { date, onOpen }));
+async function advent(t, date, onOpen = () => {}, entryToken) {
+  const page = await mount(t, React.createElement(ChristmasAdvent, { date, onOpen, entryToken }));
   const doors = [...page.host.querySelectorAll(".christmas-advent-grid > li > *")];
   return { ...page, doors, open: doors.filter((door) => door.tagName === "BUTTON") };
 }
+
+test("the Advent heading follows the chosen row title scale", async (t) => {
+  const { host } = await advent(t, new Date(2026, 11, 8));
+  assert.equal(host.querySelector("h2").style.getPropertyValue("--row-title-scale"), "1.25");
+});
 
 test("the calendar opens one door a day and marks only today's door", async (t) => {
   const opened = [];
@@ -159,6 +165,22 @@ test("the calendar opens one door a day and marks only today's door", async (t) 
     open.map((door) => door.hasAttribute("data-today")),
     [false, false, false, false, false, false, false, true],
   );
+  // Today's word sits on the day's badge, not on the poster; the other badges show the day alone.
+  assert.deepEqual(
+    open.map((door) => door.querySelector(".christmas-door-day").textContent),
+    ["1", "2", "3", "4", "5", "6", "7", "8christmas.advent.today"],
+  );
+  // The word has its own box, so the badge can drop it whole when it doesn't fit.
+  const badge = open[7].querySelector(".christmas-door-day");
+  assert.deepEqual(
+    [...badge.children].map((part) => [part.className, part.textContent]),
+    [
+      ["", "8"],
+      ["christmas-door-day-word", "christmas.advent.today"],
+    ],
+  );
+  assert.equal(open[6].querySelector(".christmas-door-day").children.length, 0);
+  assert.ok(!doors[8].querySelector(".christmas-door-day"));
   // Today's door is also marked for a screen reader, which is not shown the "Today" label.
   assert.deepEqual(
     open.map((door) => door.getAttribute("aria-current")),
@@ -177,6 +199,61 @@ test("the calendar opens one door a day and marks only today's door", async (t) 
   }
   await click(open[2]);
   assert.deepEqual(opened, [christmas.CHRISTMAS_ADVENT[2].id]);
+});
+
+test("each visit the open doors unwrap like presents, today's door last", async (t) => {
+  const { open, doors, render } = await advent(t, new Date(2026, 11, 5, 12), () => {}, 1);
+  const gifts = () => open.map((door) => door.querySelector(".christmas-door-gift"));
+  const first = gifts();
+  assert.ok(first.every((el) => el && el.getAttribute("aria-hidden") === "true"));
+  // Paper in two halves, a ribbon each way and the bow.
+  for (const gift of first) {
+    assert.equal(gift.querySelectorAll(".christmas-gift-paper").length, 2);
+    assert.equal(gift.querySelectorAll(".christmas-gift-ribbon").length, 2);
+    assert.equal(gift.querySelectorAll(".christmas-gift-bow").length, 1);
+  }
+  // The day's number and the "Today" label stay on top of the paper.
+  for (const door of open) {
+    const children = [...door.children];
+    const gift = children.indexOf(door.querySelector(".christmas-door-gift"));
+    assert.ok(gift < children.indexOf(door.querySelector(".christmas-door-day")));
+  }
+  // The earlier doors open in a quick wave, then today's door on its own.
+  const delays = first.map((el) => Number.parseInt(el.style.getPropertyValue("--gift-delay"), 10));
+  assert.deepEqual(delays.slice(0, 4), [0, 60, 120, 180]);
+  assert.ok(delays[4] > delays[3] + 60);
+  assert.ok(doors.slice(5).every((door) => !door.querySelector(".christmas-door-gift")));
+  await render(
+    React.createElement(ChristmasAdvent, {
+      date: new Date(2026, 11, 5, 12),
+      onOpen() {},
+      entryToken: 2,
+    }),
+  );
+  // A new visit wraps every open door again, so it opens again.
+  assert.ok(gifts().every((el, index) => el && el !== first[index]));
+});
+
+test("on Christmas Eve the wave stays short and today's door still opens last", async (t) => {
+  const { open } = await advent(t, new Date(2026, 11, 24, 12));
+  const delays = open.map((door) =>
+    Number.parseInt(
+      door.querySelector(".christmas-door-gift").style.getPropertyValue("--gift-delay"),
+      10,
+    ),
+  );
+  assert.equal(delays.length, 24);
+  assert.ok(Math.max(...delays.slice(0, 23)) <= 600);
+  assert.equal(Math.max(...delays), delays[23]);
+  assert.ok(delays[23] <= 1000);
+});
+
+test("the calendar heading is a section heading of the page", async (t) => {
+  const { host } = await advent(t, new Date(2026, 11, 5, 12));
+  assert.equal(
+    host.querySelector(".christmas-advent-head h2").textContent,
+    "christmas.advent.title",
+  );
 });
 
 test("an open door still names its title when the poster cannot be loaded", async (t) => {
@@ -229,8 +306,261 @@ test("the calendar is shut before December and fully open from Christmas Eve on"
   );
 });
 
+/** A translator that fills in its placeholders, so the countdown's sentence is real text. */
+function translator(table = {}) {
+  const t = (key, vars) => {
+    let text = table[key] ?? key;
+    for (const [name, value] of Object.entries(vars ?? {}))
+      text = text.split(`{${name}}`).join(value);
+    return text;
+  };
+  return { useT: () => t, useUiLanguage: () => "en" };
+}
+
+/** The Frost hero with Cinemeta answers the test controls; `answer(id, text)` resolves one fetch. */
+function frostHero(table, { brokenImages = false } = {}) {
+  const fetches = [];
+  const saves = [];
+  const overviews = [];
+  const { ChristmasFrostHero } = load("christmas/christmas-frost-hero.tsx", {
+    "@/lib/christmas": christmas,
+    "@/lib/christmas-festival": christmasFestival,
+    "@/lib/i18n": translator(table),
+    "@/lib/cinemeta": {
+      meta: (type, id) =>
+        new Promise((resolve, reject) => fetches.push({ type, id, resolve, reject })),
+    },
+    "@/lib/use-localized-overview": {
+      useLocalizedOverview: (meta, translate) => {
+        overviews.push([meta.id, translate]);
+        return meta.description;
+      },
+    },
+    "./christmas-festival": {
+      Save: ({ meta }) => {
+        saves.push(meta.id);
+        return React.createElement("button", { "data-save": meta.id });
+      },
+    },
+    "./christmas-image": brokenImages ? { ChristmasImage: () => null } : image,
+  });
+  const answer = (id, description) =>
+    React.act(async () => {
+      for (const f of fetches.filter((f) => f.id === id)) f.resolve({ id, description });
+    });
+  const fail = (id) =>
+    React.act(async () => {
+      for (const f of fetches.filter((f) => f.id === id))
+        f.reject(new TypeError("Failed to fetch"));
+    });
+  return { ChristmasFrostHero, fetches, saves, overviews, answer, fail };
+}
+
+async function hero(t, date, { table, onOpen = () => {}, children, brokenImages } = {}) {
+  const kit = frostHero(table, { brokenImages });
+  const page = await mount(
+    t,
+    React.createElement(kit.ChristmasFrostHero, { date, onOpen }, children),
+  );
+  const q = (selector) => page.host.querySelector(selector);
+  return { ...kit, ...page, q };
+}
+
+test("the hero counts down to Christmas with the number drawn large", async (t) => {
+  const { q } = await hero(t, new Date(2026, 11, 14, 12));
+  assert.equal(q(".xf-count h1").textContent.replace(/\s+/g, " ").trim(), "11 days to Christmas");
+  assert.equal(q(".xf-count-number").textContent, "11");
+  assert.equal(q(".xf-count-after").textContent.trim(), "days to Christmas");
+  // English has a space after the number, so the words keep their distance from it.
+  assert.equal(q(".xf-count-number").dataset.spaced, "true");
+  assert.ok(!q(".xf-count-before"));
+});
+
+test("Christmas Eve says one day, Christmas Day greets, and the days after show the page title", async (t) => {
+  const eve = await hero(t, new Date(2026, 11, 24, 9));
+  assert.equal(eve.q(".xf-count-number").textContent, "1");
+  assert.equal(eve.q(".xf-count-after").textContent.trim(), "day to Christmas");
+  // With no number left to count, the greeting takes the number's place.
+  const day = await hero(t, new Date(2026, 11, 25, 9));
+  assert.ok(!day.q(".xf-count-number"));
+  assert.equal(day.q(".xf-count h1.xf-count-greeting").textContent, "Merry Christmas");
+  const after = await hero(t, new Date(2026, 11, 28, 9));
+  assert.ok(!after.q(".xf-count-number"));
+  assert.equal(after.q(".xf-count h1.xf-count-greeting").textContent, "christmas.festival.title");
+});
+
+test("the countdown keeps each language's word order around the number", async (t) => {
+  const ja = await hero(t, new Date(2026, 11, 14, 12), {
+    table: { "{count} days to Christmas": "クリスマスまであと{count}日" },
+  });
+  assert.equal(ja.q(".xf-count-before").textContent.trim(), "クリスマスまであと");
+  assert.equal(ja.q(".xf-count-number").textContent, "11");
+  assert.equal(ja.q(".xf-count-after").textContent.trim(), "日");
+  // Japanese puts no space around the number, so none is added.
+  assert.ok(!ja.q(".xf-count-before").dataset.spaced);
+  assert.ok(!ja.q(".xf-count-number").dataset.spaced);
+  // A translation that leaves the number out is shown whole instead of losing words.
+  const loose = await hero(t, new Date(2026, 11, 14, 12), {
+    table: { "{count} days to Christmas": "Christmas is coming" },
+  });
+  assert.ok(!loose.q(".xf-count-number"));
+  assert.equal(loose.q(".xf-count h1").textContent, "Christmas is coming");
+});
+
+test("the hero shows today's door and opens it", async (t) => {
+  const opened = [];
+  const date = new Date(2026, 11, 14, 12);
+  const pick = christmas.christmasPick(date);
+  const { q, host, click, saves } = await hero(t, date, { onOpen: (m) => opened.push(m.id) });
+  assert.equal(q(".xf-panel h2").textContent, pick.name);
+  // A Latin name on a right-to-left page keeps its own direction but not the far edge.
+  assert.equal(q(".xf-panel h2 > bdi").textContent, pick.name);
+  assert.ok(!q(".xf-panel h2").hasAttribute("dir"));
+  // The name under the poster is for the eye; the heading already names the film.
+  assert.equal(q(".xf-panel-poster-name").getAttribute("aria-hidden"), "true");
+  assert.ok(q(".xf-panel-poster img").getAttribute("src").includes(pick.id));
+  // The poster at the top of the page is wanted at once.
+  assert.notEqual(q(".xf-panel-poster img").getAttribute("loading"), "lazy");
+  assert.equal(q(".xf-panel .xf-overline").textContent, "christmas.advent.behind");
+  await click(q(".xf-panel .xf-primary"));
+  assert.deepEqual(opened, [pick.id]);
+  assert.deepEqual([...new Set(saves)], [pick.id]);
+  assert.equal(host.querySelectorAll("[data-save]").length, 1);
+});
+
+test("from Christmas Day the panel says today's pick and the film is named once", async (t) => {
+  const eve = await hero(t, new Date(2026, 11, 24, 12));
+  assert.equal(eve.q(".xf-panel .xf-overline").textContent, "christmas.advent.behind");
+  for (const day of [14, 25, 27, 31]) {
+    const date = new Date(2026, 11, day, 12);
+    const { q, host } = await hero(t, date);
+    const name = christmas.christmasPick(date).name;
+    if (day > 24) {
+      assert.equal(q(".xf-panel .xf-overline").textContent, "christmas.pick.eyebrow", `${day}`);
+    }
+    assert.equal(q(".xf-panel h2").textContent, name, `${day}`);
+    // Only one line reads the film's name out; the one under the poster is for the eye.
+    const named = [...host.querySelectorAll("h1, h2, h3, p, span, bdi")].filter(
+      (el) =>
+        el.textContent === name && !el.closest("[aria-hidden='true']") && !el.querySelector("*"),
+    );
+    assert.equal(named.length, 1, `${day}`);
+    assert.equal(host.querySelectorAll(".xf-overline").length, 1, `${day}`);
+  }
+});
+
+test("the jump buttons come after today's film, so View details is reached first", async (t) => {
+  const date = new Date(2026, 11, 14, 12);
+  const jumps = React.createElement("nav", { className: "xf-launch" }, "jumps");
+  const { q, host } = await hero(t, date, { children: jumps });
+  const order = [...host.querySelector(".xf-frost").children].map((el) => el.className);
+  assert.deepEqual(order, ["xf-count", "xf-panel", "xf-jumps"]);
+  assert.ok(q(".xf-jumps > .xf-launch"));
+  // Nothing to jump to leaves no empty box under the count.
+  const bare = await hero(t, date);
+  assert.ok(!bare.q(".xf-jumps"));
+});
+
+test("a poster that does not load leaves the film's name in its place", async (t) => {
+  const date = new Date(2026, 11, 14, 12);
+  const { q } = await hero(t, date, { brokenImages: true });
+  assert.ok(!q(".xf-panel-poster img"));
+  assert.equal(
+    q(".xf-panel-poster .xf-panel-poster-name").textContent,
+    christmas.christmasPick(date).name,
+  );
+});
+
+test("the panel tells the film's story once Cinemeta has it, and the tagline until then", async (t) => {
+  const date = new Date(2026, 11, 14, 12);
+  const pick = christmas.christmasPick(date);
+  const { q, fetches, answer } = await hero(t, date);
+  assert.equal(q(".xf-panel-story").textContent, "christmas.tagline");
+  assert.deepEqual(
+    fetches.map((f) => [f.type, f.id]),
+    [[pick.type === "series" ? "series" : "movie", pick.id]],
+  );
+  await answer(pick.id, "Jack Skellington finds Christmas Town.");
+  assert.equal(q(".xf-panel-story").textContent, "Jack Skellington finds Christmas Town.");
+  assert.equal(q(".xf-panel-story").getAttribute("dir"), "auto");
+});
+
+test("the story is asked for in the app's language, as the detail page does", async (t) => {
+  const date = new Date(2026, 11, 14, 12);
+  const { overviews } = await hero(t, date);
+  assert.ok(overviews.length > 0);
+  assert.ok(overviews.every(([, translate]) => translate === true));
+});
+
+test("when Cinemeta cannot be reached the tagline stays and no error escapes", async (t) => {
+  const escaped = [];
+  const onRejection = (reason) => escaped.push(reason);
+  process.on("unhandledRejection", onRejection);
+  t.after(() => process.off("unhandledRejection", onRejection));
+  const date = new Date(2026, 11, 14, 12);
+  const { q, fail } = await hero(t, date);
+  await fail(christmas.christmasPick(date).id);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(q(".xf-panel-story").textContent, "christmas.tagline");
+  assert.deepEqual(escaped, []);
+});
+
+test("a late answer for yesterday's door never replaces today's story", async (t) => {
+  const kit = frostHero();
+  const day14 = new Date(2026, 11, 14, 23, 59);
+  const day15 = new Date(2026, 11, 15, 0, 1);
+  const page = await mount(
+    t,
+    React.createElement(kit.ChristmasFrostHero, { date: day14, onOpen() {} }),
+  );
+  await page.render(React.createElement(kit.ChristmasFrostHero, { date: day15, onOpen() {} }));
+  const pick15 = christmas.christmasPick(day15);
+  await kit.answer(christmas.christmasPick(day14).id, "Yesterday's story");
+  assert.equal(page.host.querySelector(".xf-panel-story").textContent, "christmas.tagline");
+  await kit.answer(pick15.id, "Today's story");
+  assert.equal(page.host.querySelector(".xf-panel-story").textContent, "Today's story");
+  assert.equal(page.host.querySelector(".xf-panel h2").textContent, pick15.name);
+});
+
+test("yesterday's story never shows on today's door, in either order of answers", async (t) => {
+  const day14 = new Date(2026, 11, 14, 23, 59);
+  const day15 = new Date(2026, 11, 15, 0, 1);
+  const pick14 = christmas.christmasPick(day14);
+  const pick15 = christmas.christmasPick(day15);
+
+  // Yesterday's answer came before midnight: today's door waits on its own, with the tagline.
+  const early = frostHero();
+  const first = await mount(
+    t,
+    React.createElement(early.ChristmasFrostHero, { date: day14, onOpen() {} }),
+  );
+  await early.answer(pick14.id, "Yesterday's story");
+  assert.equal(first.host.querySelector(".xf-panel-story").textContent, "Yesterday's story");
+  await first.render(React.createElement(early.ChristmasFrostHero, { date: day15, onOpen() {} }));
+  assert.equal(first.host.querySelector(".xf-panel-story").textContent, "christmas.tagline");
+
+  // Today's answer came first and yesterday's was slow: the slow one changes nothing.
+  const late = frostHero();
+  const second = await mount(
+    t,
+    React.createElement(late.ChristmasFrostHero, { date: day14, onOpen() {} }),
+  );
+  await second.render(React.createElement(late.ChristmasFrostHero, { date: day15, onOpen() {} }));
+  await late.answer(pick15.id, "Today's story");
+  await late.answer(pick14.id, "Yesterday's story");
+  assert.equal(second.host.querySelector(".xf-panel-story").textContent, "Today's story");
+});
+
+test("the hero holds the page's jump buttons", async (t) => {
+  const { q } = await hero(t, new Date(2026, 11, 14, 12), {
+    children: React.createElement("nav", { "data-launch": "" }),
+  });
+  assert.ok(q(".xf-frost [data-launch]"));
+});
+
 function section(state) {
   const calls = { dismiss: [], update: [], pageDefault: 0 };
+  const views = { count: 0 };
   const isDismissed = (key) => key === "christmas" && state.dismissed;
   const dismiss = (key) => calls.dismiss.push(key);
   const update = (patch) => calls.update.push(patch);
@@ -252,13 +582,17 @@ function section(state) {
           React.createElement("button", { "data-dismiss": "", onClick: onDismiss }),
         ),
     },
-    "./christmas-view": {
-      ChristmasView: ({ active, onBack }) =>
-        React.createElement("button", {
-          "data-christmas-page": "",
-          "data-active": String(active),
-          onClick: onBack,
-        }),
+    // Counts each load of the page's code.
+    get "./christmas-view"() {
+      views.count++;
+      return {
+        ChristmasView: ({ active, onBack }) =>
+          React.createElement("button", {
+            "data-christmas-page": "",
+            "data-active": String(active),
+            onClick: onBack,
+          }),
+      };
     },
   });
   const seen = [];
@@ -269,7 +603,7 @@ function section(state) {
     const invitation = state.withoutBanner ? null : result.invitation;
     return React.createElement(React.Fragment, null, invitation, result.surface);
   }
-  return { Probe, seen, calls, timers };
+  return { Probe, seen, calls, timers, views };
 }
 
 const DECEMBER = new Date(2026, 11, 9, 12);
@@ -700,20 +1034,30 @@ function christmasPage(state) {
       },
       "@/lib/christmas-festival": { FESTIVAL: { shows: [] }, festivalFilms: () => [] },
       "./christmas-art": { ChristmasPageSnow: () => null },
-      "./christmas-festival": {
-        FestivalHero: ({ date, onOpen }) =>
-          stub("button", {
-            "data-pick": christmas.christmasPick(date).id,
-            onClick: () => onOpen(christmas.christmasPick(date)),
-          }),
-        FestivalAdvent: ({ date, onOpen }) => {
+      "./christmas-frost-hero": {
+        ChristmasFrostHero: ({ date, onOpen, children }) =>
+          stub(
+            "header",
+            { "data-hero": "" },
+            stub("button", {
+              "data-pick": christmas.christmasPick(date).id,
+              onClick: () => onOpen(christmas.christmasPick(date)),
+            }),
+            children,
+          ),
+      },
+      "./christmas-advent": {
+        ChristmasAdvent: ({ date, onOpen, entryToken }) => {
           calls.dates.push(date);
           return stub("button", {
             "data-calendar": `${date.getMonth() + 1}-${date.getDate()}`,
+            "data-entry": String(entryToken),
             onClick: () => onOpen(christmas.CHRISTMAS_ADVENT[0]),
           });
         },
-        FestivalLaunch: () => stub("nav", { "data-launch": "" }),
+      },
+      "./christmas-festival": {
+        FestivalLaunch: ({ music }) => stub("nav", { "data-launch": String(music) }),
         NightPlanner: () => stub("section", { "data-plan": "" }),
         FestivalCreators: () => stub("section", { "data-makers": "" }),
         FestivalShelf: ({ title, items }) =>
@@ -757,7 +1101,10 @@ test("the Christmas page has its music only when the music component is installe
     );
     assert.equal(host.querySelectorAll("[data-christmas-mix]").length, shown ? 1 : 0, label);
     assert.equal(host.querySelectorAll("[data-music-provider]").length, shown ? 1 : 0, label);
-    assert.ok(host.querySelector("[data-launch]"));
+    // The jump buttons sit in the hero, where the first screen shows them.
+    // The jump buttons offer Music only when the page has it.
+    assert.equal(host.querySelector("[data-hero] [data-launch]").dataset.launch, String(shown));
+    assert.equal(host.querySelectorAll("[data-launch]").length, 1);
     assert.ok(host.querySelector("[data-calendar]"));
     assert.ok(host.querySelector("[data-plan]"));
     assert.ok(host.querySelector("[data-makers]"));
@@ -782,6 +1129,19 @@ test("native Christmas page passes the full classics catalog and today's title t
   await click(host.querySelector(`[data-pick="${pick.id}"]`));
   await click(host.querySelector("[data-calendar]"));
   assert.deepEqual(kit.calls.metas, [pick.id, christmas.CHRISTMAS_ADVENT[0].id]);
+});
+
+test("each visit from Home hands the calendar a new entry, so its doors clear again", async (t) => {
+  const kit = christmasPage(pageState());
+  const { host, render } = await mount(
+    t,
+    React.createElement(kit.ChristmasView, { active: true, onBack() {}, entryToken: 1 }),
+  );
+  assert.equal(host.querySelector("[data-calendar]").dataset.entry, "1");
+  await render(
+    React.createElement(kit.ChristmasView, { active: true, onBack() {}, entryToken: 2 }),
+  );
+  assert.equal(host.querySelector("[data-calendar]").dataset.entry, "2");
 });
 
 test("Back leaves an open playlist first, then the page, which starts at the top next time", async (t) => {
@@ -1065,4 +1425,88 @@ test("Settings offers the Christmas banner only in December", async (t) => {
     await page.render(React.createElement(Section));
     assert.ok(!page.host.querySelector("section"), day.toDateString());
   }
+});
+
+test("the top has one page heading and one film heading, and the line over the film is plain text", async (t) => {
+  const { q, host } = await hero(t, new Date(2026, 11, 14, 12));
+  const headings = [...host.querySelectorAll("h1, h2, h3, h4, h5, h6, [role='heading']")];
+  assert.deepEqual(
+    headings.map((h) => h.tagName),
+    ["H1", "H2"],
+  );
+  assert.equal(q(".xf-panel .xf-overline").tagName, "P");
+  // The glow is the poster a second time; only the poster itself is for readers.
+  assert.equal(q(".xf-panel-glow").getAttribute("aria-hidden"), "true");
+});
+
+test("the card's facts line gives the year and the genres in the page's language", async (t) => {
+  const date = new Date(2026, 11, 14, 12);
+  const pick = christmas.christmasPick(date);
+  const film = christmasFestival.festivalMeta(pick.id) ?? pick;
+  const genres = (film.genres ?? []).slice(0, 2);
+  assert.ok(film.releaseInfo && genres.length > 0, "the fixture film needs a year and a genre");
+  const table = Object.fromEntries(genres.map((genre) => [genre, `translated:${genre}`]));
+  const { q } = await hero(t, date, { table });
+  const line = q(".xf-panel-meta").textContent;
+  assert.ok(line.includes(film.releaseInfo), line);
+  for (const genre of genres) assert.ok(line.includes(`translated:${genre}`), line);
+});
+
+test("pointing at or focusing the invitation loads the page before it opens", async (t) => {
+  const prepared = [];
+  const { ChristmasInvitation } = load("christmas/christmas-entry.tsx", {
+    "lucide-react": { ArrowRight: () => null, X: () => null },
+    "@/lib/i18n": i18n,
+    "./christmas-art": { ChristmasHills: () => null, ChristmasTree: () => null },
+  });
+  for (const collapsed of [false, true]) {
+    const page = await mount(
+      t,
+      React.createElement(ChristmasInvitation, {
+        collapsed,
+        onOpen() {},
+        onDismiss() {},
+        onPrepare: () => prepared.push(collapsed),
+      }),
+    );
+    const invitation = page.host.querySelector("[data-christmas-invitation]");
+    // React reads pointer entry from a bubbling pointerover.
+    await React.act(() =>
+      invitation.dispatchEvent(
+        new page.document.defaultView.MouseEvent("pointerover", { bubbles: true }),
+      ),
+    );
+    await React.act(() => invitation.focus());
+    assert.deepEqual(prepared.splice(0), [collapsed, collapsed], `collapsed: ${collapsed}`);
+  }
+});
+
+test("a page loaded before the click is drawn on the click, with no empty frame", async (t) => {
+  const state = { now: DECEMBER, dismissed: false, settings: settings() };
+  const { Probe, seen, views } = section(state);
+  const page = await mount(t, React.createElement(Probe));
+  assert.equal(views.count, 0, "nothing loads before the invitation is reached");
+  seen.at(-1).invitation.props.onPrepare();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(views.count, 1);
+  // A plain act runs no promise: the page has to be there from the click alone.
+  React.act(() => page.host.querySelector("[data-christmas-invitation]").click());
+  assert.ok(page.host.querySelector("[data-christmas-page]"), "the page waits behind Suspense");
+});
+
+test("a page opened before its code was loaded stays the same page when opened again", async (t) => {
+  const state = { now: DECEMBER, dismissed: false, settings: settings() };
+  const { Probe, seen } = section(state);
+  const page = await mount(t, React.createElement(Probe));
+  // No pointer or focus first: the page comes through Suspense, as it always did.
+  await page.click(page.host.querySelector("[data-christmas-invitation]"));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await React.act(async () => {});
+  const first = page.host.querySelector("[data-christmas-page]");
+  assert.ok(first);
+  await page.click(first);
+  seen.at(-1).invitation.props.onPrepare();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await page.click(page.host.querySelector("[data-christmas-invitation]"));
+  assert.ok(page.host.querySelector("[data-christmas-page]") === first, "the page was drawn anew");
 });

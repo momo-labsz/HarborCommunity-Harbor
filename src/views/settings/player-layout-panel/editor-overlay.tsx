@@ -1,10 +1,16 @@
-import { Film, Maximize, Minimize, Plus, Save, Tv, Users, X } from "../icons";
+import { Clock, Film, Maximize, Minimize, Plus, Save, Tv, Users, X } from "../icons";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { isMobilePhoneLayout } from "@/lib/platform";
+import { SLOT_LABEL, SLOTS } from "./panel-utils";
+import "./phone-editor.css";
 import { captureFocusReturn, tvFocus } from "@/lib/keyboard-navigation";
 import { isBackKey, isVisible } from "@/lib/keyboard-navigation/geometry";
 import {
   CONTROL_META,
+  PANEL_META,
+  PANELS,
+  phoneControlAvailable,
   type ControlVariant,
   type PanelCorner,
   type PanelId,
@@ -25,6 +31,7 @@ import {
   DragCtx,
   DragProvider,
   FauxBackdrop,
+  SlotZone,
   StremioLayout,
   TopRow,
   type DropSlot,
@@ -105,6 +112,7 @@ export function EditorOverlay({
   onUnhide,
 }: Props) {
   const t = useT();
+  const phone = isMobilePhoneLayout();
   const chromeRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
@@ -173,8 +181,10 @@ export function EditorOverlay({
     let cancelled = false;
     const check = async () => {
       try {
-        const { getCurrentWindow } = await import("@tauri-apps/api/window");
-        const fs = await getCurrentWindow().isFullscreen();
+        const fs =
+          "__TAURI_INTERNALS__" in window
+            ? await (await import("@/lib/window")).readWindowFullscreen()
+            : document.fullscreenElement != null;
         if (!cancelled) setIsFs(fs);
       } catch {
         if (!cancelled) setIsFs(document.fullscreenElement != null);
@@ -219,12 +229,14 @@ export function EditorOverlay({
       customIcons: config.customIcons,
       controlVariants,
       timeFormat: config.options.timeFormat,
-      volumeStyle: config.options.volumeStyle,
+      volumeStyle:
+        phone && theme === "default" ? ("vertical" as const) : config.options.volumeStyle,
       previewStates,
     };
     return theme === "stremio" ? buildStremioCtx(opts) : buildDefaultCtx(opts);
   }, [
     theme,
+    phone,
     mid,
     compact,
     tight,
@@ -247,30 +259,84 @@ export function EditorOverlay({
     if (id) onSelectPanel(null);
   };
 
+  const selectedSlot = config.controls.find((c) => c.id === selectedId)?.slot;
+  useLayoutEffect(() => {
+    if (!phone || !selectedId) return;
+    rootRef.current
+      ?.querySelector(`[data-control-id="${selectedId}"]`)
+      ?.scrollIntoView({ block: "nearest" });
+  }, [phone, selectedId, selectedSlot]);
+
   const toggleFullscreen = async () => {
-    try {
-      const { getCurrentWindow } = await import("@tauri-apps/api/window");
-      const win = getCurrentWindow();
-      const current = await win.isFullscreen();
-      await win.setFullscreen(!current);
-      setIsFs(!current);
-    } catch {
-      try {
-        if (document.fullscreenElement) {
-          await document.exitFullscreen();
-        } else {
-          await document.documentElement.requestFullscreen();
-        }
-      } catch {}
+    if ("__TAURI_INTERNALS__" in window) {
+      const { readWindowFullscreen, setWindowFullscreen } = await import("@/lib/window");
+      const current = await readWindowFullscreen();
+      const accepted = await setWindowFullscreen(!current);
+      setIsFs(accepted ? await readWindowFullscreen() : current);
+      return;
     }
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch {}
   };
 
+  const phoneConfig = phone
+    ? {
+        ...config,
+        controls: config.controls.filter(
+          (c) => phoneControlAvailable(c.id) && controlAppliesToMode(c.id, mode),
+        ),
+      }
+    : config;
+  const moveVisible = (dir: -1 | 1) => {
+    if (!selectedId || !selectedSlot) return;
+    const peers = phoneConfig.controls
+      .filter((c) => c.slot === selectedSlot && !c.hidden)
+      .sort((a, b) => a.order - b.order);
+    const index = peers.findIndex((c) => c.id === selectedId);
+    if (index < 0 || !peers[index + dir]) return;
+    onDropControl(selectedId, selectedSlot, peers[index + (dir < 0 ? -1 : 2)]?.id ?? null);
+  };
+  const inspector = (
+    <FloatingInspector
+      config={phoneConfig}
+      selectedId={selectedId}
+      onSelect={(id) => {
+        onSelect(id);
+        if (id) onSelectPanel(null);
+      }}
+      selectedPanelId={selectedPanelId}
+      onSelectPanel={onSelectPanel}
+      onSetPanelCorner={onSetPanelCorner}
+      onTogglePanelHidden={onTogglePanelHidden}
+      onMoveSlot={onMoveSlot}
+      onMoveOrder={phone ? moveVisible : onMoveOrder}
+      onToggleHidden={onToggleHidden}
+      onResetControl={onResetControl}
+      onSetCustomIcon={onSetCustomIcon}
+      onSetVariant={onSetVariant}
+      previewStates={previewStates}
+      onSetPreviewState={setPreviewState}
+    />
+  );
+  const hiddenTray = (
+    <HiddenTray
+      config={phoneConfig}
+      overVideo={overVideo && !phone}
+      mode={mode}
+      onUnhide={onUnhide}
+      onSelect={selectControl}
+      onEmptied={focusHeader}
+    />
+  );
   return createPortal(
     <div
       ref={rootRef}
       role="dialog"
       aria-modal="true"
       data-layout-editor=""
+      data-phone-editor={phone || undefined}
       className={`fixed inset-0 z-[300] flex flex-col text-white ${overVideo ? "bg-transparent" : "bg-black"}`}
     >
       <header
@@ -288,7 +354,7 @@ export function EditorOverlay({
           </h2>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <ModeSwitch mode={mode} onChange={handleSetMode} />
+          {!phone && <ModeSwitch mode={mode} onChange={handleSetMode} />}
           <ProfilePicker
             profiles={profiles}
             activeProfileId={activeProfileId}
@@ -315,19 +381,21 @@ export function EditorOverlay({
             <Save size={17} strokeWidth={2.4} />
             {justSaved ? t("Saved") : t("Save")}
           </button>
-          <button
-            type="button"
-            onClick={toggleFullscreen}
-            aria-label={isFs ? t("Exit fullscreen") : t("Enter fullscreen")}
-            title={isFs ? t("Exit fullscreen") : t("Enter fullscreen")}
-            className="flex h-11 w-11 items-center justify-center rounded-md bg-white/8 text-white/85 transition-colors hover:bg-white/15 hover:text-white"
-          >
-            {isFs ? (
-              <Minimize size={17} strokeWidth={2.4} />
-            ) : (
-              <Maximize size={17} strokeWidth={2.4} />
-            )}
-          </button>
+          {!phone && (
+            <button
+              type="button"
+              onClick={toggleFullscreen}
+              aria-label={isFs ? t("Exit fullscreen") : t("Enter fullscreen")}
+              title={isFs ? t("Exit fullscreen") : t("Enter fullscreen")}
+              className="flex h-11 w-11 items-center justify-center rounded-md bg-white/8 text-white/85 transition-colors hover:bg-white/15 hover:text-white"
+            >
+              {isFs ? (
+                <Minimize size={17} strokeWidth={2.4} />
+              ) : (
+                <Maximize size={17} strokeWidth={2.4} />
+              )}
+            </button>
+          )}
           <button
             type="button"
             onClick={onClose}
@@ -335,99 +403,126 @@ export function EditorOverlay({
             className="flex h-11 items-center gap-2 rounded-md bg-white/8 px-4 text-[15px] font-semibold text-white/85 transition-colors hover:bg-white/15 hover:text-white"
           >
             <X size={17} strokeWidth={2.4} />
-            {t("Close")}
+            {!phone && t("Close")}
           </button>
         </div>
       </header>
 
       <DragProvider onDrop={onDropControl} onSelect={selectControl}>
-        <HiddenTray
-          config={config}
-          overVideo={overVideo}
-          mode={mode}
-          onUnhide={onUnhide}
-          onSelect={onSelect}
-          onEmptied={focusHeader}
-        />
-        <div className="relative min-h-0 flex-1 overflow-hidden">
-          {!overVideo && (
-            <FauxBackdrop
-              width={winSize.w}
-              height={winSize.h}
-              sizeLabel={sizeLabel}
-              bg={previewBg}
-            />
-          )}
-
-          <TopRow
-            theme={theme}
-            config={config}
-            selectedId={selectedId}
-            onSelect={selectControl}
-            renderOne={renderOne}
-          />
-
-          <EditorPanels
-            config={config}
-            selectedPanelId={selectedPanelId}
-            onSelect={(id) => {
-              onSelectPanel(id);
-              if (id) onSelect(null);
-            }}
-            mode={mode}
-          />
-
-          <FloatingInspector
-            config={config}
-            selectedId={selectedId}
-            onSelect={(id) => {
-              onSelect(id);
-              if (id) onSelectPanel(null);
-            }}
-            selectedPanelId={selectedPanelId}
-            onSelectPanel={onSelectPanel}
-            onSetPanelCorner={onSetPanelCorner}
-            onTogglePanelHidden={onTogglePanelHidden}
-            onMoveSlot={onMoveSlot}
-            onMoveOrder={onMoveOrder}
-            onToggleHidden={onToggleHidden}
-            onResetControl={onResetControl}
-            onSetCustomIcon={onSetCustomIcon}
-            onSetVariant={onSetVariant}
-            previewStates={previewStates}
-            onSetPreviewState={setPreviewState}
-          />
-
-          <div
-            ref={chromeRef}
-            className={
-              theme === "stremio"
-                ? "absolute inset-x-0 bottom-0 z-30 flex flex-col gap-1 bg-gradient-to-t from-black/35 to-transparent px-8 pb-3 pt-12"
-                : `absolute inset-x-0 bottom-0 z-30 flex flex-col gap-2.5 bg-gradient-to-t from-black/70 via-black/25 to-transparent ${
-                    tight ? "px-3 pt-6 pb-3" : "px-7 pt-10 pb-5"
-                  }`
-            }
-          >
-            {theme === "default" ? (
-              <DefaultLayout
-                config={config}
-                selectedId={selectedId}
-                onSelect={selectControl}
-                renderOne={renderOne}
-                isLive={mode === "live"}
-                compact={compact}
-              />
-            ) : (
-              <StremioLayout
-                config={config}
-                selectedId={selectedId}
-                onSelect={selectControl}
-                renderOne={renderOne}
-                isLive={mode === "live"}
-              />
-            )}
+        {phone ? (
+          <div className="phone-layout-body">
+            <div className="phone-layout-scroll">
+              <ModeSwitch mode={mode} onChange={handleSetMode} />
+              {SLOTS.map((slot) => {
+                if (!phoneConfig.controls.some((c) => !c.hidden && c.slot === slot)) return null;
+                return (
+                  <section key={slot}>
+                    <h3 className={OVERLAY_LABEL}>{t(SLOT_LABEL[slot])}</h3>
+                    <SlotZone
+                      slot={slot}
+                      config={phoneConfig}
+                      selectedId={selectedId}
+                      onSelect={selectControl}
+                      renderOne={(id) =>
+                        id === "local-time" ? (
+                          <Clock size={22} />
+                        ) : (
+                          (renderOne(id) ?? (
+                            <span className="px-2 text-sm">{t(CONTROL_META[id].label)}</span>
+                          ))
+                        )
+                      }
+                    />
+                  </section>
+                );
+              })}
+              <div className="flex flex-wrap gap-2">
+                {PANELS.filter((id) =>
+                  id === "episodes" ? mode !== "live" : mode === "together",
+                ).map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    data-panel-id={id}
+                    aria-pressed={selectedPanelId === id}
+                    className="min-h-11 rounded-xl bg-white/10 px-3 text-sm aria-pressed:bg-accent aria-pressed:text-black"
+                    onClick={() => {
+                      onSelect(null);
+                      onSelectPanel(selectedPanelId === id ? null : id);
+                    }}
+                  >
+                    {t(PANEL_META[id].label)}
+                  </button>
+                ))}
+              </div>
+              {hiddenTray}
+            </div>
+            {inspector}
           </div>
-        </div>
+        ) : (
+          <>
+            {hiddenTray}
+            <div className="relative min-h-0 flex-1 overflow-hidden">
+              {!overVideo && (
+                <FauxBackdrop
+                  width={winSize.w}
+                  height={winSize.h}
+                  sizeLabel={sizeLabel}
+                  bg={previewBg}
+                />
+              )}
+
+              <TopRow
+                theme={theme}
+                config={config}
+                selectedId={selectedId}
+                onSelect={selectControl}
+                renderOne={renderOne}
+              />
+
+              <EditorPanels
+                config={config}
+                selectedPanelId={selectedPanelId}
+                onSelect={(id) => {
+                  onSelectPanel(id);
+                  if (id) onSelect(null);
+                }}
+                mode={mode}
+              />
+
+              {inspector}
+              <div
+                ref={chromeRef}
+                className={
+                  theme === "stremio"
+                    ? "absolute inset-x-0 bottom-0 z-30 flex flex-col gap-1 bg-gradient-to-t from-black/35 to-transparent px-8 pb-3 pt-12"
+                    : `absolute inset-x-0 bottom-0 z-30 flex flex-col gap-2.5 bg-gradient-to-t from-black/70 via-black/25 to-transparent ${
+                        tight ? "px-3 pt-6 pb-3" : "px-7 pt-10 pb-5"
+                      }`
+                }
+              >
+                {theme === "default" ? (
+                  <DefaultLayout
+                    config={config}
+                    selectedId={selectedId}
+                    onSelect={selectControl}
+                    renderOne={renderOne}
+                    isLive={mode === "live"}
+                    compact={compact}
+                  />
+                ) : (
+                  <StremioLayout
+                    config={config}
+                    selectedId={selectedId}
+                    onSelect={selectControl}
+                    renderOne={renderOne}
+                    isLive={mode === "live"}
+                  />
+                )}
+              </div>
+            </div>
+          </>
+        )}
       </DragProvider>
     </div>,
     document.body,
@@ -546,6 +641,7 @@ function ModeSwitch({ mode, onChange }: { mode: PlayerMode; onChange: (m: Player
   const btnRefs = useRef<(HTMLButtonElement | null)[]>([]);
   return (
     <div
+      data-layout-modes=""
       onKeyDown={stripArrowKeys(btnRefs, (i) => onChange(MODE_ORDER[i]))}
       className="flex h-11 items-center gap-0.5 rounded-md bg-white/8"
     >

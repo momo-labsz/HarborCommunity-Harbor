@@ -22,6 +22,7 @@ fn is_tauri_dev() -> bool {
 }
 
 static RUNNING: AtomicBool = AtomicBool::new(false);
+static SERVE_WEB_APP: AtomicBool = AtomicBool::new(false);
 static NEXT_CLIENT_ID: AtomicU64 = AtomicU64::new(1);
 static NEXT_SERVER_GENERATION: AtomicU64 = AtomicU64::new(1);
 
@@ -32,6 +33,7 @@ struct ServeState {
     clients: Arc<ClientRegistry>,
     manga_pages: Arc<Mutex<RemoteMangaPages>>,
     generation: u64,
+    /// True while other devices may not connect: remote access is off or the server has stopped.
     stopped: watch::Sender<bool>,
 }
 
@@ -115,6 +117,30 @@ fn is_spa_path(raw_path: &str) -> bool {
         || raw_path.starts_with("/setup/")
         || raw_path == "/reader"
         || raw_path.starts_with("/reader/")
+}
+
+/// Pages a paired phone or TV opens. They work without the full web app.
+fn is_companion_page(raw_path: &str) -> bool {
+    matches!(raw_path.strip_suffix('/').unwrap_or(raw_path), "/remote" | "/reader" | "/setup")
+}
+
+/// With the web app off, any other HTML would start it, including the index.html fallback.
+/// Judged by the response because the asset resolver decodes and rewrites paths.
+fn hide_web_app(raw_path: &str, response: Response<Body>) -> Response<Body> {
+    let html = response
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|value| value.to_ascii_lowercase().starts_with("text/html"));
+    if !html || is_companion_page(raw_path) {
+        return response;
+    }
+    Response::builder()
+        .status(StatusCode::NOT_FOUND)
+        .header(header::CONTENT_TYPE, "text/plain")
+        .header(header::CACHE_CONTROL, "no-store")
+        .body(Body::from("Opening Harbor in a browser is turned off on this device."))
+        .unwrap()
 }
 
 fn serve_bundled_asset(app: &AppHandle, raw_path: &str) -> Response<Body> {
@@ -413,10 +439,14 @@ async fn serve_http(State(state): State<ServeState>, uri: axum::http::Uri) -> Re
         .path_and_query()
         .map(|pq| pq.as_str().to_string())
         .unwrap_or_else(|| "/".to_string());
-    if let Some(proxied) = proxy_dev_frontend(&path_and_query).await {
-        return proxied;
+    let response = match proxy_dev_frontend(&path_and_query).await {
+        Some(proxied) => proxied,
+        None => serve_bundled_asset(&state.app, uri.path()),
+    };
+    if SERVE_WEB_APP.load(Ordering::SeqCst) {
+        return response;
     }
-    serve_bundled_asset(&state.app, uri.path())
+    hide_web_app(uri.path(), response)
 }
 
 const TOKEN_FILE: &str = "web-remote-token.txt";
@@ -538,10 +568,14 @@ async fn remote_ws_handler(
     ws: WebSocketUpgrade,
     State(state): State<ServeState>,
     RawQuery(query): RawQuery,
-) -> impl IntoResponse {
+) -> Response<Body> {
+    if *state.stopped.borrow() {
+        return StatusCode::NOT_FOUND.into_response();
+    }
     let expected = remote_token(&state.app);
     let authed = key_matches(query_key(query.as_deref()).as_deref(), &expected);
     ws.on_upgrade(move |socket| handle_remote_socket(socket, state, authed))
+        .into_response()
 }
 
 async fn handle_remote_socket(socket: WebSocket, state: ServeState, authed: bool) {
@@ -615,9 +649,19 @@ async fn handle_remote_socket(socket: WebSocket, state: ServeState, authed: bool
     );
 }
 
+/// Closes every open socket when remote access turns off; an unchanged value leaves them connected.
+fn set_remote_access(stopped: &watch::Sender<bool>, allowed: bool) {
+    stopped.send_if_modified(|value| std::mem::replace(value, !allowed) == allowed);
+}
+
+/// `web_app` serves Harbor as a page for browsers; `remote` accepts paired devices and remotes.
 #[tauri::command]
-pub async fn web_serve_start(app: AppHandle) -> Result<u16, String> {
+pub async fn web_serve_start(app: AppHandle, web_app: bool, remote: bool) -> Result<u16, String> {
+    SERVE_WEB_APP.store(web_app, Ordering::SeqCst);
     if RUNNING.load(Ordering::SeqCst) {
+        if let Some(state) = serve_state_slot().lock().unwrap().as_ref() {
+            set_remote_access(&state.stopped, remote);
+        }
         return Ok(WEB_PORT);
     }
     let listener = TcpListener::bind(SocketAddr::from(([0, 0, 0, 0], WEB_PORT)))
@@ -630,7 +674,7 @@ pub async fn web_serve_start(app: AppHandle) -> Result<u16, String> {
     let generation = NEXT_SERVER_GENERATION.fetch_add(1, Ordering::SeqCst);
     let state = ServeState {
         generation,
-        stopped: watch::channel(false).0,
+        stopped: watch::channel(!remote).0,
         app: app.clone(),
         outbound,
         clients: Arc::new(ClientRegistry::default()),
@@ -644,7 +688,9 @@ pub async fn web_serve_start(app: AppHandle) -> Result<u16, String> {
         .route("/manga-img", get(manga_img_proxy))
         .route("/manga-upscaled/{token}", get(remote_manga_page))
         .fallback(serve_http)
-        .with_state(state);
+        .with_state(state)
+        .merge(crate::torrent_engine::paired::router(app.clone()))
+        .merge(crate::cast_hls::router(crate::processor::sessions()));
 
     tauri::async_runtime::spawn(async move {
         let _ = axum::serve(listener, router)
@@ -667,7 +713,7 @@ pub async fn web_serve_start(app: AppHandle) -> Result<u16, String> {
         );
     } else {
         eprintln!(
-            "[web-serve] Harbor web UI + remote WS listening on 0.0.0.0:{}",
+            "[web-serve] listening on 0.0.0.0:{} (web app: {web_app}, remote: {remote})",
             WEB_PORT
         );
     }
@@ -732,9 +778,9 @@ pub fn remote_ws_require_update(client_id: u64) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{
-        direct_allowed_unauthed, generate_token, is_valid_token, key_matches, manga_img_proxy,
+        direct_allowed_unauthed, generate_token, hide_web_app, is_valid_token, key_matches, manga_img_proxy,
         manga_img_redirect, manga_img_response, manga_img_target, outbound_allowed_unauthed,
-        query_key, read_capped, ClientRegistry,
+        query_key, read_capped, set_remote_access, ClientRegistry,
     };
     use axum::http::StatusCode;
 
@@ -750,6 +796,37 @@ mod tests {
         assert!(manga_img_target(Some("u=not%20a%20url")).is_none());
         assert!(manga_img_target(Some("x=1")).is_none());
         assert!(manga_img_target(None).is_none());
+    }
+
+    fn page(path: &str, mime: &str) -> StatusCode {
+        let response = axum::response::Response::builder()
+            .header("content-type", mime)
+            .body(axum::body::Body::from("x"))
+            .unwrap();
+        hide_web_app(path, response).status()
+    }
+
+    #[test]
+    fn with_the_web_app_off_only_companion_pages_and_their_files_are_served() {
+        for path in ["/remote", "/remote/", "/reader", "/setup"] {
+            assert_eq!(page(path, "text/html"), StatusCode::OK, "{path}");
+        }
+        assert_eq!(page("/assets/index-abc.js", "text/javascript"), StatusCode::OK);
+        for path in ["/", "", "/index.html", "/%69ndex.html", "/remote/x", "/tray.html", "/unknown"] {
+            assert_eq!(page(path, "text/html; charset=utf-8"), StatusCode::NOT_FOUND, "{path}");
+        }
+    }
+
+    #[test]
+    fn remote_access_only_signals_sockets_when_it_changes() {
+        let (stopped, mut socket) = tokio::sync::watch::channel(false);
+        set_remote_access(&stopped, true);
+        assert!(!socket.has_changed().unwrap());
+        set_remote_access(&stopped, false);
+        assert!(socket.has_changed().unwrap());
+        assert!(*socket.borrow_and_update());
+        set_remote_access(&stopped, true);
+        assert!(!*socket.borrow_and_update());
     }
 
     // The first three slipped past the old text check on the host and were fetched.

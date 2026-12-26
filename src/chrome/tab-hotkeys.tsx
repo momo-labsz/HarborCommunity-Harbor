@@ -5,6 +5,7 @@ import {
   eventToBinding,
   shouldHandleGlobalKeyboardEvent,
 } from "@/lib/hotkeys";
+import { playsInHarbor } from "@/lib/player/docked-navigation";
 import { useSettings } from "@/lib/settings";
 import { useView } from "@/lib/view";
 import { applyNavCustomization, useAvailableNavItems } from "./nav-items";
@@ -17,7 +18,7 @@ export function TabHotkeys() {
     useAvailableNavItems(),
     usePreviewNavCustomization(settings.navCustomization),
   );
-  const enabled = settings.tabHotkeys !== false && !player;
+  const enabled = settings.tabHotkeys !== false && !playsInHarbor(player);
   const overrides = settings.hotkeys ?? {};
   const nextKey = effectiveBinding("globalRoomNext", overrides);
   const prevKey = effectiveBinding("globalRoomPrev", overrides);

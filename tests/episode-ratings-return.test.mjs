@@ -187,7 +187,12 @@ test("Cinemeta episode grids receive genuine episode IMDb badges", () => {
       manualWatchedState: () => undefined,
     },
     "@/lib/local-library/use-series-play": { useLocalAwareSeriesPlay: () => () => {} },
-    "@/lib/episode-progress": { resumeDefaultSeason: () => 3 },
+    "./episode-heatmap-utils": { runtimeMinutes: () => null },
+    "@/lib/episode-progress": {
+      createEpisodeProgressSnapshot: () => ({}),
+      getEpisodeProgress: () => ({ ratio: 0, watched: false, startedAt: 0 }),
+      resumeDefaultSeason: () => 3,
+    },
     "@/lib/season-view-pref": { getViewedSeason: () => undefined, setViewedSeason: () => {} },
     "@/lib/episode-absolute": episodeAbsolute,
     "./episode-groups": { groupEpisodes, episodeNumber, episodeSeason },

@@ -14,12 +14,15 @@ import { openPartyInvites } from "@/lib/social/party-invite-store";
 import { useT } from "@/lib/i18n";
 import { FeedRow, NotificationDetail, RequestRow } from "./notification-rows";
 import { useOptionalGameAccess } from "@/views/games/game-access";
+import type { NewEpisode } from "@/lib/new-episodes";
+import { useViewActions } from "@/lib/view";
 import { sourceAlertGame } from "@/lib/games/source-alerts";
 import { NotificationPreferences } from "./notification-preferences";
 
 export function NotificationCenter({ trigger = true }: { trigger?: boolean } = {}) {
   const nc = useNotificationCenter();
   const games = useOptionalGameAccess();
+  const { openMeta } = useViewActions();
   const t = useT();
   const [open, setOpen] = useState(false);
   const [detail, setDetail] = useState<CenterNotif | null>(null);
@@ -78,6 +81,20 @@ export function NotificationCenter({ trigger = true }: { trigger?: boolean } = {
         games.navigate({ game });
         return;
       }
+    }
+    if (notif.kind === "new-episode") {
+      const episode = notif.data?.episode as NewEpisode;
+      setOpen(false);
+      openMeta(
+        {
+          id: episode.seriesId,
+          type: "series",
+          name: episode.seriesName,
+          poster: episode.poster ?? undefined,
+        },
+        { episodeHint: { season: episode.season, episode: episode.episode } },
+      );
+      return;
     }
     if (notif.kind === "diagnostics-request") {
       setOpen(false);
@@ -142,6 +159,7 @@ export function NotificationCenter({ trigger = true }: { trigger?: boolean } = {
               role="dialog"
               aria-modal="true"
               onClick={(e) => e.stopPropagation()}
+              data-social-panel="notifications"
               className="harbor-together-surface animate-panel-in absolute end-4 top-[88px] flex max-h-[74vh] w-[min(400px,calc(100vw-2rem))] flex-col overflow-hidden rounded-md shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)]"
             >
               <div className="flex items-center justify-between px-4 py-3">
@@ -208,7 +226,7 @@ export function NotificationCenter({ trigger = true }: { trigger?: boolean } = {
               ) : (
                 <>
                   {nc.items.length > 0 && (
-                    <div className="flex items-center gap-2 px-4 py-2">
+                    <div className="flex flex-wrap items-center gap-2 px-4 py-2">
                       <button
                         type="button"
                         onClick={() => void nc.markRead()}

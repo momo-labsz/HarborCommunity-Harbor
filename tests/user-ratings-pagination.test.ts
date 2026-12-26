@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
+import * as chosenParts from "../src/lib/chosen.ts";
 
 function deferred() {
   let resolve!: (page: any) => void;
@@ -131,6 +132,7 @@ function ratingsHarness(options: { failRate?: boolean; deferRates?: boolean } = 
     },
     "@/lib/social/profile-media-meta": { profileMediaMeta: () => ({}) },
     "@/components/context-menu/use-title-context": { useTitleContext: () => () => {} },
+    "@/lib/chosen": chosenParts,
     "@/lib/i18n": { useT: () => (value: string) => value },
     "@/views/profile/profile-theme-context": { useProfileThemeSurfaceStyle: () => ({}) },
     "@/components/icons/search-icon": { Search: "search" },

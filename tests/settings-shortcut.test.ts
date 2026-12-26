@@ -381,7 +381,7 @@ test("Shell consumes save before playback guards and navigates only outside play
     effect.indexOf("shouldHandleGlobalKeyboardEvent(e)"),
     effect.indexOf('"globalSettingsOpen"'),
     effect.indexOf("e.preventDefault();"),
-    effect.indexOf("player ||"),
+    effect.indexOf("playsInHarbor(player)"),
     effect.indexOf("document.querySelector('[data-harbor-multiview-active=\"true\"]')"),
     effect.indexOf("e.stopPropagation();"),
     effect.indexOf("if (e.repeat) return;"),

@@ -22,6 +22,9 @@ export class TraktApiError extends Error {
   }
 }
 
+/** As long as `safeFetch` waits. Every request waits for the same new token, so one that hangs holds them all. */
+export const TRAKT_TIMEOUT_MS = 30_000;
+
 function baseHeaders(): HeadersInit {
   return {
     "Content-Type": "application/json",
@@ -51,6 +54,7 @@ async function refreshAccessToken(): Promise<TraktSession | null> {
         refresh_token: current.refreshToken,
         grant_type: "refresh_token",
       }),
+      signal: AbortSignal.timeout(TRAKT_TIMEOUT_MS),
     });
   } catch {
     // A transport failure says nothing about the grant, so the stored session stays.
@@ -110,6 +114,7 @@ async function doFetch(path: string, opts: TraktRequestOptions): Promise<Respons
     method: opts.method ?? "GET",
     headers,
     body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+    signal: AbortSignal.timeout(TRAKT_TIMEOUT_MS),
   };
   return fetch(`${TRAKT_API_BASE}${path}`, init);
 }
@@ -138,6 +143,15 @@ function retryAtFromResponse(res: Response): number | undefined {
   return Number.isFinite(at) ? at : undefined;
 }
 
+// Trakt counts requests in windows of five minutes, so a longer wait is not meant for them.
+const SLOWER_AT_MOST_MS = 5 * 60_000;
+let slowerUntil = 0;
+
+/** Whether Trakt has asked for fewer requests just now, also after a second try. */
+export function isTraktSlowedDown(): boolean {
+  return Date.now() < slowerUntil;
+}
+
 /** Same request path as traktRequest, keeping the status and headers for callers
  * that need pagination or Retry-After metadata. */
 export async function traktRequestWithResponse<T>(
@@ -159,7 +173,10 @@ export async function traktRequestWithResponse<T>(
 
   if (!res.ok) {
     const body = await res.text().catch(() => "");
-    throw new TraktApiError(res.status, body, retryAtFromResponse(res));
+    const retryAt = retryAtFromResponse(res);
+    if (res.status === 429)
+      slowerUntil = Math.min(retryAt ?? Date.now() + 60_000, Date.now() + SLOWER_AT_MOST_MS);
+    throw new TraktApiError(res.status, body, retryAt);
   }
 
   if (res.status === 204) {

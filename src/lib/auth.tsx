@@ -8,17 +8,19 @@ import {
   type ReactNode,
 } from "react";
 import { stremioSourceProfileId, useProfiles, type Profile } from "./profiles";
-import { getUser, login as apiLogin, invalidateLibraryCache, type User } from "./stremio";
-import { clearWatchedFlags } from "./watched-flag";
-import { clearMovieWatched } from "./movie-watched";
-import { clearManualWatched } from "./manual-watched";
+import { t } from "@/lib/i18n";
+import {
+  getUser,
+  login as apiLogin,
+  invalidateLibraryCache,
+  StremioRefusal,
+  type User,
+} from "./stremio";
 import { clearStremioFreshWatched } from "./stremio-watched-sync";
-import { resetReconciledStremioWatched } from "./stremio-watched-pull";
-import { clearAllLocalCw } from "./local-cw";
-import { clearAllResumeForProfile } from "./resume";
 import { clearCwCache } from "./continue-watching";
 import { clearWatchlistCache } from "./watchlist";
 import { stremioSessionKey, writeStremioSession } from "./stremio-session";
+import { changeWatchedAccount } from "./stremio-watched-accounts";
 
 type Session = { authKey: string; user: User };
 type AuthValue = {
@@ -49,7 +51,7 @@ function writeProfileSession(id: string, session: Session | null): void {
   }
 }
 
-import { isNuvioProviderActive } from "./active-profile-id";
+import { isNuvioProviderActive, stremioProfileId } from "./active-profile-id";
 
 export function readActiveStremioAuthKey(): string | null {
   if (isNuvioProviderActive()) return null;
@@ -99,69 +101,23 @@ export function resolveEffectiveStremioAuthKey(authKey?: string | null): string 
   return readPrimaryStremioSession()?.authKey ?? null;
 }
 
-export function purgeStremioAccountData(profileId?: string): void {
-  const pid = profileId || "default";
-  clearWatchedFlags(pid);
-  clearWatchedFlags();
-  clearMovieWatched(pid);
-  clearMovieWatched();
-  clearManualWatched(pid);
-  clearManualWatched();
-  clearStremioFreshWatched(pid);
-  resetReconciledStremioWatched();
-  clearAllLocalCw(pid);
-  clearAllLocalCw();
-  clearAllResumeForProfile(pid);
+/** Signs `next` in to a profile, or whoever is there out. */
+function changeSession(profileId: string, next: Session | null): void {
+  const before = readProfileSession(profileId);
+  writeProfileSession(profileId, next);
+  changeWatchedAccount(profileId, before?.user._id ?? null, next?.user._id ?? null);
+
+  // The copies that are left are those of the account before.
+  clearStremioFreshWatched(profileId);
+  clearWatchlistCache(profileId);
   clearCwCache();
   invalidateLibraryCache();
-  clearWatchlistCache(pid);
-
-  try {
-    const keys = [
-      `harbor.watchedFlag.v1.${pid}`,
-      "harbor.watchedFlag.v1",
-      `harbor.moviewatched.v1.${pid}`,
-      "harbor.moviewatched.v1",
-      `harbor.manualwatched.v1.${pid}`,
-      "harbor.manualwatched.v1",
-      `harbor.manualunwatched.v1.${pid}`,
-      "harbor.manualunwatched.v1",
-      `harbor.manualwatched.meta.v1.${pid}`,
-      "harbor.manualwatched.meta.v1",
-      `harbor.manualwatched.dismissed.v1.${pid}`,
-      "harbor.manualwatched.dismissed.v1",
-      `harbor.manualunwatched.at.v1.${pid}`,
-      "harbor.manualunwatched.at.v1",
-      `harbor.manualwatched.fromremote.v1.${pid}`,
-      "harbor.manualwatched.fromremote.v1",
-      `harbor.stremio.freshwatched.v1.${pid}`,
-      "harbor.stremio.freshwatched.v1",
-      `harbor.localcw.v1.${pid}`,
-      "harbor.localcw.v1",
-      `harbor.localcw.private.v1.${pid}`,
-      `harbor.resume.private.v1.${pid}`,
-      "harbor.resume",
-      `harbor.cw.dismissed.${pid}`,
-      `harbor.cw.dismissed.private.v1.${pid}`,
-      `harbor.watchevents.v1.${pid}`,
-      `harbor.playback-history.v1.${pid}`,
-      `harbor.watchlist.v1.${pid}`,
-      "harbor.watchlist.v1",
-      `harbor.watchlist.aggregate.v1.${pid}`,
-      "harbor.watchlist.aggregate.v1",
-      `harbor.watchlistSeriesFinished.v1.${pid}`,
-      "harbor.watchlistSeriesFinished.v1",
-      `harbor.newEpisodes.dismissed.${pid}`,
-    ];
-    for (const k of keys) localStorage.removeItem(k);
-  } catch {}
-
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent("harbor:watched-changed"));
-    window.dispatchEvent(new CustomEvent("harbor:continue-watching-updated"));
-    window.dispatchEvent(new CustomEvent("harbor:library-changed"));
-    window.dispatchEvent(new CustomEvent("harbor:watchlist-changed"));
-  }
+  for (const changed of [
+    "harbor:stremio-account-changed",
+    "harbor:watched-changed",
+    "harbor:continue-watching-updated",
+  ])
+    window.dispatchEvent(new CustomEvent(changed));
 }
 
 export function clearPrimaryStremioSession(): void {
@@ -170,14 +126,27 @@ export function clearPrimaryStremioSession(): void {
     if (raw) {
       const state = JSON.parse(raw) as { profiles?: Profile[]; activeId?: string | null };
       const profiles = Array.isArray(state.profiles) ? state.profiles : [];
-      for (const p of profiles) {
-        writeProfileSession(p.id, null);
-        purgeStremioAccountData(p.id);
-      }
+      for (const p of profiles) changeSession(p.id, null);
     }
-    writeProfileSession("default", null);
-    purgeStremioAccountData("default");
+    changeSession("default", null);
   } catch {}
+}
+
+/** Stremio may not answer at first, and a key alone does not say whose account it is. */
+async function ownerOf(authKey: string): Promise<User> {
+  let refusal: unknown;
+  for (const pause of [0, 1_000, 3_000]) {
+    if (pause) await new Promise((done) => setTimeout(done, pause));
+    try {
+      const user = await getUser(authKey);
+      if (user?._id) return user;
+    } catch (error) {
+      refusal = error;
+    }
+  }
+  // Only a "no" has Stremio's own words.
+  if (refusal instanceof StremioRefusal) throw refusal;
+  throw new Error(t("Check your connection and try again."));
 }
 
 const Ctx = createContext<AuthValue | null>(null);
@@ -226,19 +195,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const commitSession = useCallback(
     (fresh: Session) => {
-      const prevSession = activeProfile ? readProfileSession(activeProfile.id) : null;
-      if (prevSession?.user?._id && prevSession.user._id !== fresh.user._id) {
-        purgeStremioAccountData(activeProfile?.id ?? "default");
-      }
-      if (!activeProfile) {
-        setSession(fresh);
-        return;
-      }
-      if (activeProfile.shareStremioWith) {
+      // With Nuvio in use a profile of Nuvio's is open, and those have no Stremio account.
+      const profileId = isNuvioProviderActive() ? stremioProfileId() : activeProfile?.id;
+      if (activeProfile?.shareStremioWith) {
         updateProfile(activeProfile.id, { shareStremioWith: null });
       }
-      writeProfileSession(activeProfile.id, fresh);
-      setSession(fresh);
+      if (profileId) changeSession(profileId, fresh);
+      // Somebody else may have been opened while Stremio was asked.
+      if (!profileId || profileId === stremioProfileId()) setSession(fresh);
     },
     [activeProfile, updateProfile],
   );
@@ -254,9 +218,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (authKey: string) => {
       const key = authKey.trim();
       if (!key) throw new Error("No sign-in key received. Try again.");
-      const fetched = await getUser(key).catch(() => null);
-      const user: User = fetched?._id ? fetched : { _id: `stremio:${key.slice(0, 10)}`, email: "" };
-      commitSession({ authKey: key, user });
+      commitSession({ authKey: key, user: await ownerOf(key) });
     },
     [commitSession],
   );
@@ -264,21 +226,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(() => {
     if (isNuvioProviderActive()) {
       clearPrimaryStremioSession();
-      setSession(null);
-      return;
-    }
-    const pid = activeProfile?.id ?? "default";
-    if (!activeProfile) {
-      purgeStremioAccountData("default");
-      setSession(null);
-      return;
-    }
-    if (activeProfile.shareStremioWith) {
+    } else if (activeProfile?.shareStremioWith) {
+      // The account and what was watched with it are somebody else's.
       updateProfile(activeProfile.id, { shareStremioWith: null });
-    } else {
-      writeProfileSession(activeProfile.id, null);
+    } else if (activeProfile) {
+      changeSession(activeProfile.id, null);
     }
-    purgeStremioAccountData(pid);
     setSession(null);
   }, [activeProfile, updateProfile]);
 
@@ -300,4 +253,16 @@ export function useAuth() {
   const v = useContext(Ctx);
   if (!v) throw new Error("useAuth outside AuthProvider");
   return v;
+}
+
+/** Who is signed in to Stremio, for the pages that sign in and out. They ask with Nuvio in use too. */
+export function useStremioUser(): User | null {
+  const { user } = useAuth();
+  const [, lookAgain] = useState({});
+  useEffect(() => {
+    const onChange = () => lookAgain({});
+    window.addEventListener("harbor:stremio-account-changed", onChange);
+    return () => window.removeEventListener("harbor:stremio-account-changed", onChange);
+  }, []);
+  return user ?? (isNuvioProviderActive() ? readPrimaryStremioSession()?.user : null) ?? null;
 }

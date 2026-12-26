@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -46,7 +47,6 @@ test("latest.json follows the Tauri v2 static format with inline signatures and 
     assert.equal(manifest.pub_date, "2026-12-01T10:00:00Z");
     assert.deepEqual(Object.keys(manifest.platforms).sort(), [
       "darwin-aarch64",
-      "darwin-x86_64",
       "linux-aarch64",
       "linux-x86_64",
       "windows-x86_64",
@@ -86,4 +86,34 @@ test("a release without a signed Windows or Apple silicon artifact is refused", 
   } finally {
     rmSync(assets, { recursive: true, force: true });
   }
+});
+
+test("the download table lists the phone and TV apps beside the desktop files", () => {
+  const table = execFileSync(
+    process.execPath,
+    [
+      "scripts/release-assets.mjs",
+      "HarborCommunity/Harbor",
+      "v1.0.5",
+      "Harbor_1.0.5_arm64.deb",
+      "Harbor-1.0.5-phone-arm64.apk",
+      "Harbor-1.0.5-tv-arm64.apk",
+      "app.harbor.tv_1.0.5_all.ipk",
+      "latest.json",
+    ],
+    { encoding: "utf8" },
+  );
+  assert.deepEqual(
+    table
+      .trim()
+      .split("\n")
+      .slice(2)
+      .map((row) => [row.split("|")[1].trim(), row.match(/\/([^/]+)\) \|$/)[1]]),
+    [
+      ["Linux (arm64)", "Harbor_1.0.5_arm64.deb"],
+      ["Android phone", "Harbor-1.0.5-phone-arm64.apk"],
+      ["Android TV", "Harbor-1.0.5-tv-arm64.apk"],
+      ["LG TV (webOS 22 or newer)", "app.harbor.tv_1.0.5_all.ipk"],
+    ],
+  );
 });

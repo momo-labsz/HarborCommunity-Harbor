@@ -38,7 +38,7 @@ function trackerOptions(): Array<{ label: string; tab: string | null }> {
 
 test("every tracker search result names the tracker it opens", () => {
   const options = trackerOptions();
-  assert.ok(options.length > 50, `expected the full tracker index, saw ${options.length}`);
+  assert.ok(options.length > 40, `expected the full tracker index, saw ${options.length}`);
   const untabbed = options.filter((option) => option.tab == null).map((option) => option.label);
   assert.deepEqual(
     untabbed,

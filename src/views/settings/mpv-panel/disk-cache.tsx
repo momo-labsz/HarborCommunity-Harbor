@@ -1,3 +1,4 @@
+import { isAndroid } from "@/lib/platform";
 import { useEffect, useState } from "react";
 import { appCacheDir, join } from "@tauri-apps/api/path";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -92,47 +93,49 @@ export function DiskCacheSection() {
               ]}
             />
           </SettingRow>
-          <SettingRow
-            wide
-            icon={<FolderOpen size={18} />}
-            label={t("Disk cache folder")}
-            desc={t(
-              "Pick a drive with room to spare. Harbor only writes inside its own subfolder.",
-            )}
-          >
-            <div className="flex min-w-0 flex-col gap-3">
-              <span
-                dir="ltr"
-                className="break-all font-mono text-[15.5px] leading-[22px] text-ink-muted"
-              >
-                {path || t("Default app cache folder")}
-              </span>
-              <span className="flex flex-wrap items-center gap-2.5">
-                <button type="button" onClick={() => void choose()} className={ROW_ACTION}>
-                  <FolderOpen size={16} strokeWidth={2.2} />
-                  {t("Choose folder")}
-                </button>
-                {custom && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setError("");
-                      change({ playerDiskCacheDir: "" });
-                    }}
-                    className={ROW_ACTION}
-                  >
-                    <RotateCcw size={16} strokeWidth={2.2} />
-                    {t("Reset to default")}
-                  </button>
-                )}
-              </span>
-              {error && (
-                <p role="alert" className="text-[15px] text-danger">
-                  {error}
-                </p>
+          {!isAndroid() && (
+            <SettingRow
+              wide
+              icon={<FolderOpen size={18} />}
+              label={t("Disk cache folder")}
+              desc={t(
+                "Pick a drive with room to spare. Harbor only writes inside its own subfolder.",
               )}
-            </div>
-          </SettingRow>
+            >
+              <div className="flex min-w-0 flex-col gap-3">
+                <span
+                  dir="ltr"
+                  className="break-all font-mono text-[15.5px] leading-[22px] text-ink-muted"
+                >
+                  {path || t("Default app cache folder")}
+                </span>
+                <span className="flex flex-wrap items-center gap-2.5">
+                  <button type="button" onClick={() => void choose()} className={ROW_ACTION}>
+                    <FolderOpen size={16} strokeWidth={2.2} />
+                    {t("Choose folder")}
+                  </button>
+                  {custom && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setError("");
+                        change({ playerDiskCacheDir: "" });
+                      }}
+                      className={ROW_ACTION}
+                    >
+                      <RotateCcw size={16} strokeWidth={2.2} />
+                      {t("Reset to default")}
+                    </button>
+                  )}
+                </span>
+                {error && (
+                  <p role="alert" className="text-[15px] text-danger">
+                    {error}
+                  </p>
+                )}
+              </div>
+            </SettingRow>
+          )}
         </>
       )}
     </Section>

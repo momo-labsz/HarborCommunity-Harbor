@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
 import { selectSourceCandidate } from "../src/lib/music/source-selection.ts";
+import { oneLibrary } from "./helpers/one-library.ts";
 
 function load(file, mocks) {
   const source = readFileSync(new URL(`../src/lib/music/${file}.ts`, import.meta.url), "utf8");
@@ -41,6 +42,17 @@ const saved = Array.from({ length: 10 }, (_, index) => ({
 function fixture({ preferred = null, candidates = [] } = {}) {
   const events = new Map();
   const calls = [];
+  const invoke = async (command, args) => {
+    calls.push({ command, args });
+    if (command === "music_db_init")
+      return {
+        likedIds: saved.map((track) => track.id),
+        likedTracks: saved,
+        recents: [],
+        queue: [],
+      };
+    if (command === "music_source_candidates") return candidates;
+  };
   const noop = () => {};
   const react = { useSyncExternalStore: (_subscribe, read) => read() };
   const sourceRequest = load("source-request", {
@@ -102,7 +114,8 @@ function fixture({ preferred = null, candidates = [] } = {}) {
       pinSourceFor: noop,
       unpinSourceFor: noop,
     },
-    "@/lib/platform": { isWindowsDesktop: () => false },
+    "@/lib/platform": { isWindowsDesktop: () => false, usesAndroidMpv: () => false },
+    "./android-engine": {},
     "./source-selection": { selectSourceCandidate },
     "./source-version": load("source-version", {}),
     "./queue-source": load("queue-source", {}),
@@ -140,19 +153,8 @@ function fixture({ preferred = null, candidates = [] } = {}) {
       nativePlaybackAdoption: () => null,
     },
     "./queue-insert": {},
-    "@tauri-apps/api/core": {
-      invoke: async (command, args) => {
-        calls.push({ command, args });
-        if (command === "music_db_init")
-          return {
-            likedIds: saved.map((track) => track.id),
-            likedTracks: saved,
-            recents: [],
-            queue: [],
-          };
-        if (command === "music_source_candidates") return candidates;
-      },
-    },
+    "@tauri-apps/api/core": { invoke },
+    "./whose-library": oneLibrary(invoke),
     "@tauri-apps/api/event": {
       listen: async (name, callback) => {
         events.set(name, callback);

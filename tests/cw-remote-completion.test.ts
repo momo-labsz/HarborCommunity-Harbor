@@ -143,6 +143,10 @@ function harness() {
       readResumeSource: () => undefined,
     },
     "@/lib/manual-watched": {
+      createManualWatchedReader: () => {
+        const snapshot = new Map(manual);
+        return (id: string, s: number, e: number) => snapshot.get(episodeKey(id, s, e));
+      },
       manualWatchedState: (id: string, s: number, e: number) => manual.get(episodeKey(id, s, e)),
       manualWatchedStateForIndependentHistory: (id: string, s: number, e: number) =>
         manual.get(episodeKey(id, s, e)),
@@ -154,7 +158,7 @@ function harness() {
       stremioSourceProfileId: (active: any) => active?.id ?? null,
     },
     "@/lib/auth": { readActiveStremioAuthKey: () => null },
-    "@/lib/active-profile-id": { getNuvioActiveSlot: () => 1 },
+    "@/lib/active-profile-id": { getNuvioActiveSlot: () => 1, nuvioAccountId: () => null },
     "@/lib/simkl/session": { getSession: () => session, subscribeSession: () => () => {} },
     "@/lib/simkl/list-status": {
       loadSimklProgress: async () => {
@@ -170,10 +174,13 @@ function harness() {
       useCwDismissVersion: () => 0,
       isCwDismissed: (i: any) =>
         dismissed.has(episodeKey(i._id, i.state?.season, i.state?.episode)),
+      withoutDismissed: (items: any[]) =>
+        items.filter((i) => !dismissed.has(episodeKey(i._id, i.state?.season, i.state?.episode))),
     },
     "@/lib/cw-profile": { privateCwProfileId: () => (settings.cwPerProfile ? profile.id : null) },
     "@/lib/providers/anime-mapping": { relatedLibraryIds: async () => [] },
     "@/lib/anime-detect": { isDetectedAnime: () => false },
+    "@/lib/stremio-unsent-marks": {},
     "@/lib/safe-fetch": {
       safeFetch: () => {
         throw new Error("unexpected live request");

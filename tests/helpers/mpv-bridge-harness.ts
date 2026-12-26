@@ -12,7 +12,10 @@ import * as addedSubs from "../../src/lib/subtitles/added-subs.ts";
 import * as language from "../../src/lib/subtitles/language.ts";
 import * as pauseTrace from "../../src/lib/player/pause-trace.ts";
 import * as tuning from "../../src/lib/player/mpv-tuning.ts";
-import { SubtitlePreparationError as RealSubtitlePreparationError } from "../../src/lib/subtitles/prepare.ts";
+import {
+  subtitleFailureDetail,
+  SubtitlePreparationError as RealSubtitlePreparationError,
+} from "../../src/lib/subtitles/prepare.ts";
 import type { PlayerBridge, PlayerSnapshot } from "../../src/lib/player/bridge.ts";
 import type { MpvOptions } from "../../src/lib/player/mpv.ts";
 
@@ -111,6 +114,7 @@ export function mpvBridgeHarness(
     "./mpv-tuning": tuning,
     "@/lib/native-memory": { getTotalPhysBytes: () => totalPhysBytes },
     "@/lib/subtitles/prepare": {
+      subtitleFailureDetail,
       prepareSubtitle: (input: { url: string }) => prepare(input),
       SubtitlePreparationError: RealSubtitlePreparationError,
     },

@@ -91,6 +91,14 @@ export function navOwnsFocus(el: HTMLElement | null): boolean {
   return !!el && el.hasAttribute("data-tv-focused");
 }
 
+const KEYS_FOCUS =
+  'html:not([data-input-modality="pointer"]) :is(:focus-visible, [data-tv-focused])';
+
+/** Whether the keys are in this part of the page. A picture that turns by itself waits for them. */
+export function keysAreIn(part: Element | null): boolean {
+  return !!part?.querySelector(KEYS_FOCUS);
+}
+
 export function isVisible(el: HTMLElement) {
   if (!el.isConnected) return false;
   if (el.closest('[hidden], [inert], [aria-hidden="true"]')) return false;

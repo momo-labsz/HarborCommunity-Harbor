@@ -40,7 +40,7 @@ import { closePlayOn, usePlayOnRequest, type PlayOnRequest } from "./play-on-tri
 export function PlayOnModal() {
   const request = usePlayOnRequest();
   const { settings } = useSettings();
-  const commandable = settings.serveWebUi || settings.remoteControlEnabled;
+  const commandable = settings.remoteControlEnabled;
   const themeId = settings.theme.preset;
 
   useEffect(() => {

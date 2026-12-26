@@ -1,24 +1,18 @@
 import type { TraktEpisodeRef } from "./ids";
 import type { TraktTarget } from "./types";
+import { getSession } from "./session";
 import { watchedThresholdForId } from "@/lib/watched-threshold";
 
 const KEY = "harbor.trakt.pendingstops.v1";
-// Tracker accounts belong to Harbor profiles; never replay an unowned legacy queue.
 import { activeProfileId } from "@/lib/active-profile-id";
+import { sendingInTurn } from "@/lib/send-waiting";
+import { setItemWithRecovery } from "@/lib/storage-recovery";
 
-let generation = 0;
 function storageKey(): string {
   return `${KEY}.${activeProfileId()}`;
 }
-export function clearPendingStops(): void {
-  generation += 1;
-  try {
-    localStorage.removeItem(storageKey());
-  } catch {
-    /* ignore unavailable storage */
-  }
-}
-const MAX = 50;
+// Room for weeks without a connection; past that the oldest go.
+const MAX = 500;
 const DEFAULT_WATCHED_PCT = 70;
 
 export type PendingStop = {
@@ -28,12 +22,16 @@ export type PendingStop = {
   watchedThresholdPct?: number;
   verifiedTarget?: TraktTarget;
   at: number;
+  /** Who watched it, null when the service did not say the name. */
+  account?: string | null;
 };
 
 export type ScrobbleStopOutcome = "recorded" | "already-recorded" | "not-found" | "failed";
 
 export type FlushDeps = {
   hasSession: () => boolean;
+  /** Whether Trakt has asked for fewer requests just now. */
+  isSlowedDown?: () => boolean;
   resolveTarget: (metaId: string, episode?: TraktEpisodeRef) => TraktTarget | null;
   commit: (
     target: TraktTarget,
@@ -59,7 +57,7 @@ function keyOf(p: Pick<PendingStop, "metaId" | "episode" | "verifiedTarget">): s
   return `${p.metaId}|${e?.season ?? ""}|${e?.episode ?? ""}`;
 }
 
-function load(): PendingStop[] {
+function stored(): PendingStop[] {
   try {
     const raw = localStorage.getItem(storageKey());
     const parsed = raw ? (JSON.parse(raw) as PendingStop[]) : [];
@@ -69,9 +67,32 @@ function load(): PendingStop[] {
   }
 }
 
+/** Whose titles count now: the name of the account, null when the service did not say it, undefined
+ *  when nobody is signed in. */
+function accountNow(): string | null | undefined {
+  const session = getSession();
+  return session ? (session.username ?? null) : undefined;
+}
+
+function load(): PendingStop[] {
+  const list = stored();
+  const account = accountNow();
+  if (account === undefined || list.every((p) => p.account !== undefined)) return list;
+  // From before titles knew their account. Every new sign-in dropped them then, so they are from this one.
+  const owned = list.map((p) => (p.account === undefined ? { ...p, account } : p));
+  save(owned);
+  return owned;
+}
+
+/** A sign-in can end by itself, so titles outlast it. They go to nobody but who watched them. */
+function loadOwn(): PendingStop[] {
+  const account = accountNow();
+  return load().filter((p) => p.account === account);
+}
+
 function save(list: PendingStop[]): void {
   try {
-    localStorage.setItem(storageKey(), JSON.stringify(list.slice(0, MAX)));
+    setItemWithRecovery(storageKey(), JSON.stringify(list.slice(0, MAX)));
   } catch {
     /* ignore */
   }
@@ -102,40 +123,44 @@ export function recordPendingStop(
     watchedThresholdPct,
     ...(verifiedTarget ? { verifiedTarget } : {}),
     at: Date.now(),
+    account: accountNow(),
   };
   const previous = load();
-  const key = keyOf(next);
-  const same = previous.find((p) => keyOf(p) === key);
+  const isSame = (p: PendingStop) => p.account === next.account && keyOf(p) === keyOf(next);
+  const same = previous.find(isSame);
   if (same) next.at = Math.max(next.at, same.at + 1);
-  save([next, ...previous.filter((p) => keyOf(p) !== key)]);
+  save([next, ...previous.filter((p) => !isSame(p))]);
   scheduleRetry();
   return next;
 }
 
 function clearPending(pending: PendingStop): void {
   // A newer completion can have arrived while this request was in flight.
-  save(load().filter((p) => keyOf(p) !== keyOf(pending) || p.at !== pending.at));
+  save(
+    load().filter(
+      (p) => keyOf(p) !== keyOf(pending) || p.at !== pending.at || p.account !== pending.account,
+    ),
+  );
 }
 
 // In-process live writes own their exact pending row until they settle. If the
 // process exits before acknowledgement, the durable row survives for replay.
 const liveWrites = new Map<string, PendingStop>();
-function liveKey(owner: string, epoch: number, p: PendingStop): string {
-  return `${owner}|${epoch}|${keyOf(p)}`;
+function liveKey(owner: string, p: PendingStop): string {
+  return `${owner}|${p.account}|${keyOf(p)}`;
 }
 
 export function beginPendingStop(
   ...args: Parameters<typeof recordPendingStop>
 ): (outcome: ScrobbleStopOutcome) => void {
   const owner = storageKey();
-  const epoch = generation;
   const pending = recordPendingStop(...args);
   if (!pending) return () => {};
-  const key = liveKey(owner, epoch, pending);
+  const key = liveKey(owner, pending);
   liveWrites.set(key, pending);
   return (outcome) => {
     if (liveWrites.get(key) === pending) liveWrites.delete(key);
-    if (owner !== storageKey() || epoch !== generation) return;
+    if (owner !== storageKey()) return;
     if (outcome !== "failed") clearPending(pending);
     else scheduleRetry();
   };
@@ -152,7 +177,7 @@ let soonTimer: number | null = null;
 function attemptFlush(): void {
   if (
     !flushDeps?.hasSession() ||
-    !load().length ||
+    !loadOwn().length ||
     (typeof navigator !== "undefined" && navigator.onLine === false)
   )
     return;
@@ -175,18 +200,19 @@ export function flushPendingStops(deps?: FlushDeps): Promise<FlushResult> {
   return flushing;
 }
 
+const sendWaiting = sendingInTurn<PendingStop>(keyOf);
+
 async function replayPendingStops(deps?: FlushDeps): Promise<FlushResult> {
   const d = deps ?? flushDeps;
   if (!d || !d.hasSession()) return { flushed: 0, remaining: load().length };
   const owner = storageKey();
-  const started = generation;
-  const stillOwned = () => owner === storageKey() && started === generation && d.hasSession();
-  let flushed = 0;
-  for (const p of load()) {
-    if (!stillOwned()) break;
-    if (liveWrites.has(liveKey(owner, started, p))) continue;
+  const account = accountNow();
+  const stillOwned = () => owner === storageKey() && account === accountNow() && d.hasSession();
+  const flushed = await sendWaiting(loadOwn(), async (p) => {
+    if (!stillOwned() || d.isSlowedDown?.()) return "stop";
+    if (liveWrites.has(liveKey(owner, p))) return "skipped";
     const target = p.verifiedTarget ?? d.resolveTarget(p.metaId, p.episode);
-    if (!target) continue;
+    if (!target) return "skipped";
     let outcome: ScrobbleStopOutcome = "failed";
     const thresholdPct =
       p.watchedThresholdPct ?? watchedThresholdForId(p.metaId, undefined, DEFAULT_WATCHED_PCT);
@@ -201,14 +227,12 @@ async function replayPendingStops(deps?: FlushDeps): Promise<FlushResult> {
     } catch {
       outcome = "failed";
     }
-    if (!stillOwned()) break;
+    if (!stillOwned()) return "stop";
+    if (outcome === "failed") return "failed";
     // not-found is terminal: the episode is absent from the catalog, so retrying is pointless.
-    const terminal = outcome !== "failed";
-    if (terminal) {
-      flushed += 1;
-      clearPending(p);
-    }
-  }
+    clearPending(p);
+    return "done";
+  });
   return { flushed, remaining: load().length };
 }
 

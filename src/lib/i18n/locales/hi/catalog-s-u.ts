@@ -119,9 +119,9 @@ const catalogSU: Record<string, string> = {
   "Saved harbor-anime-diagnostics.txt ({n} entries). Send us that file.":
     "harbor-anime-diagnostics.txt सेव की गई ({n} एंट्रियाँ)। वह फ़ाइल हमें भेजें।",
   "Saved harbor-anime-diagnostics.txt ({n} entries). Send us that file.#few":
-    "harbor-anime-diagnostics.txt सेव की गई ({n} एंट्रियाँ)। वह फ़ाइल हमें भेजें।#few",
+    "harbor-anime-diagnostics.txt सेव की गई ({n} एंट्रियाँ)। वह फ़ाइल हमें भेजें।",
   "Saved harbor-anime-diagnostics.txt ({n} entries). Send us that file.#one":
-    "harbor-anime-diagnostics.txt सेव की गई ({n} एंट्रियाँ)। वह फ़ाइल हमें भेजें।#one",
+    "harbor-anime-diagnostics.txt सेव की गई ({n} एंट्रियाँ)। वह फ़ाइल हमें भेजें।",
   "Saved locally. Connect Trakt in Settings to sync.":
     "डिवाइस पर सेव किया गया। सिंक करने के लिए सेटिंग्स में Trakt कनेक्ट करें।",
   "Saved locally; AniList sync is pending": "स्थानीय रूप से सेव किया गया; AniList सिंक बाकी है",
@@ -150,9 +150,9 @@ const catalogSU: Record<string, string> = {
   "Saved {d} from Harbor {a}.": "Harbor {a} से {d} सेव किया गया।",
   "Saved {n} entries to {path}. Send us that file.": "{n} एंट्रियाँ {path} में सेव की गईं। वह फ़ाइल हमें भेजें।",
   "Saved {n} entries to {path}. Send us that file.#few":
-    "{n} एंट्रियाँ {path} में सेव की गईं। वह फ़ाइल हमें भेजें।#few",
+    "{n} एंट्रियाँ {path} में सेव की गईं। वह फ़ाइल हमें भेजें।",
   "Saved {n} entries to {path}. Send us that file.#one":
-    "{n} एंट्रियाँ {path} में सेव की गईं। वह फ़ाइल हमें भेजें।#one",
+    "{n} एंट्रियाँ {path} में सेव की गईं। वह फ़ाइल हमें भेजें।",
   "Saved {when} from Harbor {app}.": "Harbor {app} से {when} सेव किया गया।",
   "Saved {when} from Harbor {app}. Your Stremio sign-in stays as is.":
     "Harbor {app} से {when} सेव किया गया। आपका Stremio साइन-इन वैसा ही रहेगा।",
@@ -295,18 +295,18 @@ const catalogSU: Record<string, string> = {
   "Search {language}": "{language} खोजें",
   "Search {name}": "{name} में खोजें",
   "Search {n} EPG channels": "{n} EPG चैनलों में खोजें",
-  "Search {n} EPG channels#few": "{n} EPG चैनलों में खोजें#few",
-  "Search {n} EPG channels#one": "{n} EPG चैनल में खोजें#one",
+  "Search {n} EPG channels#few": "{n} EPG चैनलों में खोजें",
+  "Search {n} EPG channels#one": "{n} EPG चैनल में खोजें",
   "Search {n} channel": "{n} चैनल खोजें",
   "Search {n} channels": "{n} चैनलों में खोजें",
-  "Search {n} channels#few": "{n} चैनलों में खोजें#few",
-  "Search {n} channels#one": "{n} चैनल में खोजें#one",
+  "Search {n} channels#few": "{n} चैनलों में खोजें",
+  "Search {n} channels#one": "{n} चैनल में खोजें",
   "Search {n} favorite": "{n} पसंदीदा में खोजें",
-  "Search {n} favorite#few": "{n} पसंदीदा में खोजें#few",
-  "Search {n} favorite#one": "{n} पसंदीदा में खोजें#one",
+  "Search {n} favorite#few": "{n} पसंदीदा में खोजें",
+  "Search {n} favorite#one": "{n} पसंदीदा में खोजें",
   "Search {n} favorites": "{n} पसंदीदा में खोजें",
-  "Search {n} favorites#few": "{n} पसंदीदा में खोजें#few",
-  "Search {n} favorites#one": "{n} पसंदीदा में खोजें#one",
+  "Search {n} favorites#few": "{n} पसंदीदा में खोजें",
+  "Search {n} favorites#one": "{n} पसंदीदा में खोजें",
   "Searches and streams directly off Easynews. No debrid needed. Just your Easynews login.":
     "Easynews से सीधे खोजता और स्ट्रीम करता है। किसी डीब्रिड की ज़रूरत नहीं। बस आपका Easynews लॉगिन चाहिए।",
   "Searches when you stop typing": "आपके टाइप करना बंद करते ही खोजता है",
@@ -318,8 +318,8 @@ const catalogSU: Record<string, string> = {
   "Searching works without a key. A key lets Harbor line subtitles up with the audio automatically.":
     "बिना कुंजी के भी खोज काम करती है। कुंजी से Harbor सबटाइटल को ऑडियो के साथ अपने-आप सिंक कर सकता है।",
   "Searching {count} sources…": "{count} स्रोतों में खोज जारी है…",
-  "Searching {count} sources…#few": "{count} स्रोतों में खोज जारी है…#few",
-  "Searching {count} sources…#one": "{count} स्रोत में खोज जारी है…#one",
+  "Searching {count} sources…#few": "{count} स्रोतों में खोज जारी है…",
+  "Searching {count} sources…#one": "{count} स्रोत में खोज जारी है…",
   "Searching...": "खोज जारी है...",
   "Searching…": "खोज जारी है…",
   Season: "सीज़न",
@@ -555,7 +555,9 @@ const catalogSU: Record<string, string> = {
   "Share diagnostics": "डायग्नोस्टिक्स शेयर करें",
   "Share list": "सूची साझा करें",
   "Needs Share watch activity on and a public profile.":
-    "इसके लिए देखने की गतिविधि साझा करना चालू और सार्वजनिक प्रोफ़ाइल चाहिए।",
+    'इसके लिए "देखने की गतिविधि शेयर करें" चालू और सार्वजनिक प्रोफ़ाइल चाहिए।',
+  "Save your profile to apply the Share watch activity change.":
+    '"देखने की गतिविधि शेयर करें" का बदलाव लागू करने के लिए अपनी प्रोफ़ाइल सहेजें।',
   "Share live watching status": "देखने का लाइव स्टेटस शेयर करें",
   "Share profile": "प्रोफ़ाइल साझा करें",
   "Share something with {group}": "{group} के साथ कुछ साझा करें",
@@ -721,7 +723,6 @@ const catalogSU: Record<string, string> = {
   "Show me more like this": "इस तरह का और कंटेंट दिखाएँ",
   "Show more": "और दिखाएँ",
   "Show more chapters": "और अध्याय दिखाएँ",
-  "Show my rating on movie posters": "फ़िल्म के पोस्टर पर मेरी रेटिंग दिखाएँ",
   "Show off your taste": "अपनी पसंद की झलक दिखाएँ",
   "Show off. [b]bold[/b], [color=gold]color[/color], [youtube]link[/youtube], [img]https://...[/img] and more.":
     "अपना हुनर दिखाएँ। [b]बोल्ड[/b], [color=gold]रंग[/color], [youtube]लिंक[/youtube], [img]https://...[/img] और भी बहुत कुछ।",
@@ -808,11 +809,11 @@ const catalogSU: Record<string, string> = {
   "Show {langs} only": "केवल {langs} दिखाएँ",
   "Show {name}": "{name} दिखाएँ",
   "Show {n} more addons": "{n} और ऐडऑन दिखाएँ",
-  "Show {n} more addons#few": "{n} और ऐडऑन दिखाएँ#few",
-  "Show {n} more addons#one": "{n} और ऐडऑन दिखाएँ#one",
+  "Show {n} more addons#few": "{n} और ऐडऑन दिखाएँ",
+  "Show {n} more addons#one": "{n} और ऐडऑन दिखाएँ",
   "Show {n} more reviews": "{n} और समीक्षाएँ दिखाएँ",
-  "Show {n} more reviews#few": "{n} और समीक्षाएँ दिखाएँ#few",
-  "Show {n} more reviews#one": "{n} और समीक्षाएँ दिखाएँ#one",
+  "Show {n} more reviews#few": "{n} और समीक्षाएँ दिखाएँ",
+  "Show {n} more reviews#one": "{n} और समीक्षाएँ दिखाएँ",
   Showcase: "शोकेस",
   "Showing all sources.": "सभी स्रोत दिखाए जा रहे हैं।",
   "Showing first {n1} of {n2} channels. Use search or a category to narrow down.":
@@ -2346,7 +2347,6 @@ const catalogSU: Record<string, string> = {
   "Top 100 Writer": "शीर्ष 100 लेखक",
   "Top 100 Writers": "शीर्ष 100 लेखक",
   "Top 100 on AniList": "AniList पर शीर्ष 100",
-  "Top 250": "शीर्ष 250",
   "Top Action": "शीर्ष एक्शन",
   "Top Adventure": "शीर्ष एडवेंचर",
   "Top Airing on MAL": "MAL पर प्रसारित हो रहे शीर्ष एनीमे",
@@ -2601,7 +2601,6 @@ const catalogSU: Record<string, string> = {
   "Two pages": "दो पेज",
   "Two paths: Harbor handles the deploy for you, or you do it yourself with wrangler.":
     "दो तरीके हैं: Harbor आपके लिए डिप्लॉयमेंट संभाले, या आप wrangler से इसे ख़ुद करें।",
-  "Two-factor authentication code": "टू-फ़ैक्टर ऑथेंटिकेशन कोड",
   Type: "प्रकार",
   "Type a key on this TV": "इस TV पर कोई कुंजी टाइप करें",
   "Type a name to find their photo.": "उनकी फ़ोटो खोजने के लिए नाम टाइप करें।",
@@ -2704,8 +2703,8 @@ const catalogSU: Record<string, string> = {
   "Up next from {name}": "इसके बाद {name} से",
   "Up next in {s}s": "{s}s में अगला",
   "Up {n} spots this week": "इस हफ़्ते {n} पायदान ऊपर",
-  "Up {n} spots this week#few": "इस हफ़्ते {n} पायदान ऊपर#few",
-  "Up {n} spots this week#one": "इस हफ़्ते {n} पायदान ऊपर#one",
+  "Up {n} spots this week#few": "इस हफ़्ते {n} पायदान ऊपर",
+  "Up {n} spots this week#one": "इस हफ़्ते {n} पायदान ऊपर",
   "Up {n} this week": "इस हफ़्ते {n} पायदान ऊपर",
   Upcoming: "आगामी",
   "Upcoming Anime": "आगामी ऐनिमे",

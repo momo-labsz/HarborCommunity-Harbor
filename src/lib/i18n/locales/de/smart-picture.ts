@@ -58,6 +58,24 @@ const smartPicture: Record<string, string> = {
   "Running lighter": "Läuft leichter",
   "With the mpv profile Maximum quality, Smart picture uses its own scalers and deband while it runs.":
     "Mit dem mpv-Profil Maximale Qualität nutzt Smartes Bild, solange es läuft, seine eigenen Skalierer und sein eigenes Debanding.",
+  "shaders.load.light": "Leicht",
+  "shaders.load.quality": "Qualität",
+  "shaders.load.heavy": "Schwer",
+  "shaders.strength.light": "Leicht",
+  "shaders.strength.balanced": "Ausgewogen",
+  "shaders.strength.max": "Maximum",
+  "shaders.variant.light": "Leicht",
+  "High quality HDR to SDR tone and gamut mapping as a shader pipeline, for PQ (HDR10) sources. Use this instead of Harbor's built-in tone-mapping. Turn off the built-in HDR to SDR conversion first, it cannot run alongside this. Needs the gpu-next renderer, so it is reliable on Windows and unverified on macOS.":
+    "Hochwertiges Tone- und Gamut-Mapping von HDR zu SDR als Shader-Pipeline, für PQ-Quellen (HDR10). Verwende es anstelle von Harbors integriertem Tone-Mapping. Deaktiviere zuerst die integrierte HDR-zu-SDR-Konvertierung, sie kann nicht gleichzeitig laufen. Benötigt den Renderer gpu-next, ist daher unter Windows zuverlässig und unter macOS ungeprüft.",
+  "Not verified on macOS yet. It needs the gpu-next renderer, which is reliable on Windows.":
+    "Unter macOS noch nicht geprüft. Benötigt den Renderer gpu-next, der unter Windows zuverlässig ist.",
+  "Shader files": "Shader-Dateien",
+  "Downloaded and ready to use. Re-download to pick up a newer version from the author.":
+    "Heruntergeladen und einsatzbereit. Lade erneut herunter, um eine neuere Version des Autors zu erhalten.",
+  "Light on the graphics card.": "Geringe Last für die Grafikkarte.",
+  "Moderate load on the graphics card.": "Mittlere Last für die Grafikkarte.",
+  "Heavy on the graphics card.": "Hohe Last für die Grafikkarte.",
+  "Applies to live action when you play it.": "Gilt beim Abspielen von Realfilmen.",
 };
 
 export default smartPicture;

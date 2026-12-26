@@ -14,5 +14,8 @@ fn main() {
         }
         return;
     }
-    harbor_lib::run()
+    #[cfg(desktop)]
+    harbor_lib::run(|| tauri::generate_context!());
+    #[cfg(mobile)]
+    harbor_lib::run();
 }

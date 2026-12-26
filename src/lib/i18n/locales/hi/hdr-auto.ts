@@ -1,8 +1,16 @@
-// The HDR choice "Automatic, match the display" (Windows).
 const hdrAuto: Record<string, string> = {
-  "Automatic, match the display": "स्वचालित, डिस्प्ले के अनुसार",
-  'Plays like "True HDR, embedded" while HDR is turned on in Windows for the display, and like "Tonemap to SDR" while it is off. Follows the display during playback too. With Line-free video mode on, HDR that is turned on in the middle of a video takes effect after you close the player and open it again.':
-    "जब तक डिस्प्ले के लिए Windows में HDR चालू है, «वास्तविक HDR, एम्बेडेड» की तरह चलता है, और जब तक बंद है, «SDR में टोन-मैप करें» की तरह। अपने आप बदलता है, प्लेबैक के दौरान भी। «लाइन-मुक्त वीडियो मोड» चालू होने पर, वीडियो के बीच में चालू किया गया HDR प्लेयर बंद करके दोबारा खोलने के बाद लागू होता है।",
+  "Force SDR": "SDR अनिवार्य करें",
+  "mpv follows Windows HDR. When HDR is off, Harbor tone maps HDR video to SDR.":
+    "mpv Windows की HDR सेटिंग का पालन करता है। HDR बंद होने पर Harbor, HDR वीडियो को SDR में टोन मैप करता है।",
+  "Always tone map HDR video to SDR, even when Windows HDR is on.":
+    "Windows में HDR चालू होने पर भी HDR वीडियो को हमेशा SDR में टोन मैप करें।",
+  "Video output": "वीडियो आउटपुट",
+  Interop: "इंटरऑप",
+  "Pixel format": "पिक्सेल फ़ॉर्मैट",
+  "Source transfer": "स्रोत ट्रांसफ़र",
+  "HDR output": "HDR आउटपुट",
+  "Output transfer": "आउटपुट ट्रांसफ़र",
+  "Playback stats": "प्लेबैक के आँकड़े",
 };
 
 export default hdrAuto;

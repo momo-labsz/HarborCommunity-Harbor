@@ -26,6 +26,7 @@ function load(path: string, mocks: Record<string, unknown>, globals: Record<stri
 }
 
 const torrent = load("src/lib/torrent/stremio-stream.ts", {
+  "@/lib/devices/paired-engine": { pinnedEngine: () => null },
   "@/lib/stremio-server": {},
   // Stream URL resolution does not need settings; the other P2P tests verify
   // that active-profile settings control torrent availability.

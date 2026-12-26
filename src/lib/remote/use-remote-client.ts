@@ -11,6 +11,7 @@ import {
 } from "./protocol";
 import { readRemoteKey } from "./remote-auth";
 
+export type RefusedCommand = Pick<Extract<RemoteServerMessage, { t: "error" }>, "library">;
 export type RemoteClientStatus = "idle" | "connecting" | "connected" | "error";
 
 const RETRY_BASE_MS = 400;
@@ -29,13 +30,15 @@ function defaultHost(): string {
  * backgrounded. Strategy: drop the socket on hide, open a fresh one on show —
  * never wait on backoff or ping probes after resume.
  */
-export function useRemoteClient(initialHost?: string) {
+export function useRemoteClient(initialHost?: string, pairingKey?: string) {
   const [host, setHost] = useState(initialHost || defaultHost());
   const [status, setStatus] = useState<RemoteClientStatus>("idle");
   const [error, setError] = useState<string | null>(null);
+  /** The last command that the computer could not do, or not everywhere. A new one each time. */
+  const [refused, setRefused] = useState<RefusedCommand | null>(null);
   const [unauthorized, setUnauthorized] = useState(false);
   const [updateRequired, setUpdateRequired] = useState(false);
-  const keyRef = useRef<string | null | undefined>(undefined);
+  const keyRef = useRef<string | null | undefined>(pairingKey);
   const [snapshot, setSnapshot] = useState<RemoteSnapshot>(() => idleSnapshot());
   const wsRef = useRef<WebSocket | null>(null);
   const readyRef = useRef(false);
@@ -69,10 +72,31 @@ export function useRemoteClient(initialHost?: string) {
     }
   }, []);
 
+  const pending = useRef(new Map<string, (ok: boolean) => void>());
+  const sequence = useRef(0);
   const sendCommand = useCallback(
-    (command: RemoteCommand) => readyRef.current && send({ t: "cmd", command }),
+    (command: RemoteCommand, onResult?: (ok: boolean) => void) => {
+      if (!readyRef.current) return false;
+      if (!onResult) return send({ t: "cmd", command });
+      const id = String(++sequence.current);
+      if (!send({ t: "cmd", command, id })) return false;
+      const timer = setTimeout(() => pending.current.get(id)?.(false), 30000);
+      pending.current.set(id, (ok) => {
+        clearTimeout(timer);
+        pending.current.delete(id);
+        onResult(ok);
+      });
+      return true;
+    },
     [send],
   );
+
+  useEffect(() => {
+    const requests = pending.current;
+    return () => {
+      for (const finish of requests.values()) finish(false);
+    };
+  }, [status]);
 
   const disconnect = useCallback(() => {
     manualClose.current = true;
@@ -126,6 +150,7 @@ export function useRemoteClient(initialHost?: string) {
         try {
           const msg = JSON.parse(String(ev.data)) as RemoteServerMessage;
           lastMessageRef.current = Date.now();
+          if (msg.t === "ack") pending.current.get(msg.id)?.(msg.ok);
           if (msg.t === "snapshot") {
             setUnauthorized(false);
             setSnapshot(msg.snapshot);
@@ -142,6 +167,7 @@ export function useRemoteClient(initialHost?: string) {
               setUnauthorized(true);
               setStatus("error");
             }
+            if (!msg.code) setRefused({ library: msg.library });
           }
         } catch {
           /* ignore */
@@ -289,6 +315,7 @@ export function useRemoteClient(initialHost?: string) {
     setHost,
     status,
     error,
+    refused,
     unauthorized,
     updateRequired,
     snapshot,

@@ -6,6 +6,8 @@ import {
   clearLoadedSources,
   loadSources,
   pickTransport,
+  suwayomiSourceHidden,
+  visibleSuwayomiSources,
   withTransportFallback,
   type ServerConfig,
   type SuwayomiPage,
@@ -77,7 +79,7 @@ async function classifyFailure(client: ReturnType<typeof configClient>): Promise
 
 export async function listSources(config: ServerConfig): Promise<SuwayomiSource[]> {
   const client = configClient(config);
-  return loadSources(client, await pickTransport(client));
+  return visibleSuwayomiSources(await loadSources(client, await pickTransport(client)));
 }
 
 function mapPage(config: ServerConfig, sourceId: string, res: RestPage): SuwayomiPage {
@@ -119,10 +121,11 @@ async function cachedSourceBrowse(
   kind: "popular" | "latest",
   page: number,
 ): Promise<SuwayomiPage> {
+  const client = configClient(config);
+  if (await suwayomiSourceHidden(client, sourceId)) return { manga: [], hasNextPage: false };
   const key = `${config.baseUrl}|${sourceId}|${kind}|${page}`;
   const hit = feedCache.get(key);
   if (hit && Date.now() - hit.at < FEED_TTL) return hit.data;
-  const client = configClient(config);
   let res: RestPage;
   try {
     res = await gqlBrowse(client, sourceId, kind, page);
@@ -145,13 +148,14 @@ export async function sourceLatest(
 const sourceSearchCache = new Map<string, { at: number; task: Promise<SuwayomiPage> }>();
 subscribeSuwayomiSourcesChanged(() => sourceSearchCache.clear());
 
-export function sourceSearch(
+export async function sourceSearch(
   config: ServerConfig,
   sourceId: string,
   query: string,
   page: number,
 ): Promise<SuwayomiPage> {
   const client = configClient(config);
+  if (await suwayomiSourceHidden(client, sourceId)) return { manga: [], hasNextPage: false };
   const key = JSON.stringify([
     client.server.base,
     client.server.authHeader ?? "",

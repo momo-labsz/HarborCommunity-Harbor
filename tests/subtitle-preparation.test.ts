@@ -8,7 +8,9 @@ import { strToU8, zipSync } from "fflate";
 import {
   extractSafeSubtitleEntries,
   prepareRankedSubtitleCandidates,
+  prepareSubtitle,
   prepareSubtitleBytes,
+  subtitleFailureDetail,
   SubtitlePreparationError,
   type PreparedSubtitle,
 } from "../src/lib/subtitles/prepare.ts";
@@ -349,4 +351,62 @@ test("native prepared subtitle files use private per-file storage and startup re
   assert.match(prepareSource, /createNew:\s*true,\s*mode:\s*0o600/);
   assert.match(prepareSource, /fs\.remove\(privateDir,\s*\{\s*recursive:\s*true\s*\}\)/);
   assert.match(pruneSource, /sweep_prepared_subtitles\(&dir\)/);
+});
+
+const at = (sec: number) =>
+  `${String(Math.floor(sec / 3600)).padStart(2, "0")}:${String(Math.floor(sec / 60) % 60).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")},000`;
+const srtOf = (cues: [number, number][]) =>
+  cues.map(([a, b], i) => `${i + 1}\n${at(a)} --> ${at(b)}\nLine ${i + 1}\n`).join("\n");
+const goodCues = Array.from({ length: 100 }, (_, i): [number, number] => [i * 5, i * 5 + 2]);
+const prepareText = (text: string) =>
+  prepareSubtitleBytes(
+    "https://subs.example/file",
+    new TextEncoder().encode(text),
+    {},
+    {
+      createPlayable: playable,
+    },
+  );
+
+test("a few odd lines do not reject an otherwise good subtitle", async () => {
+  const text = srtOf([...goodCues, [510, 510], [520, 519], [600, 1080]]);
+  const prepared = await prepareText(text);
+  assert.equal(prepared.cues.length, 100);
+  assert.equal(prepared.text, text);
+});
+
+test("mostly broken files and hours-long notices are still rejected", async () => {
+  const broken = goodCues.map(([a, b], i): [number, number] => (i % 5 ? [a, b] : [a, a]));
+  for (const cues of [broken, [...goodCues, [510, 14_400] as [number, number]]]) {
+    await assert.rejects(prepareText(srtOf(cues)), (e: unknown) => reasonOf(e) === "invalid-cues");
+  }
+});
+
+test("a failed download keeps its cause for the player log without the address", async () => {
+  const error = await prepareSubtitle(
+    { url: "https://subs.example/secret-token/file" },
+    {
+      fetchBytes: async () => {
+        throw "send: error sending request for url (https://subs.example/secret-token/file)";
+      },
+    },
+  ).catch((e: unknown) => e);
+  const detail = subtitleFailureDetail(error);
+  assert.match(detail, /^network-error: .*send: error sending request for url \(\[url\]\)/);
+  assert.doesNotMatch(detail, /secret-token/);
+});
+
+test("a folder that cannot be created keeps the system's reason in the player log", async () => {
+  const error = await prepareSubtitle(
+    { url: "https://subs.example/file" },
+    {
+      fetchBytes: async () => new Response(srtOf(goodCues)),
+      createPlayable: async () => {
+        throw "failed to create directory at path: /tmp/harbor-subs/prepared/x with error: Permission denied (os error 13)";
+      },
+    },
+  ).catch((e: unknown) => e);
+  const detail = subtitleFailureDetail(error);
+  assert.match(detail, /because of: Permission denied \(os error 13\)$/);
+  assert.doesNotMatch(detail, /path:|harbor-subs/);
 });

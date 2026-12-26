@@ -67,6 +67,8 @@ impl Default for HealthCell {
 
 #[async_trait]
 pub trait MusicConnector: Send + Sync {
+    #[cfg(all(target_os = "android", feature = "phone"))]
+    async fn restore_phone_session(&self, _app: &tauri::AppHandle) {}
     fn id(&self) -> &str;
     fn name(&self) -> &str;
 

@@ -1,4 +1,5 @@
 import { addonOnlyMetadata } from "@/lib/metadata-policy";
+import { recentFailures } from "@/lib/recent-failures";
 import { safeFetch } from "@/lib/safe-fetch";
 import type { TmdbDetail } from "../tmdb/tmdb-details";
 
@@ -197,9 +198,11 @@ export async function imdbapiDetails(
   if (!title) return null;
 
   let targetId = metaId;
+  let whole = true;
 
   if (season !== undefined && episode !== undefined && title.type !== "movie") {
     const eps = await fetchJson<{ episodes: ImdbEpisodeEntry[] }>(`${BASE}/${metaId}/episodes`);
+    if (!eps) whole = false;
     const match = eps?.episodes?.find(
       (e) => Number(e.season) === season && e.episodeNumber === episode,
     );
@@ -209,20 +212,23 @@ export async function imdbapiDetails(
   const creditsResp = await fetchJson<{ credits: ImdbCreditsEntry[] }>(
     `${BASE}/${targetId}/credits`,
   );
+  if (!creditsResp) whole = false;
   const cast = creditsResp ? creditsToCast(creditsResp.credits) : [];
 
   let detail = title;
   if (targetId !== metaId) {
     const epTitle = await fetchJson<ImdbTitleResponse>(`${BASE}/${targetId}`);
     if (epTitle) detail = epTitle;
+    else whole = false;
   }
 
   const result = toTmdbDetail(detail, cast);
-  cache.set(cacheKey, result);
+  if (whole) cache.set(cacheKey, result);
   return result;
 }
 
 const originalLanguageCache = new Map<string, Promise<string>>();
+const originalLanguageFailures = recentFailures();
 
 /**
  * The title's original language when IMDb is unambiguous about it: exactly one
@@ -234,9 +240,14 @@ export function imdbapiOriginalLanguage(metaId: string): Promise<string> {
   if (cachedDetail) return Promise.resolve(cachedDetail.originalLanguage);
   const cached = originalLanguageCache.get(metaId);
   if (cached) return cached;
-  const pending = fetchJson<ImdbTitleResponse>(`${BASE}/${metaId}`)
-    .then((title) => soleSpokenLanguage(title))
-    .catch(() => "");
+  if (originalLanguageFailures.has(metaId)) return Promise.resolve("");
+  const pending = fetchJson<ImdbTitleResponse>(`${BASE}/${metaId}`).then((title) => {
+    if (!title) {
+      originalLanguageFailures.add(metaId);
+      originalLanguageCache.delete(metaId);
+    }
+    return soleSpokenLanguage(title);
+  });
   if (originalLanguageCache.size >= 500) {
     const oldest = originalLanguageCache.keys().next();
     if (!oldest.done) originalLanguageCache.delete(oldest.value);

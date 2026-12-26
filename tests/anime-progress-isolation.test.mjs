@@ -46,6 +46,7 @@ function harness() {
     "@/lib/manual-watched": {
       manualWatchedState,
       createManualWatchedReader: () => manualWatchedState,
+      lastUnwatchedAt: () => 0,
     },
     "@/lib/publicmetadb/watched-order": watchedOrder,
     "@/lib/resume": {
@@ -342,7 +343,7 @@ test("production bulk watched and unwatch keep the primary IMDb storage coordina
       react: { useMemo: (fn) => fn() },
       "@/lib/manual-watched": h,
       "@/lib/nuvio/nuvio-client": {
-        isNuvioSignedIn: () => false,
+        getNuvioAccountId: () => null,
         isNuvioProviderActive: () => false,
       },
       "@/lib/nuvio/nuvio-sync": {
@@ -356,6 +357,7 @@ test("production bulk watched and unwatch keep the primary IMDb storage coordina
       "@/lib/anilist/sync": {},
       "@/lib/mal/sync": {},
       "@/lib/simkl/anime-marks": { pushSimklAnimeMarks: async () => {} },
+      "@/lib/stremio-episode-watched": { syncSeriesWatchedToStremio: async () => true },
       "@/lib/settings": { useSettings: () => ({ settings: {} }) },
       "../helpers": { airedOnly },
       "./anime-season-key": { animeSeasonKey },

@@ -4,6 +4,21 @@ export const REMOTE_PROTO = 1;
 export const REMOTE_WS_PATH = "/api/remote";
 export const WEB_PORT = 11471;
 
+export type RemoteStream = {
+  addon?: string;
+  release?: string;
+  infoHash?: string;
+  fileIdx?: number;
+  size?: number;
+};
+
+export type RemotePlayback = {
+  resume?: boolean;
+  stream?: RemoteStream;
+  /** Where the sender chose to start, when it named a point itself. */
+  positionMs?: number;
+};
+
 export type RemoteEpisodeRef = {
   season: number;
   episode: number;
@@ -297,6 +312,8 @@ export type RemoteCommand =
       season?: number;
       episode?: number;
       resume?: boolean;
+      stream?: RemoteStream;
+      positionMs?: number;
     }
   | {
       action: "libraryAction";
@@ -349,10 +366,16 @@ export type RemoteServerMessage =
   | { t: "hello"; proto: number; server: "harbor-remote"; trust?: string }
   | { t: "ack"; id: string; ok: boolean; code?: string }
   | { t: "pong"; at: number }
-  | { t: "error"; message: string; code?: "unauthorized" | "remote-update-required" };
+  | {
+      t: "error";
+      message: string;
+      code?: "unauthorized" | "remote-update-required";
+      /** A change of the library: which services took it and which did not. */
+      library?: { updated: string[]; left: string[] };
+    };
 
 export type RemoteClientMessage =
-  | { t: "cmd"; command: RemoteCommand }
+  | { t: "cmd"; command: RemoteCommand; id?: string }
   | { t: "hello"; client: "harbor-remote"; proto: number; mangaScope?: 1 };
 
 export function idleSnapshot(partial?: Partial<RemoteSnapshot>): RemoteSnapshot {

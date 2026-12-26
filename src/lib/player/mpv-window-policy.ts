@@ -1,9 +1,6 @@
 import type { Settings } from "@/lib/settings";
 
-type WindowSettings = Pick<
-  Settings,
-  "playerMpvEmbed" | "playerHdrToSdr" | "playerHdrOpaqueWindow"
-> &
+type WindowSettings = Pick<Settings, "playerMpvEmbed" | "playerHdrToSdr"> &
   Partial<Pick<Settings, "playerLinuxEmbeddedHdr">>;
 
 /** The optional experimental backend is only routed when explicitly selected
@@ -11,7 +8,6 @@ type WindowSettings = Pick<
 export function mpvWindowPolicy(
   settings: WindowSettings,
   linux: boolean,
-  windows: boolean,
   linuxEmbeddedHdrAvailable = false,
 ) {
   const linuxHdrEmbedded =
@@ -20,11 +16,9 @@ export function mpvWindowPolicy(
     settings.playerLinuxEmbeddedHdr === true &&
     linuxEmbeddedHdrAvailable;
   const linuxHdrWindow = linux && !settings.playerHdrToSdr && !linuxHdrEmbedded;
-  const hdrWindow = linuxHdrWindow || (windows && settings.playerHdrOpaqueWindow);
   return {
     linuxHdrWindow,
     linuxHdrEmbedded,
-    hdrWindow,
-    embed: linuxHdrEmbedded || (settings.playerMpvEmbed && !hdrWindow),
+    embed: linuxHdrEmbedded || (settings.playerMpvEmbed && !linuxHdrWindow),
   };
 }

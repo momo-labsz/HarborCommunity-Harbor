@@ -366,15 +366,16 @@ function harness(
       },
       "./beta-return": betaReturn,
       "./handoff": handoff,
-      "@/lib/backup": { buildBackup: async () => ({ format: "harbor-backup", data: {} }) },
+      "@/lib/backup": { buildSafetyCopy: async () => '{"format":"harbor-backup"}' },
       "@tauri-apps/api/app": {
         async getVersion() {
           return options.version ?? "0.9.121";
         },
       },
       "@tauri-apps/api/core": {
-        async invoke(command: string) {
+        async invoke(command: string, args?: { content: string }) {
           if (command === "handoff_save_backup") {
+            assert.equal(args?.content, '{"format":"harbor-backup"}');
             calls.backup++;
             if (config.backupFailure) throw new Error("Backup failed");
           }
@@ -1003,19 +1004,33 @@ test("backups neither enroll another device nor erase this device's channel or s
       "@/lib/download-text": empty,
       "@/lib/profile-sync/backup-payload": { buildSyncBackup: () => ({}) },
       "@/lib/theme-storage": empty,
+      "@/lib/custom-themes": { backupCustomThemes: async () => "[]" },
+      "@/lib/font-storage": { loadAllFontData: async () => ({}) },
       "@/lib/profiles": { readAllProfilesIdentity: () => [] },
       "@/lib/active-profile-id": { activeProfileId: () => "local" },
       "@/lib/secret-store": {
         getAllSecrets: () => ({}),
         isSecretKey: () => false,
+        isMusicSignInKey: () => false,
+        readMusicSignIns: async () => ({}),
+        restoreMusicSignIns: async () => {},
         flushSecrets: async () => {},
       },
       "@/lib/storage-recovery": h.recovery,
-      "@/lib/durable-store": { flushDurableStore: async () => {} },
+      "@/lib/durable-store": {
+        flushDurableStore: async () => "saved",
+        durableSnapshot: () => ({}),
+        owedDurableKeys: () => [][Symbol.iterator](),
+        durableRemoveItem: (key: string) => h.localStorage.removeItem(key),
+      },
       "@/lib/settings/backup-restore": {
         isSettingsBackupBlob: () => false,
+        settingsCodeHere: () => ({}),
+        isSettingsKey: () => false,
+        posterServicesHere: () => ({}),
         restoreSettingsBackup: async () => {},
       },
+      "@/lib/theme-js-consent": { THEME_JS_CONSENT_KEY: "harbor.theme-js-consent.v1" },
       "@/lib/settings/secret-fields": { isSettingsSecretsKey: () => false },
       "@/lib/iptv/url-credentials": { URL_SECRET_PLACEHOLDER: "***", hasUrlSecrets: () => false },
       "@/lib/local-library": {
@@ -1080,12 +1095,39 @@ test("a newest release without latest.json reads as up to date", async () => {
   assert.equal(h.updater.useUpdate().error, null);
 });
 
+test("a newest release without a build for this platform reads as up to date", async () => {
+  for (const [platform, targets] of [
+    ["darwin-x86_64", '["darwin-x86_64-app", "darwin-x86_64"]'],
+    ["darwin-x86_64", '["darwin-x86_64"]'],
+    ["linux-x86_64", '["linux-x86_64-appimage", "linux-x86_64"]'],
+  ]) {
+    const h = harness({ platform, managed: false });
+    h.config.checkRejection = `None of the fallback platforms \`${targets}\` were found in the response \`platforms\` object`;
+    await h.updater.checkForUpdate(true);
+    assert.equal(h.updater.useUpdate().status, "uptodate", targets);
+    assert.equal(h.updater.useUpdate().error, null, targets);
+  }
+});
+
 test("a network failure during the latest.json check still reports an error", async () => {
   const h = harness();
   h.config.checkRejection =
     "error sending request for url (https://github.com/HarborCommunity/Harbor/releases/latest/download/latest.json)";
   await h.updater.checkForUpdate(true);
   assert.equal(h.updater.useUpdate().status, "error");
+});
+
+test("other errors that mention platforms are still reported", async () => {
+  for (const message of [
+    "missing field `platforms` at line 1 column 42",
+    "the platform `darwin-x86_64` was not found in the response `platforms` object",
+    'update failed: None of the fallback platforms `["darwin-x86_64"]` were found in the response `platforms` object',
+  ]) {
+    const h = harness({ platform: "darwin-x86_64" });
+    h.config.checkRejection = message;
+    await h.updater.checkForUpdate(true);
+    assert.equal(h.updater.useUpdate().status, "error", message);
+  }
 });
 
 test("managed Windows installs stage the signed Shipyard installer from latest.json", async () => {

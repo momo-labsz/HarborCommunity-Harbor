@@ -47,7 +47,7 @@ function edits(stored: HomeRowCustomization, leadRows = december) {
   });
   // The rows as Home lists them: in the order it shows, the seasonal row leading.
   const rows = applyHomeRowCustomization(homeRows, leadWithUnplacedRows(stored, leadRows), true);
-  const handlers = hook.render({ leadRows, rows });
+  const handlers = hook.render({ leadRows, rows, streamingSpot: "above" });
   return { handlers, saves, shown: rows.map((r) => r.key) };
 }
 

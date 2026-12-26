@@ -57,6 +57,7 @@ function load(): Result {
         },
       };
     if (id === "@/lib/active-profile-id") return { activeProfileId: () => "default" };
+    if (id === "@/lib/in-turn") return { takingTurns: () => (job: () => unknown) => job() };
     if (id === "./session")
       return {
         getSession: () => ({ userId }),

@@ -1,6 +1,7 @@
 import { ArrowUpRight, Trophy, X } from "lucide-react";
+import { chosen } from "@/lib/chosen";
 import { Search } from "@/components/icons/search-icon";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { BackToTop } from "@/components/back-to-top";
 import {
   animeAwardId,
@@ -11,7 +12,7 @@ import {
 import { safeFetch } from "@/lib/safe-fetch";
 import { resolveAwardIcon, useAwardPacks } from "@/lib/award-icons";
 import { useSettings } from "@/lib/settings";
-import { useView } from "@/lib/view";
+import { useScrollMemory, useView } from "@/lib/view";
 import { useT } from "@/lib/i18n";
 
 const SOURCE_TINTS: Record<AwardSourceId, string> = {
@@ -29,11 +30,7 @@ export function AnimeAwardView({ sourceId }: { sourceId: AwardSourceId }) {
   const [year, setYear] = useState<number | null>(null);
   const [query, setQuery] = useState("");
 
-  useEffect(() => {
-    scrollRef.current?.scrollTo({ top: 0, behavior: "auto" });
-    setYear(null);
-    setQuery("");
-  }, [sourceId]);
+  useScrollMemory(`anime-award:${sourceId}`, scrollRef);
 
   const tint = SOURCE_TINTS[sourceId] ?? "#E8AA6C";
   const totalWins = data.categories.reduce((n, c) => n + c.winners.length, 0);
@@ -255,6 +252,7 @@ function YearChip({
         background: active ? tint : "transparent",
         border: active ? `1px solid ${tint}` : "1px solid var(--color-edge-soft)",
       }}
+      {...chosen(active)}
     >
       {children}
     </button>

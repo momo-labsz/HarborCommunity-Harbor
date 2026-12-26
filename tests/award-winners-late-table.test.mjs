@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
+import { recentFailures } from "../src/lib/recent-failures.ts";
 
 function load(path, mocks = {}, globals = {}) {
   const source = readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -44,6 +45,7 @@ function winnersFeed() {
     {
       "@/lib/awards-history": awards,
       "@/lib/config/endpoints": { HARBOR_API_BASE: "https://hosted.invalid" },
+      "@/lib/recent-failures": { recentFailures },
       "@/lib/providers/tmdb": {
         tmdbSearchMovie: async (_key, title) => {
           lookups.push(title);
@@ -91,4 +93,17 @@ test("a list saved by an earlier session is shown without waiting for the table"
   feed.stored.set("harbor.discover.awards.v1", JSON.stringify([{ id: "tt1", name: "Saved" }]));
   assert.deepEqual(await feed.open(), ["Saved"]);
   assert.deepEqual(feed.lookups, []);
+});
+
+test("warming the same bundled table preserves the award index and subscribers", () => {
+  const awards = load("src/lib/awards-history.ts");
+  let changes = 0;
+  awards.subscribeBundledAwards(() => changes++);
+  awards.setBundledAwards(TABLE);
+  const first = awards.bundledAwardsForTitle("Parasite");
+  awards.setBundledAwards(TABLE, true);
+  assert.equal(changes, 1);
+  assert.equal(awards.bundledAwardsForTitle("Parasite"), first);
+  awards.setBundledAwards({ ...TABLE });
+  assert.equal(changes, 2);
 });

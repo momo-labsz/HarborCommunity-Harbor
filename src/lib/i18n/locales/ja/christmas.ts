@@ -1,5 +1,5 @@
 const christmas: Record<string, string> = {
-  "christmas.festival.title": "真夜中のクリスマス",
+  "christmas.festival.title": "真夜中の\u200bクリスマス",
   "christmas.festival.books": "クリスマスの本",
   "christmas.festival.manga": "冬の漫画",
   "christmas.festival.plan": "クリスマスの夜を計画",
@@ -48,6 +48,10 @@ const christmas: Record<string, string> = {
   "christmas.advent.locked": "{date}に開きます",
   "christmas.advent.today": "今日",
   "christmas.advent.door": "{day}番目の扉：{name}",
+  "christmas.advent.behind": "今日の扉の中",
+  "Merry Christmas": "メリー\u200bクリスマス",
+  "{count} day to Christmas": "クリスマスまであと{count}日",
+  "{count} days to Christmas": "クリスマスまであと{count}日",
   "christmas.music.title": "クリスマス音楽",
   "christmas.music.subtitle": "この季節のための3つのプレイリスト。",
   "christmas.playlist.eyebrow": "クリスマスのプレイリスト",

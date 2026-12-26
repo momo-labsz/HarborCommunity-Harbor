@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   getPlaybackPosition,
   requestPlaybackCompletion,
-  usePlaybackPosition,
+  usePlaybackSample,
 } from "@/lib/player/playback-clock";
 import { SkipPill } from "@/components/player/skip-pill";
 import { BpSkipPill } from "@/views/big-picture/player/bp-skip-pill";
@@ -69,9 +69,13 @@ export function SkipPillContainer({
   onCancelAutoNext: () => void;
 }) {
   const { settings } = useSettings();
-  const positionSec = usePlaybackPosition();
-  const realActiveSkip = activeSegment(skipSegments, positionSec);
   const leadSec = nextEpisodeLead(settings.nextEpisodeLeadSec, durationSec);
+  const watchEnd = (hasNextEpisode || hasNextEpDisplay) && durationSec > 0 && leadSec > 0;
+  const tick = usePlaybackSample(skipSegments.length > 0 || watchEnd, (pos) =>
+    (watchEnd && durationSec - pos <= leadSec) || activeSegment(skipSegments, pos) ? pos : null,
+  );
+  const positionSec = tick ?? getPlaybackPosition();
+  const realActiveSkip = activeSegment(skipSegments, positionSec);
   // Credits that stop well before the file does are not the end of the episode:
   // jumping to the next one would skip whatever follows (a preview, an epilogue
   // scene). Only an outro that runs into the end may offer the next episode.

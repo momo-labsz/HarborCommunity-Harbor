@@ -49,7 +49,9 @@ async function fixture(markup: string) {
   dom.window.setInterval = ((fn: () => void) => scans.push(fn)) as typeof dom.window.setInterval;
   dom.window.clearInterval = (() => {}) as typeof dom.window.clearInterval;
 
+  let notify = () => {};
   const state = {
+    themeCode: { js: "run()" } as { js?: string; html?: string; css?: string },
     settings: { theme: { preset: "user:one" }, customHtml: "", harborAvatar: null },
     preview: null as { layout: string } | null,
   };
@@ -60,6 +62,7 @@ async function fixture(markup: string) {
     "react/jsx-runtime": jsxRuntime,
     "@/chrome/account-menu/account-menu-floating": { AccountMenuFloating: nothing },
     "@/chrome/sidebar/status-control": { StatusPicker: nothing },
+    "@/components/anchored-menu": { AnchoredMenu: nothing },
     "@/components/notification-center/notification-center": { NotificationCenter: nothing },
     "@/lib/auth": { useAuth: () => ({ user: null }) },
     "@/lib/profiles": { useActiveKid: () => null, useProfiles: () => ({ activeProfile: null }) },
@@ -73,7 +76,17 @@ async function fixture(markup: string) {
       subscribeStatus: () => () => {},
     },
     "@/lib/social/unread-bridge": { getUnreadCount: () => 0, subscribeUnread: () => () => {} },
-    "@/lib/theme": { activeLayout: () => "custom" },
+    "@/lib/platform": { isWebOsTv: () => true, isTvBuild: () => true },
+    "@/lib/custom-themes": {
+      subscribeCustomThemes: (fn: () => void) => {
+        notify = fn;
+        return () => {};
+      },
+    },
+    "@/lib/theme": {
+      activeLayout: () => "custom",
+      getThemeById: () => (state.settings.theme.preset === "builtin" ? {} : state.themeCode),
+    },
     "@/lib/theme-markup-calls": { runBlockedHarborCall: () => false },
     "@/chrome/use-big-picture-entry": { useBigPictureEntry: () => ({ offer: true }) },
     "@/lib/theme-preview": { useThemePreview: () => state.preview },
@@ -91,6 +104,12 @@ async function fixture(markup: string) {
     change: (edit: () => void) =>
       React.act(async () => {
         edit();
+      }),
+    scanCount: () => scans.length,
+    updateTheme: (theme: typeof state.themeCode) =>
+      React.act(() => {
+        state.themeCode = theme;
+        notify();
       }),
     flagged: () => document.documentElement.hasAttribute(FLAG),
     scan: () => React.act(() => scans.forEach((run) => run())),
@@ -205,6 +224,35 @@ test("the flag follows the draft in the Theme Studio at once", async () => {
     f.state.preview = null;
     await f.render();
     assert.equal(f.flagged(), false, "the Studio is closed without saving");
+  } finally {
+    await f.close();
+  }
+});
+
+test("webOS only polls for dynamic theme slots when custom markup can run", async () => {
+  const f = await fixture("");
+  try {
+    const start = f.scanCount();
+    f.state.settings.theme.preset = "builtin";
+    await f.render();
+    assert.equal(f.scanCount(), start);
+    f.state.preview = { layout: "custom" };
+    await f.render();
+    assert.equal(f.scanCount(), start + 1);
+  } finally {
+    await f.close();
+  }
+});
+
+test("webOS resumes slot polling when an installed palette gains markup under the same ID", async () => {
+  const f = await fixture("");
+  try {
+    const start = f.scanCount();
+    assert.ok(start);
+    await f.updateTheme({ css: ":root { --color-accent: green }" });
+    assert.equal(f.scanCount(), start);
+    await f.updateTheme({ html: SLOT });
+    assert.equal(f.scanCount(), start + 1);
   } finally {
     await f.close();
   }

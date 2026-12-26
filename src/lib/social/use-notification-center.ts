@@ -6,6 +6,7 @@ import { dismissNotifs, isDismissed, subscribeDismissed } from "./dismissed-noti
 import { setUnreadCount } from "./unread-bridge";
 import { useProfiles } from "@/lib/profiles";
 import { useT } from "@/lib/i18n";
+import { markNewEpisodesSeen, useNewEpisodeNotices } from "@/lib/new-episode-notices";
 import { useSourceAlerts } from "@/hooks/use-source-alerts";
 import { markSourceAlertsRead } from "@/lib/games/source-alerts";
 import {
@@ -21,6 +22,7 @@ export function useNotificationCenter() {
     profile = activeId ?? "default",
     t = useT();
   const alerts = useSourceAlerts(profile);
+  const episodeNotices = useNewEpisodeNotices();
   const author = useSyncExternalStore(subscribeAuthor, currentAuthor, currentAuthor);
   const authed = !!author;
   const preferences = useBellPreferences();
@@ -96,6 +98,7 @@ export function useNotificationCenter() {
     } catch {
       /* Keep unread local notices if storage cannot commit. */
     }
+    markNewEpisodesSeen();
     if (!unread) return;
     setItems((prev) => prev.map((n) => ({ ...n, read: true })));
     setUnread(0);
@@ -123,9 +126,13 @@ export function useNotificationCenter() {
   const dismiss = useCallback((id: string) => dismissNotifs([id]), []);
 
   const clearAll = useCallback(async () => {
-    dismissNotifs([...items.map((n) => n.id), ...alerts.notices.map((notice) => notice.id)]);
+    dismissNotifs([
+      ...items.map((n) => n.id),
+      ...alerts.notices.map((notice) => notice.id),
+      ...episodeNotices.map((notice) => notice.id),
+    ]);
     await markRead();
-  }, [items, alerts.notices, markRead]);
+  }, [items, alerts.notices, episodeNotices, markRead]);
 
   const localItems: CenterNotif[] = alerts.notices.map((notice) => ({
     id: notice.id,
@@ -141,7 +148,18 @@ export function useNotificationCenter() {
     read: notice.read,
     data: { profile, game: notice.game },
   }));
-  const visibleItems = [...items, ...localItems]
+  const episodeItems: CenterNotif[] = episodeNotices.map(({ id, episode, read }) => ({
+    id,
+    source: "library",
+    kind: "new-episode",
+    title: episode.seriesName,
+    body: [`S${episode.season} E${episode.episode}`, episode.title].filter(Boolean).join(" · "),
+    cover: episode.poster ?? episode.still ?? undefined,
+    createdAt: episode.released,
+    read,
+    data: { episode },
+  }));
+  const visibleItems = [...items, ...localItems, ...episodeItems]
     .filter(
       (n) =>
         !isDismissed(n.id) &&
@@ -159,7 +177,7 @@ export function useNotificationCenter() {
     authed,
     accountId: author?.id,
     profile,
-    hasLocal: alerts.watches.length > 0 || alerts.notices.length > 0,
+    hasLocal: alerts.watches.length > 0 || alerts.notices.length > 0 || episodeNotices.length > 0,
     items: visibleItems,
     pending: visiblePending,
     unread: unreadCount,

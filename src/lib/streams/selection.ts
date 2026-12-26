@@ -240,3 +240,32 @@ export function selectionContextForMetaType(
   if (!mediaKind) return undefined;
   return selectionContextFor(stream, episode, { ...opts, mediaKind });
 }
+
+/**
+ * A restored torrent may replay the saved exact-file intent, but only against
+ * the torrent that issued it: another row's hash keeps its own context. The
+ * file scope then fails closed when the provider no longer lists that file.
+ */
+export function selectionForRestoredStream(
+  saved: SelectionContext | undefined,
+  stream: ParsedStream | ScoredStream,
+  fallback: SelectionContext | undefined,
+  episode?: EpisodeHint,
+): SelectionContext | undefined {
+  const savedHash = saved?.file?.infoHash?.trim().toLowerCase();
+  const streamHash = stream.infoHash?.trim().toLowerCase();
+  if (!saved || !savedHash || !streamHash || savedHash !== streamHash) return fallback;
+  // A season pack has one hash for every episode: the saved selection must
+  // also cover the episode being opened.
+  const expected = saved.expected;
+  if (expected && episode && episode.season != null && episode.episode != null) {
+    const last = expected.episodeEnd ?? expected.episode;
+    if (
+      expected.season !== episode.season ||
+      episode.episode < expected.episode ||
+      episode.episode > last
+    )
+      return fallback;
+  }
+  return saved;
+}

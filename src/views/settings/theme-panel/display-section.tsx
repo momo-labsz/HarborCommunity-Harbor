@@ -5,6 +5,7 @@ import { GamesIcon } from "@/components/icons/games-icon";
 import harborCursorIcon from "@/assets/harbor-cursor.svg";
 import {
   Droplet,
+  Clock,
   Hourglass,
   Image,
   Library,
@@ -71,9 +72,9 @@ export function AmbienceSection() {
           />
           <SettingRow
             label={t("Screensaver style")}
-            desc={t(
+            desc={`${t(
               "Default drifts through backdrops from what's trending. Boat plays a hand drawn illustration. Custom plays your own videos, GIFs, or images.",
-            )}
+            )} ${t("Black screen keeps the display dark while Harbor is idle.")}`}
             icon={<Sailboat size={18} strokeWidth={2} />}
           >
             <div className="flex items-center gap-2">
@@ -87,6 +88,7 @@ export function AmbienceSection() {
                   { value: "catBoat", label: t("Boat") },
                   { value: "halloween", label: t("Halloween") },
                   { value: "custom", label: t("Custom") },
+                  { value: "dark", label: t("Black screen") },
                 ]}
               />
               <button type="button" className={ROW_ACTION} onClick={previewScreensaver}>
@@ -97,6 +99,23 @@ export function AmbienceSection() {
           {settings.screensaverStyle === "custom" && (
             <Nested>
               <ScreensaverMediaManager />
+              <ToggleRow
+                label={t("Show clock")}
+                value={settings.screensaverCustomClock}
+                onChange={(v) => update({ screensaverCustomClock: v })}
+                leading={<Clock size={18} strokeWidth={2} />}
+              />
+            </Nested>
+          )}
+          {settings.screensaverStyle === "dark" && (
+            <Nested>
+              <ToggleRow
+                label={t("Show clock")}
+                sub={t("Show the time while the dark screensaver is active.")}
+                value={settings.screensaverDarkClock}
+                onChange={(v) => update({ screensaverDarkClock: v })}
+                leading={<Clock size={18} strokeWidth={2} />}
+              />
             </Nested>
           )}
           {settings.screensaver && (

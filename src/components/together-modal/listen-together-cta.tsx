@@ -70,7 +70,7 @@ export function ListenTogetherCta({
               </span>
             </>
           ) : (
-            <span className="truncate text-[10.5px] text-ink-subtle">
+            <span className="text-[10.5px] text-ink-subtle">
               {t("Same relay, separate room from your watch party")}
             </span>
           )}

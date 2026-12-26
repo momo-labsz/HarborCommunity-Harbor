@@ -79,6 +79,7 @@ async function fixture(title, friends = []) {
     "@/lib/settings": {
       useSettings: () => ({ settings: { hoverPreviewEnabled: true, cardHoverStyle: "spotlight" } }),
     },
+    "@/lib/smart-play": { smartPlayEpisode: () => undefined },
     "@/lib/view": {
       useView: () => ({
         openMeta: (meta) => opened.push(meta),

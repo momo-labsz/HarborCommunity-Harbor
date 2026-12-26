@@ -10,6 +10,7 @@ import { queueInsertAfterManualBlock, markManuallyQueued } from "../src/lib/musi
 import { youtubeRestrictionDelay } from "../src/lib/music/youtube-restriction";
 import { sameMusicTrack } from "../src/lib/music/track-identity";
 import type { MusicTrack } from "../src/lib/music/types";
+import { oneLibrary } from "./helpers/one-library.ts";
 
 const spotify: MusicTrack = {
   id: "spotify:track:one",
@@ -50,6 +51,8 @@ function fixture(
     export const failLater=(message)=>handlePlaybackEvent({event:"player-failure",reason:message,trackId:state.current?.id,connectorId:state.current?.connectorId});
     export const eofError=()=>handlePlaybackEvent({event:"end-file",reason:"error"});
     export const loaded=()=>handlePlaybackEvent({event:"file-loaded"});
+    export const endLive=()=>handlePlaybackEvent({event:"end-file",reason:"eof"});
+    export const duration=(data)=>handlePlaybackEvent({event:"property-change",name:"duration",data});
     let pendingRecommendationEnd=null;`;
   const output = ts.transpileModule(
     declarations + functions.map((node) => node.getText(tree)).join("\n"),
@@ -72,6 +75,7 @@ function fixture(
   };
   const attempts: MusicTrack[] = [];
   const seeks: number[] = [];
+  const commands: string[] = [];
   let lookups = 0;
   const lookupConnectors: (string | undefined)[] = [];
   const scope = {
@@ -126,7 +130,10 @@ function fixture(
         ? []
         : [{ connectorId: "soundcloud", health: "healthy", track: alternative }];
     },
+    library: null,
+    ...oneLibrary(async () => {}),
     invoke: async (command: string, args: { track: MusicTrack }) => {
+      commands.push(command);
       if (command !== "music_play_track") return;
       attempts.push(args.track);
       if (youtubeFailure && args.track.connectorId === "youtube") throw new Error(youtubeFailure);
@@ -147,6 +154,8 @@ function fixture(
     failLater?: (message: string) => void;
     eofError?: () => void;
     loaded?: () => void;
+    endLive?: () => void;
+    duration?: (seconds: number) => void;
     toggleMusicPlayback?: () => void;
   } = {};
   new Function(...Object.keys(scope), "exports", output)(...Object.values(scope), exports);
@@ -155,10 +164,13 @@ function fixture(
     failLater: exports.failLater!,
     eofError: exports.eofError!,
     loaded: exports.loaded!,
+    endLive: exports.endLive!,
+    duration: exports.duration!,
     toggle: exports.toggleMusicPlayback!,
     seeks,
     state,
     attempts,
+    commands,
     lookups: () => lookups,
     lookupConnectors,
   };
@@ -390,4 +402,35 @@ test("an end-file error during pause also defers playback recovery", async () =>
   assert.deepEqual(h.attempts, [spotify]);
   assert.equal(h.state.phase, "paused");
   assert.equal(h.lookups(), 0);
+});
+
+test("live radio stops and reconnects without looking for another recording", async () => {
+  const h = fixture();
+  const station = {
+    ...spotify,
+    id: "radio:one",
+    connectorId: "radio",
+    durationSeconds: 0,
+    durationLabel: "",
+    playbackUrl: "https://station.example/live",
+  };
+  await h.play(station);
+  h.loaded();
+  h.duration(3600);
+  assert.equal(h.state.duration, 0);
+  h.toggle();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(h.state.phase, "paused");
+  assert.ok(h.commands.includes("music_engine_stop"));
+  h.endLive();
+  assert.equal(h.state.phase, "paused");
+  h.toggle();
+  await new Promise((resolve) => setImmediate(resolve));
+  h.loaded();
+  h.endLive();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(h.state.phase, "error");
+  assert.deepEqual(h.attempts, [station, station]);
+  assert.equal(h.lookups(), 0);
+  assert.deepEqual(h.seeks, []);
 });

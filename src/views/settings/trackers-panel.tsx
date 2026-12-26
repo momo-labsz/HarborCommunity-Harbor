@@ -66,7 +66,8 @@ const TRACKERS: Array<{ id: TrackerId; name: string; logo: string; blurb: string
     id: "letterboxd",
     name: "Letterboxd",
     logo: letterboxdLogo,
-    blurb: "Brings your watchlist, diary, likes and lists in through the Stremboxd bridge.",
+    blurb:
+      "Shows Letterboxd reviews on film pages, and your friends' reviews once you add your username.",
   },
   {
     id: "publicmetadb",
@@ -105,7 +106,7 @@ export function TrackersPanel() {
     simkl: simkl.isConnected,
     anilist: anilist.isConnected,
     mal: mal.isConnected,
-    letterboxd: !!settings.letterboxd?.enabled && !!settings.letterboxd?.username,
+    letterboxd: settings.letterboxd.enabled,
     publicmetadb: publicmetadb.isConnected,
     refract: refractConnected,
   };

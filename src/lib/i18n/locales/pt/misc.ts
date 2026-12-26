@@ -863,8 +863,7 @@ const misc: Record<string, string> = {
     "Em alta, nos cinemas, o que está em cada streaming.",
   "Your Stremio library + addons sync in untouched.":
     "Sua biblioteca do Stremio + addons sincronizam sem alterações.",
-  "No telemetry, no servers, no bundled keys.":
-    "Sem telemetria, sem servidores, sem chaves embutidas.",
+  "You choose your sources. No bundled keys.": "Você escolhe suas fontes. Sem chaves embutidas.",
   "Built for Adventure!": "Feito para a aventura!",
   "Harbor curated": "Curadoria do Harbor",
   "Hero, Top 10, Trending, In Theaters, per-service rails. Your addons append underneath.":

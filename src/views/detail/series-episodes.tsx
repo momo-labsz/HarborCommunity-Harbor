@@ -1,3 +1,5 @@
+import { EpisodeWindow } from "./episode-window";
+import { sceneHomeEnabled } from "@/lib/scene/scene-page";
 import {
   HEATMAP_JUMP_EXPIRY_MS,
   scrollToHeatmapEpisode,
@@ -33,6 +35,7 @@ import {
   preferredVideoName,
   preferredVideoOverview,
 } from "@/lib/meta-resource";
+import { setShownSeason } from "@/lib/season-poster-registry";
 import { useSettings } from "@/lib/settings";
 import { effectiveOrderProvider, tvdbPanelEnabled } from "@/lib/settings/episode-order";
 import { useTrakt } from "@/lib/trakt/provider";
@@ -68,6 +71,7 @@ import { rememberRenderedEpisodeRuntimes } from "./episode-runtime-registry";
 
 export function SeriesEpisodes({
   meta,
+  pageActive,
   tvId,
   imdbId,
   seasons,
@@ -82,8 +86,10 @@ export function SeriesEpisodes({
   heatmapJump,
   seasonOverviewsBySource,
   synopsisOrder,
+  onSeasonPosters,
 }: {
   meta: Meta;
+  pageActive: boolean;
   tvId: number;
   imdbId: string | null;
   seasons: Season[];
@@ -102,9 +108,11 @@ export function SeriesEpisodes({
     { sourceName?: string; overviews: Record<number, string> }
   >;
   synopsisOrder?: string[];
+  onSeasonPosters?: (posters: Record<number, string> | undefined) => void;
 }) {
   const t = useT();
   const { settings, update } = useSettings();
+  const reserveList = settings.episodeLayout === "list" && sceneHomeEnabled();
   const metadataLanguage = tmdbLanguageIso();
   const seasonCacheKey = (season: number) => `${tvId}:${metadataLanguage}:${season}`;
   const { isConnected: traktConnected } = useTrakt();
@@ -159,6 +167,9 @@ export function SeriesEpisodes({
       getViewedSeason(meta.id, seasons) ??
       resumeDefaultSeason(meta.id, seasons, stremioWatched, resumeSeason),
   );
+  useEffect(() => {
+    setShownSeason(meta.id, active);
+  }, [meta.id, active]);
   const [episodes, setEpisodes] = useState<Episode[]>([]);
   const [loading, setLoading] = useState(true);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -647,6 +658,7 @@ export function SeriesEpisodes({
     simklWatched,
     pmdbWatched,
     mwVersion,
+    pageActive,
     settings,
   });
   const autoScrollTarget = useMemo<AutoScrollTarget>(() => {
@@ -673,7 +685,11 @@ export function SeriesEpisodes({
         : ep.episodeNumber === nextUpEp,
     );
     if (idx < 0) return null;
-    return { episode: list[idx].episodeNumber, first: idx === 0 };
+    return {
+      episode: list[idx].episodeNumber,
+      season: altActive ? list[idx].seasonNumber : undefined,
+      first: idx === 0,
+    };
   }, [
     altActive,
     visibleOrderedEps,
@@ -765,7 +781,7 @@ export function SeriesEpisodes({
     // Everything else is read from latestJumpDeps on purpose; see above.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [heatmapJump]);
-  const markSeason = useMarkSeason({ meta, active, enrichedEpisodes, simklConnected });
+  const markSeason = useMarkSeason({ meta, imdbId, active, enrichedEpisodes, simklConnected });
   const downloadEpisodes = useMemo(
     () =>
       enrichedEpisodes.map((ep) => ({
@@ -813,9 +829,14 @@ export function SeriesEpisodes({
           background={meta.background}
           activeKey={picker.activeKey}
           onSelect={selectSeason}
+          onSeasonPosters={onSeasonPosters}
         />
       )}
-      <div data-scroll-anchor="detail-episodes" className="flex items-start justify-between gap-4">
+      <div
+        data-scroll-anchor="detail-episodes"
+        data-episodes-toolbar
+        className="flex items-start justify-between gap-4"
+      >
         <h3 className="shrink-0 pt-1 text-[22px] font-medium tracking-tight text-ink">
           {t("Episodes")}
         </h3>
@@ -945,6 +966,7 @@ export function SeriesEpisodes({
                 orderActive && selectedRatingSeasons.lazy ? onRatingSeasonVisible : undefined
               }
               showSeason={showOrderedSeason}
+              pageActive={pageActive}
             />
           )}
 
@@ -1028,23 +1050,38 @@ export function SeriesEpisodes({
                 />
               ) : (
                 <div className="flex flex-col gap-1">
-                  {visibleEpisodes.map((ep) => (
-                    <EpisodeRow
-                      key={ep.id}
-                      meta={meta}
-                      ep={ep}
-                      cinemetaThumbnail={
-                        cinemetaVideos?.find(
-                          (v) => v.season === ep.seasonNumber && v.episode === ep.episodeNumber,
-                        )?.thumbnail
-                      }
-                      cinemetaVideos={cinemetaVideos}
-                      seriesImdbId={imdbId}
-                      progress={progressByEp.get(ep.episodeNumber)!}
-                      spoiler={spoilerFor(ep.episodeNumber)}
-                      onContextMenu={openWatchedMenu}
-                    />
-                  ))}
+                  {visibleEpisodes.map((ep, index) => {
+                    const renderRow = () => (
+                      <EpisodeRow
+                        eagerStill={reserveList && visibleEpisodes.length > 24}
+                        key={ep.id}
+                        meta={meta}
+                        ep={ep}
+                        cinemetaThumbnail={
+                          cinemetaVideos?.find(
+                            (v) => v.season === ep.seasonNumber && v.episode === ep.episodeNumber,
+                          )?.thumbnail
+                        }
+                        cinemetaVideos={cinemetaVideos}
+                        seriesImdbId={imdbId}
+                        progress={progressByEp.get(ep.episodeNumber)!}
+                        spoiler={spoilerFor(ep.episodeNumber)}
+                        onContextMenu={openWatchedMenu}
+                      />
+                    );
+                    if (visibleEpisodes.length <= 24 || !reserveList) return renderRow();
+                    return (
+                      <EpisodeWindow
+                        key={ep.id}
+                        episode={ep.episodeNumber}
+                        heatmapSeason={ep.seasonNumber}
+                        label={t("Episode {n}", { n: ep.episodeNumber })}
+                        initial={index < 10}
+                      >
+                        {renderRow}
+                      </EpisodeWindow>
+                    );
+                  })}
                 </div>
               )}
             </div>

@@ -219,6 +219,13 @@ async function pick(path: string) {
   discardKeptStream();
   set({ kind: "probing", path });
   try {
+    if (path.startsWith("content://")) {
+      await invoke("play", {
+        request: { action: "audio-add", value: path, select: true, title: fileName(path) },
+      });
+      setFor(started, { kind: "idle" });
+      return;
+    }
     const info = await invoke<AudioFileInfo>("external_audio_probe", { path });
     if (started !== generation) return;
     if (info.streams.length > 1) {

@@ -102,11 +102,13 @@ function loadHub() {
     "lucide-react": icons,
     "@/components/ui-icon": { UiIcon: empty },
     "@/lib/i18n": { useT: () => (text: string) => text },
+    "@/lib/section-back": { useSectionBack: () => {} },
     "@/lib/view": {
       useScrollMemory: empty,
       useView: () => ({ openMeta: unexpected, openManga: unexpected }),
     },
     "@/components/back-to-top": { BackToTop: empty },
+    "@/lib/section-back": { useSectionBack: empty },
     "@/components/poster": { posterPlate: () => "transparent" },
     "@/components/search/result-poster": { ResultPoster: empty },
     "@/components/together-modal/avatar": { Avatar: empty },

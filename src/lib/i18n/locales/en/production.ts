@@ -1,4 +1,5 @@
 const production: Record<string, string> = {
+  "1 more detail": "1 more detail",
   "Shot on": "Shot on",
   Film: "Film",
   Digital: "Digital",

@@ -15,6 +15,7 @@ import {
   type PollHandle,
   type PollResult,
 } from "./device-auth";
+import { isTraktSlowedDown } from "./client";
 import { getSession, setSession, subscribeSession } from "./session";
 import { subscribeSecretsReady } from "@/lib/secret-store";
 import { stremioIdToTraktTarget, type TraktEpisodeRef } from "./ids";
@@ -178,6 +179,7 @@ export function TraktProvider({ children }: { children: ReactNode }) {
     () =>
       armOnlineFlush({
         hasSession: () => getSession() != null,
+        isSlowedDown: isTraktSlowedDown,
         resolveTarget,
         commit: (target, metaId, progress, thresholdPct, verifiedOnly) =>
           commitWatchedEpisode(target, metaId, progress, undefined, verifiedOnly, thresholdPct),

@@ -966,7 +966,6 @@ const catalog10: Record<string, string> = {
   "Top 100 Writer": "작가 Top 100",
   "Top 100 Writers": "작가 인기 순위 100",
   "Top 100 on AniList": "AniList 인기 100선",
-  "Top 250": "Top 250",
   "Top Action": "인기 액션",
   "Top Adventure": "인기 어드벤처",
   "Top Airing on MAL": "MAL 방영작 인기 순위",

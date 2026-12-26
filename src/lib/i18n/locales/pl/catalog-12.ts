@@ -64,7 +64,6 @@ const catalog12: Record<string, string> = {
   "Show me more like this": "Pokaż więcej podobnych",
   "Show more": "Pokaż więcej",
   "Show more chapters": "Pokaż więcej rozdziałów",
-  "Show my rating on movie posters": "Pokaż moją ocenę na plakatach filmów",
   "Show off your taste": "Pochwal się swoim gustem",
   "Show off. [b]bold[/b], [color=gold]color[/color], [youtube]link[/youtube], [img]https://...[/img] and more.":
     "Pochwal się. [b]pogrubienie[/b], [color=gold]kolor[/color], [youtube]link[/youtube], [img]https://...[/img] i nie tylko.",

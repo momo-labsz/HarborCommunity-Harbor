@@ -567,6 +567,23 @@ test("ElegantFin Escape returns focus from the closed drawer to its menu button"
   harness.cleanup();
 });
 
+test("ElegantFin's open drawer keeps a remote's focus and closes with Back", () => {
+  const harness = mountElegantFin({ tryViewMyProfile: () => false });
+  const layer = () =>
+    ["data-back-layer", "data-tv-focus-scope"].map((name) => harness.sidebar.hasAttribute(name));
+  assert.deepEqual(layer(), [false, false]);
+  harness.click("#ef-profile");
+  assert.deepEqual(layer(), [true, true]);
+  harness.document.querySelector("[data-harbor-nav]")!.focus();
+  harness.key("Escape");
+  assert.deepEqual(layer(), [false, false]);
+  assert.equal(harness.document.activeElement.id, "ef-profile");
+
+  harness.click("#ef-profile");
+  harness.cleanup();
+  assert.deepEqual(layer(), [false, false]);
+});
+
 test("ElegantFin Escape preserves focus inside the pinned rail", () => {
   const harness = mountElegantFin({}, true);
   const toggle = harness.document.querySelector("[data-harbor-sidebar-toggle]")!;

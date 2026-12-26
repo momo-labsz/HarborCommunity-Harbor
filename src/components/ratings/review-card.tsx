@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ChevronDown, Heart, Loader2, MessageSquare, Star, UserCheck } from "lucide-react";
+import { Facts } from "@/components/facts";
 import { useT } from "@/lib/i18n";
 import { MutualMatchLabel } from "./mutual-match-badge";
 import { ReviewSpoiler } from "./review-spoiler";
@@ -71,34 +72,33 @@ export function ReviewCard({
             </button>
           </UserHoverCard>
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-              <UserHoverCard handle={review.handle}>
-                <button
-                  type="button"
-                  onClick={onOpenAuthor}
-                  className="min-w-0 truncate text-[13.5px] font-semibold text-ink transition-colors hover:text-accent"
-                >
-                  {review.alias}
-                </button>
-              </UserHoverCard>
-              {review.verified && <VerifiedBadge size="sm" />}
-              {isFriend && (
-                <span
-                  role="img"
-                  aria-label={t("Friend")}
-                  title={t("Friend")}
-                  className="shrink-0 text-accent"
-                >
-                  <UserCheck size={13} aria-hidden="true" />
-                </span>
-              )}
-              <span className="shrink-0 text-[11.5px] text-ink-subtle">@{review.handle}</span>
-              <MutualMatchLabel match={review.match} />
-              <span aria-hidden className="shrink-0 text-[11px] text-ink-subtle">
-                ·
-              </span>
+            <Facts gap={4}>
+              <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                <UserHoverCard handle={review.handle}>
+                  <button
+                    type="button"
+                    onClick={onOpenAuthor}
+                    className="min-w-0 truncate text-[13.5px] font-semibold text-ink transition-colors hover:text-accent"
+                  >
+                    {review.alias}
+                  </button>
+                </UserHoverCard>
+                {review.verified && <VerifiedBadge size="sm" />}
+                {isFriend && (
+                  <span
+                    role="img"
+                    aria-label={t("Friend")}
+                    title={t("Friend")}
+                    className="shrink-0 text-accent"
+                  >
+                    <UserCheck size={13} aria-hidden="true" />
+                  </span>
+                )}
+                <span className="shrink-0 text-[11.5px] text-ink-subtle">@{review.handle}</span>
+                <MutualMatchLabel match={review.match} />
+              </div>
               <span className="shrink-0 text-[11.5px] text-ink-subtle">{timeAgo(review.at)}</span>
-            </div>
+            </Facts>
             <div className="mt-1.5 flex flex-wrap items-center gap-2">
               <span className="inline-flex h-6 items-center rounded-full bg-canvas/70 px-2 text-[12px] font-bold tabular-nums text-ink ring-1 ring-inset ring-edge-soft">
                 <Star size={11} className="me-1 fill-current text-amber-400" />

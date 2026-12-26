@@ -6,6 +6,7 @@ import {
   CHRISTMAS_AFTER,
   CHRISTMAS_HOME_PICKS,
   CHRISTMAS_ROWS,
+  christmasHomeRows,
   christmasPick,
   christmasRowPage,
 } from "../src/lib/christmas.ts";
@@ -22,6 +23,17 @@ import { ensureUiLocale } from "../src/lib/i18n/load-locale.ts";
 import { setUiLanguage } from "../src/lib/i18n/store.ts";
 import { t } from "../src/lib/i18n/translate.ts";
 import type { HomeRow } from "../src/views/home/home-types.ts";
+
+test("both home layouts share a stable December row unless explicitly disabled", () => {
+  const day = new Date(2026, 11, 1);
+  const rows = christmasHomeRows(day);
+  assert.equal(rows.length, 1);
+  assert.deepEqual(rows[0].metas, CHRISTMAS_HOME_PICKS);
+  assert.equal(christmasHomeRows(day, "small"), rows);
+  assert.equal(christmasHomeRows(new Date(2026, 11, 31), "below-hero"), rows);
+  assert.deepEqual(christmasHomeRows(day, "disabled"), []);
+  assert.deepEqual(christmasHomeRows(new Date(2027, 0, 1)), []);
+});
 
 test("every Christmas row is filled with well-formed, unrepeated titles", () => {
   assert.ok(CHRISTMAS_ROWS.length >= 5);
@@ -146,6 +158,9 @@ test("a seasonal row leads a rearranged Home until the person places it", () => 
 // English is its own key for a Home row title, as for Home's other built-in rows.
 const HOME_ROW_TITLE = "Christmas Picks";
 
+// A plural form (#one, #few, #many) of a key, for the languages that need more than one.
+const PLURAL_VARIANT = /#(?:one|few|many)$/;
+
 const placeholders = (text: string) =>
   [...text.matchAll(/\{([A-Za-z0-9_]+)\}/g)].map((match) => match[1]).sort();
 
@@ -157,7 +172,20 @@ test("the Christmas and seasonal texts are translated in every language", async 
       const topic: Record<string, string> = (
         await import(`../src/lib/i18n/locales/${code}/christmas.ts`)
       ).default;
-      assert.deepEqual(Object.keys(topic).sort(), keys, code);
+      const variants = Object.keys(topic).filter((key) => PLURAL_VARIANT.test(key));
+      assert.deepEqual(
+        Object.keys(topic)
+          .filter((key) => !PLURAL_VARIANT.test(key))
+          .sort(),
+        keys,
+        code,
+      );
+      for (const variant of variants) {
+        const base = variant.replace(PLURAL_VARIANT, "");
+        assert.ok(english[base], `${code}: ${variant} has no English text`);
+        assert.ok(topic[variant].trim(), `${code}: ${variant}`);
+        assert.deepEqual(placeholders(topic[variant]), placeholders(base), `${code}: ${variant}`);
+      }
       await ensureUiLocale(code);
       setUiLanguage(code);
       for (const key of keys) {

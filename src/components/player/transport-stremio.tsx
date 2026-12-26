@@ -301,7 +301,7 @@ export function TransportStremio(p: TransportStremioProps) {
   };
 
   const renderSlot = (slot: PlayerSlot) =>
-    controlsInSlot(config, slot).map((c) => (
+    controlsInSlot(config, slot, engine === "html5" && !isLiveChannel).map((c) => (
       <RenderedStremioControl key={c.id} id={c.id} ctx={ctx} />
     ));
 

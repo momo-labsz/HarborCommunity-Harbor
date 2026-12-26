@@ -1,6 +1,7 @@
 import { magnetFromHash } from "@/lib/debrid/types";
 import type { AddResult } from "@/lib/torrent/local-engine";
 import { scheduleAbandonedTorrentRemoval, torrentEngineAdd } from "@/lib/torrent/local-engine";
+import { remoteStreamServerStrict, remoteStreamServerUrl } from "@/lib/stremio-server";
 import {
   directStreamAvailable,
   isHostedTorrentServerUrl,
@@ -121,6 +122,9 @@ export function prewarmP2pStream(
   if (typeof window === "undefined") return null;
   const key = keyOf(stream);
   if (!key || !directStreamAvailable(stream)) return null;
+  // This device's engine must not look for peers when another one was chosen. If that
+  // one fails and falling back is allowed, the play path adds the torrent itself.
+  if (remoteStreamServerUrl() || remoteStreamServerStrict()) return null;
   // A plain URL source is resolved directly; only a hosted torrent-server URL
   // still ends up on the local engine.
   if (stream.url && !isHostedTorrentServerUrl(stream.url)) return null;

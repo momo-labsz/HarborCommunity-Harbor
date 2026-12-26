@@ -1,11 +1,9 @@
-import { AlertCircle, AlertTriangle } from "../icons";
+import { AlertCircle } from "../icons";
+import { revokeThemeJsConsent } from "@/lib/theme-js-consent";
 import {
-  grantThemeJsConsent,
-  hasThemeJsConsent,
-  needsThemeJsConsent,
-  revokeThemeJsConsent,
-  subscribeThemeJsConsent,
-} from "@/lib/theme-js-consent";
+  ThemeScriptConsent,
+  ThemeScriptReview,
+} from "./custom-themes-section/theme-script-consent";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActiveBanner } from "./custom-themes-section/active-banner";
 import { ExportBlock } from "./custom-themes-section/export-block";
@@ -36,6 +34,7 @@ import { isHarborStyleName, parseHarborStyle, serializeHarborStyle } from "@/lib
 import { useSettings, type Settings } from "@/lib/settings";
 import { pushActivityHint } from "@/lib/discord/activity-hint";
 import {
+  DEFAULT_THEME,
   FEATURED_CUSTOM_THEMES,
   getThemeById,
   TEMPLATE_THEMES,
@@ -66,6 +65,7 @@ export function CustomThemesSection({
   );
   const [libraryStoreTab, setLibraryStoreTab] = useState<StoreTab | undefined>(undefined);
   const [importedNotice, setImportedNotice] = useState<string | null>(null);
+  const [pendingImport, setPendingImport] = useState<CustomTheme | null>(null);
   const browsingActivity = t("Browsing the theme library");
   const localizeImportError = (message: string): string => {
     const missingColor = /^This theme is missing a color \((.+)\)\.$/.exec(message);
@@ -166,6 +166,15 @@ export function CustomThemesSection({
     });
   };
 
+  const finishImport = (theme: CustomTheme) => {
+    if (!saveCustomTheme(theme)) {
+      setError(t("Storage is full. Clear Harbor cache storage, then try saving again."));
+      return;
+    }
+    setImportedNotice(theme.name);
+    activateTheme(theme.id, theme.navCustomization);
+  };
+
   const importFile = async (file: File) => {
     setError(null);
     try {
@@ -182,7 +191,13 @@ export function CustomThemesSection({
       if (!result.ok) {
         const foreign = importForeignTheme(text, file.name);
         if (foreign.ok && foreign.themes.length > 0) {
-          for (const t of foreign.themes) saveCustomTheme({ ...t, origin: "imported" });
+          const saved = foreign.themes.map((entry) =>
+            saveCustomTheme({ ...entry, origin: "imported" }),
+          );
+          if (saved.includes(false)) {
+            setError(t("Storage is full. Clear Harbor cache storage, then try saving again."));
+            return;
+          }
           const first = foreign.themes[0];
           setImportedNotice(
             foreign.themes.length > 1
@@ -199,9 +214,10 @@ export function CustomThemesSection({
         setError(localizeImportError(result.error));
         return;
       }
-      saveCustomTheme({ ...result.theme, origin: "imported" });
-      setImportedNotice(result.theme.name);
-      activateTheme(result.theme.id, result.theme.navCustomization);
+      const theme: CustomTheme = { ...result.theme, origin: "imported" };
+      // Keep the imported CSS and HTML out of the app until the user finishes reviewing the script.
+      if (theme.js?.trim()) setPendingImport(theme);
+      else finishImport(theme);
     } catch {
       setError(t("Could not read file"));
     }
@@ -227,13 +243,15 @@ export function CustomThemesSection({
       ? nextBackgroundImage(
           settings.theme.backgroundImage,
           getThemeById(id),
-          getThemeById("cool-grey"),
+          getThemeById(DEFAULT_THEME.preset),
         )
       : null;
     removeCustomTheme(id);
     revokeThemeJsConsent(id);
     if (wasActive) {
-      update({ theme: { ...settings.theme, preset: "cool-grey", backgroundImage: image } });
+      update({
+        theme: { ...settings.theme, preset: DEFAULT_THEME.preset, backgroundImage: image },
+      });
     }
   };
 
@@ -258,8 +276,8 @@ export function CustomThemesSection({
   if (libraryOpen) {
     return (
       <div className="flex flex-col gap-6">
-        {activeTheme && <ThemeScriptConsent theme={activeTheme as CustomTheme} />}
         <LibraryBrowser
+          notice={activeTheme && <ThemeScriptConsent theme={activeTheme as CustomTheme} />}
           entries={entries}
           activeId={activeId}
           onActivate={activate}
@@ -298,14 +316,27 @@ export function CustomThemesSection({
         importedNotice={importedNotice}
       />
 
+      {pendingImport && (
+        <ThemeScriptReview
+          theme={pendingImport}
+          onImport={finishImport}
+          onClose={() => setPendingImport(null)}
+        />
+      )}
+
       {error && (
-        <div className="flex flex-wrap items-start gap-2.5 rounded-[10px] border border-danger/40 bg-elevated px-4 py-3 text-[15.5px] leading-[22px] text-danger">
-          <AlertCircle size={18} strokeWidth={2.2} className="mt-[2px] shrink-0" />
-          <span className="max-w-[66ch] flex-1">{error}</span>
+        <div
+          role="alert"
+          className="flex flex-wrap items-center gap-2.5 rounded-md border border-danger/40 bg-elevated px-4 py-3 text-[15.5px] leading-[22px] text-danger"
+        >
+          <div className="flex min-w-0 flex-[1_1_20rem] items-start gap-2.5">
+            <AlertCircle size={18} strokeWidth={2.2} className="mt-[2px] shrink-0" />
+            <span className="[overflow-wrap:anywhere]">{error}</span>
+          </div>
           <button
             type="button"
             onClick={() => setError(null)}
-            className="-my-1 flex h-11 shrink-0 items-center rounded-[8px] px-3 text-[15.5px] font-semibold opacity-80 transition-opacity hover:opacity-100"
+            className="-my-1 ms-auto flex min-h-11 items-center rounded-[8px] px-3 text-[15.5px] font-semibold opacity-80 transition-opacity hover:opacity-100"
           >
             {t("Dismiss")}
           </button>
@@ -313,50 +344,6 @@ export function CustomThemesSection({
       )}
 
       {exportText && <ExportBlock text={exportText} onClose={() => setExportText("")} />}
-    </div>
-  );
-}
-
-function useThemeJsConsentTick(): number {
-  const [tick, setTick] = useState(0);
-  useEffect(() => subscribeThemeJsConsent(() => setTick((n) => n + 1)), []);
-  return tick;
-}
-
-function ThemeScriptConsent({ theme }: { theme: CustomTheme }) {
-  const t = useT();
-  useThemeJsConsentTick();
-  const pending = needsThemeJsConsent(theme);
-  const allowed = hasThemeJsConsent(theme);
-  if (!pending && !allowed) return null;
-  return (
-    <div className="flex flex-wrap items-start gap-2.5 rounded-[10px] bg-elevated px-4 py-3 text-[15.5px] leading-[22px]">
-      <AlertTriangle
-        size={18}
-        strokeWidth={2.2}
-        className={`mt-[2px] shrink-0 ${pending ? "text-danger" : "text-ink-muted"}`}
-      />
-      <div className="min-w-0 max-w-[66ch] flex-1">
-        <p className="font-semibold text-ink">
-          {pending ? t("This theme's script is turned off") : t("This theme's script is running")}
-        </p>
-        <p className="mt-0.5 text-ink-muted">
-          {t(
-            "Theme scripts get full access to Harbor and your files. Only run a script from a theme you trust.",
-          )}
-        </p>
-      </div>
-      <button
-        type="button"
-        onClick={() => (pending ? grantThemeJsConsent(theme) : revokeThemeJsConsent(theme.id))}
-        className={
-          pending
-            ? "harbor-press-pop flex h-11 shrink-0 items-center rounded-[8px] bg-ink px-4 text-[15.5px] font-semibold text-canvas transition-opacity hover:opacity-90"
-            : "harbor-press-pop flex h-11 shrink-0 items-center rounded-[8px] bg-ink/[0.08] px-4 text-[15.5px] font-semibold text-ink transition-colors hover:bg-ink/[0.14]"
-        }
-      >
-        {pending ? t("Run this theme's script") : t("Turn off script")}
-      </button>
     </div>
   );
 }

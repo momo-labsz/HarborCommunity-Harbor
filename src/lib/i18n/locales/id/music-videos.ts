@@ -20,5 +20,7 @@ const musicVideos: Record<string, string> = {
     "YouTube memerlukan verifikasi browser. Coba lagi nanti atau buka video di YouTube.",
   "music.videos.restricted":
     "YouTube membatasi permintaan atau memerlukan verifikasi browser. Coba lagi nanti.",
+  "music.videos.expand": "Perbesar pemutar mini",
+  "music.videos.collapse": "Perkecil pemutar mini",
 };
 export default musicVideos;

@@ -23,8 +23,10 @@ function load(file, mocks, globals = {}) {
 
 const KITSU_ID = 11459;
 const ANILIST_ID = 21450;
+const MAL_ID = 21451;
 const DOWN = Symbol("network failure");
 const HTTP_500 = Symbol("server error");
+const HTTP_404 = Symbol("not found");
 const UNREADABLE = Symbol("answer that cannot be read");
 
 const json = (body, status = 200) => ({
@@ -34,10 +36,14 @@ const json = (body, status = 200) => ({
 });
 
 function armAnswer(arm) {
+  if (typeof arm === "function") return json(arm());
   if (arm === DOWN) throw new Error("socket hang up");
   if (arm === HTTP_500) return json({}, 500);
-  // ARM answers 200 with null for an id it does not know.
-  return json(arm == null ? null : { anilist: arm });
+  if (arm === HTTP_404) return json({}, 404);
+  // ARM answers 200 with null for an id it does not know; it names the MAL id `myanimelist`.
+  return json(
+    arm == null ? null : { anidb: 1, anilist: arm, myanimelist: MAL_ID, kitsu: KITSU_ID },
+  );
 }
 
 function anizipAnswer(anizip) {
@@ -68,7 +74,7 @@ function kitsuAnswer(kitsu) {
  * modules are the real ones; only the network and storage under them are
  * replaced.
  */
-function harness({ arm = null, anizip = null, kitsu = null }) {
+function harness({ arm = null, anizip = null, kitsu = null }, clock = { now: 0 }) {
   const asked = [];
   const safeFetch = async (url) => {
     const host = new URL(url).hostname;
@@ -83,7 +89,10 @@ function harness({ arm = null, anizip = null, kitsu = null }) {
     animeDbWriteEntries: () => {},
     animeDbWriteEpisodes: () => {},
   };
-  const globals = { AbortSignal: { timeout: () => undefined } };
+  const globals = {
+    AbortSignal: { timeout: () => undefined },
+    Date: { now: () => clock.now },
+  };
   const anizipModule = load("src/lib/providers/anizip.ts", {
     "@/lib/metadata-policy": { addonOnlyMetadata: () => false },
     "@/lib/safe-fetch": { safeFetch },
@@ -102,6 +111,7 @@ function harness({ arm = null, anizip = null, kitsu = null }) {
       "@/lib/safe-fetch": { safeFetch },
       "@/lib/addons-store/adult-filter": { adultContentHidden: () => false },
       "@/lib/episode-text-language": { episodeTextLanguage: () => "en" },
+      "@/lib/html-text": { decodeEntities: (text) => text },
       "@/lib/request-scheduler": { createRequestScheduler },
       "@/lib/media-cache": memoryMediaCache(),
       "./source-fingerprint": { sourceFingerprint: (value) => JSON.stringify(value) },
@@ -145,6 +155,13 @@ test("null is a verdict only when every service answered and none knows an id", 
   assert.deepEqual(h.asked, ["arm", "anizip", "kitsu"]);
 });
 
+test("a 404 of the first service is an answer, and is remembered", async () => {
+  const h = harness({ arm: HTTP_404 });
+  assert.equal(await h.confirmed(), null);
+  assert.equal(await h.confirmed(), null);
+  assert.equal(h.asked.filter((service) => service === "arm").length, 1);
+});
+
 for (const failure of [DOWN, HTTP_500]) {
   for (const service of ["arm", "anizip", "kitsu"]) {
     test(`${service} failing (${failure.description}) is not a verdict when the others know no id`, async () => {
@@ -171,4 +188,111 @@ test("an answer from Kitsu that cannot be read counts as no id, as in the best-e
 test("the best-effort lookup keeps answering null when every service fails", async () => {
   const h = harness({ arm: DOWN, anizip: DOWN, kitsu: DOWN });
   assert.equal(await h.mapping.kitsuToAnilist(KITSU_ID), null);
+});
+
+test("ARM's MAL id answers a Kitsu or AniList lookup without asking anything else", async () => {
+  const fromKitsu = harness({ arm: ANILIST_ID });
+  assert.equal(await fromKitsu.mapping.kitsuToMal(KITSU_ID), MAL_ID);
+  assert.deepEqual(fromKitsu.asked, ["arm"]);
+  const fromAnilist = harness({ arm: ANILIST_ID });
+  assert.equal(await fromAnilist.mapping.anilistToMal(ANILIST_ID), MAL_ID);
+  assert.equal(await fromAnilist.mapping.anilistToMal(ANILIST_ID), MAL_ID);
+  assert.deepEqual(fromAnilist.asked, ["arm"], "a repeated id is answered from the cache");
+});
+
+test("an ARM miss is remembered, then asked again after the short miss window", async () => {
+  const clock = { now: 0 };
+  const h = harness({ anizip: ANILIST_ID }, clock);
+  await h.mapping.kitsuToAnilist(KITSU_ID);
+  await h.mapping.kitsuToAnilist(KITSU_ID);
+  assert.equal(h.asked.filter((s) => s === "arm").length, 1, "a fresh miss is not asked twice");
+  clock.now = 7 * 60 * 60 * 1000;
+  await h.mapping.kitsuToAnilist(KITSU_ID);
+  assert.equal(
+    h.asked.filter((s) => s === "arm").length,
+    2,
+    "a new cour gets its mapping within hours",
+  );
+});
+
+test("an ARM miss for an AniList id is remembered, then asked again after the short miss window", async () => {
+  const clock = { now: 0 };
+  const h = harness({}, clock);
+  await h.mapping.anilistToMal(ANILIST_ID);
+  await h.mapping.anilistToMal(ANILIST_ID);
+  assert.equal(h.asked.filter((s) => s === "arm").length, 1, "a fresh miss is not asked twice");
+  clock.now = 7 * 60 * 60 * 1000;
+  await h.mapping.anilistToMal(ANILIST_ID);
+  assert.equal(h.asked.filter((s) => s === "arm").length, 2, "a miss is asked again within hours");
+});
+
+test("the MAL id resolver answers through the mapping and sends no request of its own", async () => {
+  const mutations = load("src/lib/mal/mutations.ts", {
+    "./client": { malRequest: () => assert.fail("no MAL request") },
+    "@/lib/active-profile-id": { activeProfileId: () => "profile" },
+    "./session": { getSession: () => null, subscribeSession: () => () => {} },
+    "@/lib/providers/anime-mapping": {
+      anilistToMal: async (id) => (id === ANILIST_ID ? MAL_ID : null),
+      kitsuToMal: async (id) => (id === KITSU_ID ? MAL_ID : null),
+    },
+  });
+  assert.equal(await mutations.resolveMalMediaId(`anilist:${ANILIST_ID}`), MAL_ID);
+  assert.equal(await mutations.resolveMalMediaId(`kitsu:${KITSU_ID}`), MAL_ID);
+  // A miss in the mapping is the answer; nothing else is asked.
+  assert.equal(await mutations.resolveMalMediaId("anilist:1"), null);
+  assert.equal(await mutations.resolveMalMediaId("kitsu:1"), null);
+});
+
+test("the AniList runtime prior goes through the shared client, anonymously", async () => {
+  const priors = (anilistRequest) =>
+    load("src/lib/subtitles/autosync/metadata-priors.ts", {
+      "./confidence": { DEFAULT_PRIOR: 0.5 },
+      "@/lib/safe-fetch": { safeFetch: () => assert.fail("no direct request") },
+      "@/lib/anilist/client": { anilistRequest },
+    });
+  const ref = { kind: "episode", anilistId: ANILIST_ID, isAnime: true };
+  const calls = [];
+  const ok = priors(async (_query, variables, token, skipAuth) => {
+    calls.push({ variables, token, skipAuth });
+    return { Media: { duration: 24 } };
+  });
+  const facts = await ok.resolveRuntimeFacts(ref, ok.defaultProviders({}));
+  assert.deepEqual(
+    facts.map((f) => [f.source, f.runtimeSec]),
+    [["anilist", 1440]],
+  );
+  assert.deepEqual(calls, [
+    { variables: { id: ANILIST_ID, mal: null }, token: undefined, skipAuth: true },
+  ]);
+  // A refused request (the cooldown, a 429) means no prior, not a wrong one.
+  const refused = priors(async () => {
+    throw new Error("anonymous rate limit cooldown");
+  });
+  assert.deepEqual(await refused.resolveRuntimeFacts(ref, refused.defaultProviders({})), []);
+});
+
+test("ARM accepts only positive safe MAL ids and falls through to the legacy field", async () => {
+  for (const invalid of ["123", 0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+    const h = harness({ arm: () => ({ myanimelist: invalid, mal: invalid }) });
+    assert.equal(await h.mapping.kitsuToMal(KITSU_ID), null);
+    assert.ok(h.asked.includes("anizip"));
+    assert.equal(await h.mapping.anilistToMal(ANILIST_ID), null);
+  }
+  const legacy = harness({ arm: () => ({ myanimelist: "123", mal: MAL_ID }) });
+  assert.equal(await legacy.mapping.kitsuToMal(KITSU_ID), MAL_ID);
+  assert.equal(await legacy.mapping.anilistToMal(ANILIST_ID), MAL_ID);
+});
+
+test("partial ARM mappings refresh missing ids after six hours but keep known ids", async () => {
+  const clock = { now: 0 };
+  let response = { anidb: 1 };
+  const h = harness({ arm: () => response }, clock);
+  assert.equal(await h.mapping.kitsuToMal(KITSU_ID), null);
+  response = { anidb: 1, myanimelist: MAL_ID, anilist: ANILIST_ID };
+  clock.now = 7 * 60 * 60 * 1000;
+  assert.equal(await h.mapping.kitsuToAnidb(KITSU_ID), 1);
+  assert.equal(h.asked.filter((s) => s === "arm").length, 1);
+  assert.equal(await h.confirmed(), ANILIST_ID);
+  assert.equal(await h.mapping.kitsuToMal(KITSU_ID), MAL_ID);
+  assert.equal(h.asked.filter((s) => s === "arm").length, 2);
 });

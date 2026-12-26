@@ -441,7 +441,6 @@ const catalog03: Record<string, string> = {
   "Edit profile": "Modifica profilo",
   "Edit reminder": "Modifica promemoria",
   "Edit review": "Modifica recensione",
-  "Edit row": "Modifica riga",
   "Edit rule": "Modifica regola",
   "Edit the HTML and CSS by hand": "Generazione Edge TTS non riuscita",
   "Edit your profile and reorder it your way: pick a font, a background, and drag your cards into the order you like.":
@@ -486,7 +485,6 @@ const catalog03: Record<string, string> = {
   "Empty. The dials above cover what most people ever need.":
     "Vuoto. I controlli qui sopra coprono quasi tutte le esigenze.",
   "Enable Anime4K": "Abilita Anime4K",
-  "Enable Letterboxd integration": "Abilita l'integrazione con Letterboxd",
   "Enable Roku Network Access": "Abilita l'accesso alla rete su Roku",
   "Enable SVP": "Abilita SVP",
   "Enable TV navigation above to use focus navigation in the player.":
@@ -796,8 +794,8 @@ const catalog03: Record<string, string> = {
     "Scarica un piccolo file pubblico di prova tramite P2P, poi verifica passo dopo passo il traffico in uscita UDP e HTTPS, l'avvio DHT e la raggiungibilità dei tracker.",
   "Fetching library index…": "Recupero dell'indice della libreria…",
   "Fetching {n} items…": "Recupero di {n} elementi…",
-  "Fetching {n} items…#few": "Recupero di {n} elementi…#few",
-  "Fetching {n} items…#one": "Recupero di {n} elementi…#one",
+  "Fetching {n} items…#few": "Recupero di {n} elementi…",
+  "Fetching {n} items…#one": "Recupero di {n} elementi…",
   "Fetching…": "Recupero…",
   "Fewer episodes": "Meno episodi",
   Fiction: "Narrativa",
@@ -1007,8 +1005,8 @@ const catalog03: Record<string, string> = {
   "Forward 10s": "Avanti di 10 s",
   "Forward 30 seconds": "Avanti di 30 secondi",
   "Forward {n} seconds": "Avanti di {n} secondi",
-  "Forward {n} seconds#few": "Avanti di {n} secondi#few",
-  "Forward {n} seconds#one": "Avanti di {n} secondo#one",
+  "Forward {n} seconds#few": "Avanti di {n} secondi",
+  "Forward {n} seconds#one": "Avanti di {n} secondo",
   "Forward {n}s": "Avanti di {n} s",
   Fouls: "Falli",
   Found: "Trovato",

@@ -19,7 +19,7 @@ test("the other looks have the page's column as the page has always drawn it", a
   try {
     assert.equal(
       document.getElementById("root")!.innerHTML,
-      '<div class="relative z-20 mx-auto flex min-h-full w-full max-w-5xl flex-col gap-5 px-12 pb-32 pt-6"><nav></nav><p>A header</p><ul></ul></div>',
+      '<div class="relative z-20 mx-auto flex min-h-full w-full max-w-5xl flex-col gap-5 px-12 pb-32 pt-6 max-sm:gap-4 max-sm:px-4 max-sm:pt-0"><nav></nav><p>A header</p><ul></ul></div>',
     );
     assert.deepEqual(warned, []);
   } finally {

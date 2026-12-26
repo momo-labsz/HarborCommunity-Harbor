@@ -1,6 +1,7 @@
 import { anilistRequest } from "@/lib/anilist/client";
 import { getSession } from "@/lib/anilist/session";
 import type { MediaListStatus } from "@/lib/anilist/types";
+import { setItemOrThrow } from "@/lib/storage-recovery";
 import type { EBook, RawEBook } from "./api";
 import { mapEBook } from "./api";
 
@@ -68,7 +69,7 @@ function all(): Record<string, EBookTracking> {
 }
 
 function persist(id: string, value: EBookTracking): EBookTracking {
-  localStorage.setItem(KEY, JSON.stringify({ ...all(), [id]: value }));
+  setItemOrThrow(KEY, JSON.stringify({ ...all(), [id]: value }));
   window.dispatchEvent(new CustomEvent("harbor:ebook-tracking", { detail: id }));
   return value;
 }
@@ -158,6 +159,6 @@ export async function fetchEBookListCollection(userId: number): Promise<EBookLis
         }),
     }))
     .filter((group) => group.entries.length > 0);
-  localStorage.setItem(KEY, JSON.stringify(tracked));
+  setItemOrThrow(KEY, JSON.stringify(tracked));
   return groups;
 }

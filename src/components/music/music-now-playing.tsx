@@ -1,3 +1,4 @@
+import { musicVideosAvailable, soundMeterAvailable } from "@/lib/music/phone-limits";
 import { ListenAlongUpNext } from "./listen-along-up-next";
 import { useListenTogether } from "@/lib/listen-together/provider";
 import { isMusicLiked } from "@/lib/music/liked";
@@ -637,24 +638,28 @@ export const MusicNowPlaying = memo(function MusicNowPlaying({
               <Palette size={17} aria-hidden="true" />
               <span>{t("music.now.colors")}</span>
             </button>
-            <button
-              type="button"
-              aria-pressed={appearance.levels}
-              onClick={() => setMusicAppearance({ levels: !appearance.levels })}
-              title={t("music.quality.levels")}
-            >
-              <AudioLines size={17} aria-hidden="true" />
-              <span>{t("music.quality.levels")}</span>
-            </button>
-            <button
-              type="button"
-              aria-pressed={appearance.dockVisualizer}
-              onClick={() => setMusicAppearance({ dockVisualizer: !appearance.dockVisualizer })}
-              title={t("music.now.visualizer")}
-            >
-              <BarChart3 size={17} aria-hidden="true" />
-              <span>{t("music.now.visualizer")}</span>
-            </button>
+            {soundMeterAvailable && (
+              <>
+                <button
+                  type="button"
+                  aria-pressed={appearance.levels}
+                  onClick={() => setMusicAppearance({ levels: !appearance.levels })}
+                  title={t("music.quality.levels")}
+                >
+                  <AudioLines size={17} aria-hidden="true" />
+                  <span>{t("music.quality.levels")}</span>
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={appearance.dockVisualizer}
+                  onClick={() => setMusicAppearance({ dockVisualizer: !appearance.dockVisualizer })}
+                  title={t("music.now.visualizer")}
+                >
+                  <BarChart3 size={17} aria-hidden="true" />
+                  <span>{t("music.now.visualizer")}</span>
+                </button>
+              </>
+            )}
             {video && (
               <button
                 type="button"
@@ -714,7 +719,7 @@ export const MusicNowPlaying = memo(function MusicNowPlaying({
               </div>
               {video && <MusicVideoFullscreen track={current} />}
               {video && <MusicVideoMiniToggle className="music-now-mini-toggle" />}
-              {appearance.levels && current.mediaKind !== "video" && (
+              {soundMeterAvailable && appearance.levels && current.mediaKind !== "video" && (
                 <NowPlayingLevels
                   track={current}
                   enabled={player.phase !== "resolving" && !isMusicVideoActive() && !speaker.active}
@@ -753,16 +758,18 @@ export const MusicNowPlaying = memo(function MusicNowPlaying({
                 </button>
               )}
               <div className="music-now-actions">
-                <HoverTooltip label={t("music.now.videos")} side="top" align="center">
-                  <button
-                    type="button"
-                    onClick={() => onExplore("videos")}
-                    className="music-now-action music-now-videos"
-                    aria-label={t("music.now.videos")}
-                  >
-                    <Video size={22} aria-hidden="true" />
-                  </button>
-                </HoverTooltip>
+                {musicVideosAvailable && (
+                  <HoverTooltip label={t("music.now.videos")} side="top" align="center">
+                    <button
+                      type="button"
+                      onClick={() => onExplore("videos")}
+                      className="music-now-action music-now-videos"
+                      aria-label={t("music.now.videos")}
+                    >
+                      <Video size={22} aria-hidden="true" />
+                    </button>
+                  </HoverTooltip>
+                )}
                 {video && (
                   <HoverTooltip label={t("Fullscreen")} side="top" align="center">
                     <button

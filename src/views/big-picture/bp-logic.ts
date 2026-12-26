@@ -41,6 +41,11 @@ export function directionScore(a: BpRect, b: BpRect, dir: BpDir): number | null 
   const reach = Math.max(centred, lead);
   if (reach <= 1) return null;
 
+  // The focused card grows upward, so the centres beside it lie a little lower. In the last row
+  // that made Down swap between two neighbours for ever.
+  const vertical = dir === "up" || dir === "down";
+  if (vertical && sameRow(a, b) && overlap(a.x, a.w, b.x, b.w) === 0) return null;
+
   const cross =
     dir === "left" || dir === "right"
       ? overlap(a.y, a.h, b.y, b.h) / Math.max(1, Math.min(a.h, b.h))
@@ -229,6 +234,14 @@ export function setBpTvShell(on: boolean): void {
 
 export function bpTvShell(): boolean {
   return tvShell;
+}
+
+/**
+ * Whether playback takes the screen from Big Picture. The standalone shell has
+ * no other source list, so hiding for one there leaves nothing on screen.
+ */
+export function playbackCoversBigPicture(open: { player: boolean; picker: boolean }): boolean {
+  return open.player || (open.picker && !tvShell);
 }
 
 export function shouldRenderBigPicture(state: {

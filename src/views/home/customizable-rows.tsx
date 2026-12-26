@@ -1,3 +1,5 @@
+import { CatalogScene } from "@/components/catalog/catalog-rows";
+import { sceneHomeEnabled } from "@/lib/scene/scene-page";
 import { ChevronRight } from "lucide-react";
 import { HomeGroups } from "@/components/home-groups";
 import { memo, useMemo } from "react";
@@ -6,23 +8,33 @@ import { Profiled } from "@/components/profiled";
 import { releaseYear } from "@/lib/release-info";
 import { PickCard } from "@/components/pick-card";
 import { Row, usePosterRow } from "@/components/row";
+import { isAndroid, isMobilePhoneLayout, isTvBuild } from "@/lib/platform";
 import { CustomSourcesRow } from "@/components/custom-sources-row";
 import { TopRankCard } from "@/components/top-rank-card";
-import { LetterboxdRowMenu } from "@/components/letterboxd/letterboxd-row-menu";
-import { useLetterboxd } from "@/lib/stremboxd/provider";
 import { useT } from "@/lib/i18n";
-import { homeRowAddonLabel, type HomeRowCustomization } from "@/lib/home-customization";
+import {
+  homeRowAddonLabel,
+  isPinnedRow,
+  pinnedRowMoves,
+  pinnedSpot,
+  type HomeRowCustomization,
+} from "@/lib/home-customization";
+import { StreamingRail } from "@/components/streaming-rail";
 import { useViewActions } from "@/lib/view";
 import type { HomeRow } from "./home-types";
 import { RowControls } from "./row-controls";
 import type { WatchedSet } from "@/lib/playback-history";
 import { collapseWatchedKeys, isTitleWatched } from "@/lib/watched-title";
 import { useSettings } from "@/lib/settings";
+import { HARBOR_CHART_MIN, HarborRankCard } from "@/themes/harbor/harbor-rank-card";
+import { useHarborHomeRow, withHomeSpotlight } from "@/themes/harbor/home-rows";
 
 type Translate = (key: string, vars?: Record<string, string | number>) => string;
 
 const BUILT_IN_HOME_ROW_TITLES: Readonly<Record<string, string>> = {
   "library-groups": "My Groups",
+  streaming: "Your Streaming",
+  collections: "Collections",
   "christmas-picks": "Christmas Picks",
   "tmdb-trending-movies": "Trending This Week",
   "tmdb-now-playing": "In Theaters Now",
@@ -84,6 +96,21 @@ function isUnreleased(m: { releaseDate?: string; releaseInfo?: string }): boolea
   return false;
 }
 
+export function visibleHomeMetas(
+  row: HomeRow,
+  languages: string[] | undefined,
+  hideUnreleased: boolean,
+  watched?: (meta: HomeRow["metas"][number]) => boolean,
+) {
+  return row.metas.filter(
+    (m) =>
+      typeof m.id === "string" &&
+      (!languages?.length || !m.originalLanguage || languages.includes(m.originalLanguage)) &&
+      !watched?.(m) &&
+      (!hideUnreleased || !isUnreleased(m)),
+  );
+}
+
 /** The faint addon name beside a Home row's title. `spaced` is for a title with no gap of its own. */
 export function RowAddonTag({ label, spaced }: { label: string | null; spaced?: boolean }) {
   if (!label) return null;
@@ -108,37 +135,12 @@ function RowTitle({
 }) {
   const t = useT();
   const { openGrid } = useViewActions();
-  const lb = useLetterboxd();
-  const isLetterboxd = row.key.startsWith("letterboxd-");
-  const catalogId = isLetterboxd ? row.key.replace("letterboxd-", "") : "";
-
-  const badge = isLetterboxd ? (
-    <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/10 px-2 py-[2px] text-[10px] font-semibold uppercase tracking-wider text-amber-300/80">
-      Letterboxd
-    </span>
-  ) : null;
-
-  const menu = isLetterboxd ? (
-    <LetterboxdRowMenu
-      canMoveUp={lb.catalogOrder.indexOf(catalogId) > 0}
-      canMoveDown={
-        lb.catalogOrder.indexOf(catalogId) < lb.catalogOrder.length - 1 &&
-        lb.catalogOrder.indexOf(catalogId) !== -1
-      }
-      hidden={lb.hiddenCatalogs.includes(catalogId)}
-      onMoveUp={() => lb.moveCatalog(catalogId, -1)}
-      onMoveDown={() => lb.moveCatalog(catalogId, 1)}
-      onToggleHidden={() => lb.toggleHidden(catalogId)}
-    />
-  ) : null;
 
   if (!row.fetcher)
     return (
       <>
         {title}
-        {badge}
         <RowAddonTag label={addonLabel} spaced />
-        {menu}
       </>
     );
   return (
@@ -147,33 +149,12 @@ function RowTitle({
       className="group/see inline-flex items-center gap-1.5 text-ink transition-colors hover:text-ink-muted"
     >
       {title}
-      {badge}
       <RowAddonTag label={addonLabel} />
       <span className="inline-flex items-center gap-0.5 text-[12px] font-medium text-ink-subtle opacity-0 transition-opacity duration-200 group-hover/see:opacity-100">
         {t("See all")}
         <ChevronRight size={14} strokeWidth={2.4} className="dir-icon" />
       </span>
     </button>
-  );
-}
-
-function RowTitleExtra({ row }: { row: HomeRow }) {
-  const lb = useLetterboxd();
-  const isLetterboxd = row.key.startsWith("letterboxd-");
-  if (!isLetterboxd) return null;
-  const catalogId = row.key.replace("letterboxd-", "");
-  return (
-    <LetterboxdRowMenu
-      canMoveUp={lb.catalogOrder.indexOf(catalogId) > 0}
-      canMoveDown={
-        lb.catalogOrder.indexOf(catalogId) < lb.catalogOrder.length - 1 &&
-        lb.catalogOrder.indexOf(catalogId) !== -1
-      }
-      hidden={lb.hiddenCatalogs.includes(catalogId)}
-      onMoveUp={() => lb.moveCatalog(catalogId, -1)}
-      onMoveDown={() => lb.moveCatalog(catalogId, 1)}
-      onToggleHidden={() => lb.toggleHidden(catalogId)}
-    />
   );
 }
 
@@ -185,12 +166,14 @@ type CustomizableRowsProps = {
   editMode: boolean;
   customization: HomeRowCustomization;
   orderKeys: string[];
+  /** Pinned blocks still in their own spot above the rows. */
+  unmoved: string[];
   onMove: (key: string, delta: -1 | 1) => void;
   onToggleHidden: (key: string) => void;
   onRename: (key: string, label: string) => void;
   onToggleNumerals: (key: string) => void;
   onToggleHero?: (key: string) => void;
-  onLoadMore: (key: string) => void;
+  onLoadMore: (key: string) => void | Promise<unknown>;
   onDeleteCustomSource?: (key: string) => void;
   onEditFolderImages?: (
     sourceId: string,
@@ -210,6 +193,12 @@ export const CustomizableRows = memo(function CustomizableRows({
   rows,
   ...props
 }: CustomizableRowsProps) {
+  if (!props.editMode && isTvBuild() && sceneHomeEnabled())
+    return <HomeCatalog rows={rows} {...props} />;
+  return <NativeRows rows={rows} {...props} />;
+});
+
+function NativeRows({ rows, ...props }: CustomizableRowsProps) {
   return (
     <>
       {rows.map((row, rowIndex) => (
@@ -219,31 +208,20 @@ export const CustomizableRows = memo(function CustomizableRows({
       ))}
     </>
   );
-});
+}
 
-const CustomizableRow = memo(function CustomizableRow({
-  row,
-  eager,
+function useRowView({
   editMode,
   customization,
-  orderKeys,
-  onMove,
-  onToggleHidden,
-  onRename,
-  onToggleNumerals,
-  onToggleHero,
-  onLoadMore,
-  onDeleteCustomSource,
-  onEditFolderImages,
   hideWatched,
   watchedSet,
   localWatched,
   stremioWatched,
   homeLanguages,
-}: Omit<CustomizableRowsProps, "rows"> & { row: HomeRow; eager: boolean }) {
+}: Omit<CustomizableRowsProps, "rows">) {
   const { openGrid } = useViewActions();
   const t = useT();
-  const posterRow = usePosterRow();
+  const mobilePreview = isMobilePhoneLayout();
   const { settings } = useSettings();
   const hideUnreleased = settings.hideUnreleased;
   const traktKeys = useMemo(
@@ -252,31 +230,122 @@ const CustomizableRow = memo(function CustomizableRow({
   );
   const isWatched = (m: { id: string; name?: string }) =>
     isTitleWatched(m, { traktKeys, localWatched, stremioWatched });
-  const hidden = customization.hidden.includes(row.key);
-  if (hidden && !editMode) return null;
-  let metas = row.metas.filter((m) => typeof m.id === "string");
-  if (homeLanguages && homeLanguages.length > 0) {
-    metas = metas.filter((m) => !m.originalLanguage || homeLanguages.includes(m.originalLanguage));
+  return (row: HomeRow) => {
+    const hidden = customization.hidden.includes(row.key);
+    if (hidden && !editMode) return null;
+    const metas = visibleHomeMetas(
+      row,
+      homeLanguages,
+      hideUnreleased,
+      hideWatched ? isWatched : undefined,
+    );
+    if (
+      (hideWatched || hideUnreleased || (homeLanguages && homeLanguages.length > 0)) &&
+      metas.length === 0 &&
+      !row.sourceRow &&
+      !row.libraryGroups &&
+      !isPinnedRow(row.key)
+    )
+      return null;
+    const title = displayRowTitle(row, row.key in customization.renamed, t);
+    const addonLabel = homeRowAddonLabel(row, title, editMode || !!customization.addonNames);
+    const viewAll = row.fetcher
+      ? () => openGrid({ title, fetcher: row.fetcher!, initial: row.metas, initialPage: 0 })
+      : mobilePreview && metas.length > 0
+        ? () => openGrid({ title, fetcher: async () => [], initial: metas })
+        : undefined;
+    const ranked = (customization.numerals ?? []).includes(row.key) && metas.length >= 10;
+    return { hidden, metas, title, addonLabel, viewAll, ranked };
+  };
+}
+
+// Keep source folders and library groups at their original positions. Only
+// contiguous poster shelves share a virtual range and its artwork budget.
+function HomeCatalog({ rows, ...props }: CustomizableRowsProps) {
+  const viewFor = useRowView(props);
+  const parts: React.ReactNode[] = [];
+  let group: React.ComponentProps<typeof CatalogScene>["rows"] = [];
+  let native: HomeRow[] = [];
+  let after = "";
+  function flush() {
+    if (!group.length) return;
+    const fallbackRows = native;
+    parts.push(
+      <CatalogScene
+        key={"catalog:" + after}
+        catalog="standard-home"
+        rows={group}
+        fallback={() => <NativeRows {...props} rows={fallbackRows} />}
+      />,
+    );
+    native = [];
+    group = [];
   }
-  if (hideWatched) metas = metas.filter((m) => !isWatched(m));
-  if (hideUnreleased) metas = metas.filter((m) => !isUnreleased(m));
-  if (
-    (hideWatched || hideUnreleased || (homeLanguages && homeLanguages.length > 0)) &&
-    metas.length === 0 &&
-    !row.sourceRow &&
-    !row.libraryGroups
-  )
-    return null;
+  for (const row of rows) {
+    const view = viewFor(row);
+    if (!view) continue;
+    const { metas, title, ranked, addonLabel, viewAll } = view;
+    if (row.sourceRow || row.libraryGroups || !metas.length) {
+      flush();
+      parts.push(<CustomizableRow {...props} key={"custom:" + row.key} row={row} eager />);
+      after = row.key;
+      continue;
+    }
+    native.push(row);
+    group.push({
+      row: { key: row.key, title, metas, variant: ranked ? "rank" : undefined },
+      title,
+      header: (
+        <>
+          <RowTitle row={row} title={title} addonLabel={addonLabel} />
+        </>
+      ),
+      viewAll,
+      onEndReached: !ranked && row.hasMore ? () => props.onLoadMore(row.key) : undefined,
+    });
+  }
+  flush();
+  return <>{parts}</>;
+}
+
+const CustomizableRow = memo(function CustomizableRow(
+  props: Omit<CustomizableRowsProps, "rows"> & { row: HomeRow; eager: boolean },
+) {
+  const {
+    row,
+    eager,
+    editMode,
+    customization,
+    orderKeys,
+    unmoved,
+    onMove,
+    onToggleHidden,
+    onRename,
+    onToggleNumerals,
+    onToggleHero,
+    onLoadMore,
+    onDeleteCustomSource,
+    onEditFolderImages,
+  } = props;
+  const mobilePreview = isMobilePhoneLayout();
+  const compactLookahead = mobilePreview && isAndroid() && !editMode;
+  const posterRow = usePosterRow();
+  const harbor = useHarborHomeRow(row.key, (customization.numerals ?? []).includes(row.key));
+  const view = useRowView(props)(row);
+  if (!view) return null;
+  const { hidden, metas, title, addonLabel, viewAll, ranked } = view;
   const idx = orderKeys.indexOf(row.key);
-  const title = displayRowTitle(row, row.key in customization.renamed, t);
-  const addonLabel = homeRowAddonLabel(row, title, editMode || !!customization.addonNames);
-  const viewAll = row.fetcher
-    ? () => openGrid({ title, fetcher: row.fetcher!, initial: row.metas, initialPage: 0 })
-    : undefined;
-  const ranked = (customization.numerals ?? []).includes(row.key) && metas.length >= 10;
+  const pinned = isPinnedRow(row.key);
+  const moves = pinned
+    ? pinnedRowMoves(orderKeys, row.key, pinnedSpot(row.key, mobilePreview), unmoved)
+    : { up: idx > 0, down: idx >= 0 && idx < orderKeys.length - 1 };
   const renderRow = () => {
     let rowEl;
-    if (row.libraryGroups) {
+    if (row.services) {
+      rowEl = <StreamingRail title={title} services={row.services} />;
+    } else if (row.block) {
+      rowEl = row.block(title, addonLabel);
+    } else if (row.libraryGroups) {
       rowEl = <HomeGroups title={title} groups={row.libraryGroups} />;
     } else if (row.sourceRow) {
       rowEl = (
@@ -290,15 +359,21 @@ const CustomizableRow = memo(function CustomizableRow({
       rowEl = (
         <Row
           title={<RowTitle row={row} title={title} addonLabel={addonLabel} />}
-          titleExtra={<RowTitleExtra row={row} />}
-          min={180}
+          min={mobilePreview ? 118 : harbor.numberCard ? HARBOR_CHART_MIN : 180}
           shape="rank"
+          compactLookahead={compactLookahead}
           scrollKey={`home:${row.key}`}
           onViewAll={viewAll}
         >
-          {metas.slice(0, 10).map((m, i) => (
-            <TopRankCard key={m.id} meta={m} rank={i + 1} />
-          ))}
+          {metas
+            .slice(0, 10)
+            .map((m, i) =>
+              harbor.numberCard ? (
+                <HarborRankCard key={m.id} meta={m} place={i + 1} />
+              ) : (
+                <TopRankCard key={m.id} meta={m} rank={i + 1} />
+              ),
+            )}
         </Row>
       );
     } else {
@@ -306,12 +381,12 @@ const CustomizableRow = memo(function CustomizableRow({
         <Row
           {...posterRow}
           title={<RowTitle row={row} title={title} addonLabel={addonLabel} />}
-          titleExtra={<RowTitleExtra row={row} />}
+          compactLookahead={compactLookahead}
           scrollKey={`home:${row.key}`}
           onEndReached={row.hasMore ? () => onLoadMore(row.key) : undefined}
           onViewAll={viewAll}
         >
-          {metas.map((m, i) => (
+          {withHomeSpotlight(harbor.spotlight, metas, (m, i) => (
             <PickCard key={`${m.id}-${i}`} meta={m} />
           ))}
         </Row>
@@ -325,8 +400,8 @@ const CustomizableRow = memo(function CustomizableRow({
         <RowControls
           name={title}
           hidden={hidden}
-          canMoveUp={idx > 0}
-          canMoveDown={idx >= 0 && idx < orderKeys.length - 1}
+          canMoveUp={moves.up}
+          canMoveDown={moves.down}
           onMoveUp={() => onMove(row.key, -1)}
           onMoveDown={() => onMove(row.key, 1)}
           onToggleHidden={() => onToggleHidden(row.key)}
@@ -335,18 +410,21 @@ const CustomizableRow = memo(function CustomizableRow({
           isRenamed={row.key in customization.renamed}
           numeralsActive={(customization.numerals ?? []).includes(row.key)}
           canNumerals={row.metas.length >= 10}
-          onToggleNumerals={() => onToggleNumerals(row.key)}
+          onToggleNumerals={pinned ? undefined : () => onToggleNumerals(row.key)}
           heroActive={customization.heroSource === row.key}
           canHero={row.metas.some((m) => m.background || m.poster)}
-          onToggleHero={() => onToggleHero?.(row.key)}
+          onToggleHero={pinned ? undefined : () => onToggleHero?.(row.key)}
           onDelete={row.sourceRow ? () => onDeleteCustomSource?.(row.key) : undefined}
         />
       )}
       {!hidden &&
-        (eager ? (
+        (eager || pinned ? (
           renderRow()
         ) : (
-          <LazyMount minHeight={340}>
+          <LazyMount
+            minHeight={340}
+            rootMargin={compactLookahead ? "600px 0px" : isTvBuild() ? "8000px 0px" : undefined}
+          >
             <HomeRowContent render={renderRow} />
           </LazyMount>
         ))}

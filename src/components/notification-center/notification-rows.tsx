@@ -6,6 +6,7 @@ import {
   LifeBuoy,
   MessageSquare,
   Star,
+  Tv,
   UserPlus,
   Users,
   X,
@@ -40,6 +41,7 @@ function fullDate(ms: number): string {
 function iconFor(kind: string) {
   if (kind === "game-source-available") return ArrowDownToLine;
   if (kind === "downloads") return ArrowDownToLine;
+  if (kind === "new-episode") return Tv;
   if (kind === "stars") return Star;
   if (kind === "mention") return AtSign;
   if (kind === "friend-request") return UserPlus;
